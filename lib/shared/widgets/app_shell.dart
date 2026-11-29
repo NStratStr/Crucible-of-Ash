@@ -2556,95 +2556,58 @@ class _AppShellState extends State<AppShell> {
     _saveCurrentState();
   }
 
-  void _showHomeModal() {
-    showDialog(
-      context: context,
-      useSafeArea: false,
-      builder: (dialogCtx) => HomeScreen(
-        totalIchor: _totalIchor,
-        cursedOre: _cursedOre,
-        bloodlineSigils: _bloodlineSigils,
-        brimSlagCores: _brimSlagCores,
-        solarIron: _solarIron,
-        quicksilver: _quicksilver,
-        crucibleTier: _crucibleTier,
-        forgeTier: _forgeTier,
-        hospiceTier: _hospiceTier,
-        spindleTier: _spindleTier,
-        onUpgradeFacility: _upgradeSanctuaryFacility,
-        activeGeneral: _activeGeneralType,
-        currentChapter: _currentChapter,
-        currentAscension: _currentAscension,
-        onOpenCampaign: () {
-          Navigator.of(dialogCtx).pop();
-          setState(() => _currentIndex = 0);
-        },
-        onOpenBattleArena: () {
-          Navigator.of(dialogCtx).pop();
-          _launchGorgorothBossTrial();
-        },
-        onOpenCrucible: () {
-          Navigator.of(dialogCtx).pop();
-          setState(() => _currentIndex = 2);
-        },
-        onOpenRelicForge: () {
-          Navigator.of(dialogCtx).pop();
-          setState(() => _currentIndex = 3);
-        },
-        onOpenBrigadeRoster: () {
-          Navigator.of(dialogCtx).pop();
-          setState(() => _currentIndex = 4);
-        },
-        onOpenAffinityCodex: () {
-          Navigator.of(dialogCtx).pop();
-          setState(() => _currentIndex = 5);
-        },
-        onOpenEndgameGauntlet: () {
-          Navigator.of(dialogCtx).pop();
-          _handleOpenEndgameGauntlet();
-        },
-        onOpenSummoning: () {
-          Navigator.of(dialogCtx).pop();
-          _handleOpenSummoning();
-        },
-        onOpenPlinthSculptory: () {
-          Navigator.of(dialogCtx).pop();
-          _openPlinthSculptorySheet();
-        },
-        onOpenSkillTree: () {
-          Navigator.of(dialogCtx).pop();
-          _openOutOfBattleSkillTree();
-        },
-        onOpenRetinueSquad: () {
-          Navigator.of(dialogCtx).pop();
-          _openOutOfBattleRetinueSquad();
-        },
-        unspentSkillPoints: _crucibleSkillTreeState.availableSkillPoints,
-        guideFirstSkillUpgrade: _crucibleSkillTreeState.availableSkillPoints > 0 &&
-            _crucibleSkillTreeState.allSkills.values.where((s) => s.isUnlocked).length <= 1,
-        onOpenCatacombDelves: () {
-          Navigator.of(dialogCtx).pop();
-          _openCatacombDelveSheet();
-        },
-        onOpenSettings: () {
-          SettingsDialog.show(dialogCtx, onResetSave: _resetToFreshPrologue);
-        },
-        onCloudDataRestored: () async {
-          try {
-            final cloudData = await CloudAuthService().fetchSaveFromCloud();
-            if (!mounted) return;
-            if (cloudData != null) {
-              _restoreSaveData(cloudData);
-              await GameStatePersistenceService.save(cloudData);
-            } else {
-              await _saveCurrentState();
-            }
-          } catch (e) {
-            debugPrint('Error applying cloud save on restore: $e');
+  Widget _buildSanctuaryTab() {
+    return HomeScreen(
+      showCloseButton: false,
+      totalIchor: _totalIchor,
+      cursedOre: _cursedOre,
+      bloodlineSigils: _bloodlineSigils,
+      brimSlagCores: _brimSlagCores,
+      solarIron: _solarIron,
+      quicksilver: _quicksilver,
+      crucibleTier: _crucibleTier,
+      forgeTier: _forgeTier,
+      hospiceTier: _hospiceTier,
+      spindleTier: _spindleTier,
+      onUpgradeFacility: _upgradeSanctuaryFacility,
+      activeGeneral: _activeGeneralType,
+      currentChapter: _currentChapter,
+      currentAscension: _currentAscension,
+      onOpenCampaign: () => setState(() => _currentIndex = 0),
+      onOpenBattleArena: _launchGorgorothBossTrial,
+      onOpenCrucible: () => setState(() => _currentIndex = 2),
+      onOpenRelicForge: () => setState(() => _currentIndex = 3),
+      onOpenBrigadeRoster: () => setState(() => _currentIndex = 2),
+      onOpenAffinityCodex: () => setState(() => _currentIndex = 2),
+      onOpenEndgameGauntlet: _handleOpenEndgameGauntlet,
+      onOpenSummoning: _handleOpenSummoning,
+      onOpenPlinthSculptory: _openPlinthSculptorySheet,
+      onOpenSkillTree: () => setState(() => _currentIndex = 2),
+      onOpenRetinueSquad: () => setState(() => _currentIndex = 2),
+      unspentSkillPoints: _crucibleSkillTreeState.availableSkillPoints,
+      guideFirstSkillUpgrade: _crucibleSkillTreeState.availableSkillPoints > 0 &&
+          _crucibleSkillTreeState.allSkills.values.where((s) => s.isUnlocked).length <= 1,
+      onOpenCatacombDelves: _openCatacombDelveSheet,
+      onOpenSettings: () => SettingsDialog.show(context, onResetSave: _resetToFreshPrologue),
+      onCloudDataRestored: () async {
+        try {
+          final cloudData = await CloudAuthService().fetchSaveFromCloud();
+          if (!mounted) return;
+          if (cloudData != null) {
+            _restoreSaveData(cloudData);
+            await GameStatePersistenceService.save(cloudData);
+          } else {
+            await _saveCurrentState();
           }
-        },
-      ),
+        } catch (e) {
+          debugPrint('Error applying cloud save on restore: $e');
+        }
+      },
     );
+  }
+
+  void _showHomeModal() {
+    setState(() => _currentIndex = 4);
   }
 
   void _applyPersistedUnitStatUpgrade(
@@ -2704,8 +2667,24 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _openOutOfBattleSkillTree() {
+    final int squadCap = (_hospiceTier >= 2 || _maxUnlockedChapter > 1 || _clearedGauntletTrials.isNotEmpty) ? 3 : 2;
     final previewEngine = _createPreviewSpatialEngine();
-    CrucibleSkillTreeDialog.show(context, previewEngine).then((_) {
+    CrucibleSkillTreeDialog.show(
+      context,
+      previewEngine,
+      currentSquadUnits: _tickManager.allies,
+      reserveUnits: _inventory,
+      relicService: _relicService,
+      maxDeployableUnits: squadCap,
+      onOpenSummoning: _handleOpenSummoning,
+      onSquadUpdated: (updatedSquad, updatedReserves) {
+        setState(() {
+          _tickManager.updateSquads(allies: updatedSquad);
+          _inventory = List.from(updatedReserves);
+        });
+        _saveCurrentState();
+      },
+    ).then((_) {
       _saveCurrentState();
       if (mounted) setState(() {});
     });
@@ -2806,6 +2785,27 @@ class _AppShellState extends State<AppShell> {
     _showAwakeningDialog();
   }
 
+  UnitEntity _awakenDuplicateCompanion(UnitEntity existing, UnitEntity duplicate) {
+    final int nextGen = (existing.generation + 1).clamp(1, 6);
+    final int newMaxHp = (existing.maxHp * 1.18).round();
+    final int newAtk = (existing.attack * 1.18).round();
+    final int newDef = (existing.defense * 1.15).round();
+    final int newSpd = existing.speed + 4;
+    final int newMaxLv = max(existing.maxLevel + 10, nextGen * 10);
+    final UnitRarity bestRarity = duplicate.rarity.index > existing.rarity.index ? duplicate.rarity : existing.rarity;
+    return existing.copyWith(
+      generation: nextGen,
+      rarity: bestRarity,
+      maxLevel: newMaxLv,
+      maxHp: newMaxHp,
+      currentHp: newMaxHp,
+      attack: newAtk,
+      defense: newDef,
+      speed: newSpd,
+      graftedTraitId: existing.graftedTraitId ?? duplicate.graftedTraitId ?? duplicate.nativeTraitId,
+    );
+  }
+
   void _handleOpenSummoning() {
     final bool isFirstSummon = (_tickManager.allies.length + _inventory.length) <= 1;
     SummoningScreen.showAsModal(
@@ -2816,23 +2816,56 @@ class _AppShellState extends State<AppShell> {
       hospiceTier: _hospiceTier,
       currentReserveCount: _inventory.length,
       onSummonExecuted: (result) {
+        final List<String> awakenNotices = [];
         setState(() {
           _totalIchor = max(0, _totalIchor - result.ichorSpent);
           _bloodlineSigils = max(0, _bloodlineSigils - result.sigilsSpent);
           final updatedAllies = List<UnitEntity>.from(_tickManager.allies);
-          final remaining = <UnitEntity>[];
+          final updatedReserves = List<UnitEntity>.from(_inventory);
           final int squadCap = (_hospiceTier >= 2 || _maxUnlockedChapter > 1 || _clearedGauntletTrials.isNotEmpty) ? 3 : 2;
+
           for (final u in result.summonedUnits) {
+            // Check if player already owns this companion species: automatically Star-Up / Awaken!
+            final int allyIdx = updatedAllies.indexWhere(
+              (a) => a.speciesId == u.speciesId && !a.speciesId.contains('sculptor'),
+            );
+            if (allyIdx != -1 && updatedAllies[allyIdx].generation < 6) {
+              final awakened = _awakenDuplicateCompanion(updatedAllies[allyIdx], u);
+              updatedAllies[allyIdx] = awakened;
+              awakenNotices.add('${awakened.name} ★${awakened.generation}');
+              continue;
+            }
+            final int resIdx = updatedReserves.indexWhere(
+              (r) => r.speciesId == u.speciesId && !r.speciesId.contains('sculptor'),
+            );
+            if (resIdx != -1 && updatedReserves[resIdx].generation < 6) {
+              final awakened = _awakenDuplicateCompanion(updatedReserves[resIdx], u);
+              updatedReserves[resIdx] = awakened;
+              awakenNotices.add('${awakened.name} ★${awakened.generation}');
+              continue;
+            }
+
             if (updatedAllies.length < squadCap) {
               updatedAllies.add(u);
             } else {
-              remaining.add(u);
+              updatedReserves.add(u);
             }
           }
           _tickManager.updateSquads(allies: updatedAllies);
-          _inventory = [..._inventory, ...remaining];
+          _inventory = updatedReserves;
         });
         _saveCurrentState();
+        if (awakenNotices.isNotEmpty && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFF1B5E20),
+              content: Text(
+                '★ COMPANION AWAKENED: ${awakenNotices.join(", ")} (+18% HP/ATK & +15% DEF)!',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            ),
+          );
+        }
       },
     );
   }
@@ -2962,31 +2995,26 @@ class _AppShellState extends State<AppShell> {
                       });
                     },
                   ),
-                  // Tab 2: Crucible Altar
+                  // Tab 2: Unified Warband Hub (Commander Skill Tree + Unit Upgrades + Squad & Companions)
                   SafeArea(
                     top: false,
                     bottom: false,
-                    child: CrucibleScreen(
-                      availableInventory: allPlayerUnits,
-                      totalIchor: _totalIchor,
-                      bloodlineSigils: _bloodlineSigils,
-                      onIchorChanged: (val) {
-                        setState(() => _totalIchor = val);
+                    child: CrucibleSkillTreeDialog(
+                      key: ValueKey('warband_${_tickManager.allies.length}_${_inventory.length}_${_totalIchor}_$_cursedOre'),
+                      engine: _createPreviewSpatialEngine(),
+                      embedded: true,
+                      currentSquadUnits: _tickManager.allies,
+                      reserveUnits: _inventory,
+                      relicService: _relicService,
+                      maxDeployableUnits: (_hospiceTier >= 2 || _maxUnlockedChapter > 1 || _clearedGauntletTrials.isNotEmpty) ? 3 : 2,
+                      onOpenSummoning: _handleOpenSummoning,
+                      onSquadUpdated: (updatedSquad, updatedReserves) {
+                        setState(() {
+                          _tickManager.updateSquads(allies: updatedSquad);
+                          _inventory = List.from(updatedReserves);
+                        });
                         _saveCurrentState();
                       },
-                      onSigilsChanged: (val) {
-                        setState(() => _bloodlineSigils = val);
-                        _saveCurrentState();
-                      },
-                      onFusionExecuted: _onFusionExecuted,
-                      onFusionComplete: _onFusionComplete,
-                      onUnitLeveled: (updatedUnit, cost) => _levelUpUnit(
-                        unitId: updatedUnit.id,
-                        xpAmount: cost,
-                        ichorCost: cost,
-                        replacementUnit: updatedUnit,
-                      ),
-                      crucibleTier: _crucibleTier,
                     ),
                   ),
                   // Tab 3: Relic Forge
@@ -3011,17 +3039,11 @@ class _AppShellState extends State<AppShell> {
                       forgeTier: _forgeTier,
                     ),
                   ),
-                  // Tab 4: Brigade Roster
+                  // Tab 4: Sanctuary & Summoning Hub
                   SafeArea(
                     top: false,
                     bottom: false,
-                    child: _buildRosterScreen(allPlayerUnits),
-                  ),
-                  // Tab 5: Codices
-                  SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: _buildCodexView(),
+                    child: _buildSanctuaryTab(),
                   ),
                 ],
               ),
@@ -3029,22 +3051,22 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       ),
-      extendBody: true,
+      extendBody: false,
       bottomNavigationBar: hideBottomBar
           ? null
           : Container(
               decoration: const BoxDecoration(
-                color: Color(0xF212121A),
+                color: Color(0xF512121A),
                 border: Border(
                   top: BorderSide(color: Color(0xFF282836), width: 1.2),
                 ),
               ),
               child: SafeArea(
                 top: false,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: BottomNavigationBar(
-                  currentIndex: _currentIndex >= 5 ? 0 : _currentIndex + 1,
+                child: BottomNavigationBar(
+                  currentIndex: _currentIndex == 2
+                      ? 1
+                      : (_currentIndex == 3 ? 2 : (_currentIndex == 4 ? 3 : 0)),
                   type: BottomNavigationBarType.fixed,
                   elevation: 0,
                   backgroundColor: Colors.transparent,
@@ -3061,65 +3083,51 @@ class _AppShellState extends State<AppShell> {
                   ),
                   onTap: (index) {
                     if (index == 0) {
-                      _showHomeModal();
-                      return;
+                      setState(() => _currentIndex = 0);
+                    } else if (index == 1) {
+                      setState(() => _currentIndex = 2);
+                    } else if (index == 2) {
+                      setState(() => _currentIndex = 3);
+                    } else if (index == 3) {
+                      setState(() => _currentIndex = 4);
                     }
-                    if (index == 2) {
-                      _launchGorgorothBossTrial();
-                      return;
-                    }
-                    setState(() => _currentIndex = index - 1);
                   },
                   items: [
                     const BottomNavigationBarItem(
-                      icon: Icon(Icons.home, color: Color(0xFFFFD54F), size: 21),
-                      label: 'Sanctuary',
-                    ),
-                    const BottomNavigationBarItem(
-                      icon: Icon(Icons.map, size: 21),
+                      icon: Icon(Icons.map_rounded, size: 20),
                       label: 'Campaign',
                     ),
                     BottomNavigationBarItem(
-                      icon: Image.asset(
-                        'assets/images/UI/Crossed Sword Shield Icon Transparent.png',
-                        width: 21,
-                        height: 21,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.shield, size: 21),
+                      icon: Badge(
+                        isLabelVisible: _crucibleSkillTreeState.availableSkillPoints > 0,
+                        backgroundColor: const Color(0xFF00E676),
+                        textColor: Colors.black,
+                        label: Text(
+                          '${_crucibleSkillTreeState.availableSkillPoints}★',
+                          style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900),
+                        ),
+                        child: const Icon(Icons.shield_rounded, size: 20),
                       ),
-                      label: 'Trials',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Image.asset(
-                        'assets/images/UI/Flame Shield icon Transparent.png',
-                        width: 21,
-                        height: 21,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.fireplace, size: 21),
-                      ),
-                      label: 'Blood Altar',
+                      label: 'Warband',
                     ),
                     const BottomNavigationBarItem(
-                      icon: Icon(Icons.auto_awesome, size: 21),
+                      icon: Icon(Icons.auto_awesome, size: 20),
                       label: 'Relic Forge',
                     ),
                     BottomNavigationBarItem(
-                      icon: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          const Icon(Icons.people_alt, size: 21, color: Colors.transparent),
-                          IgnorePointer(
-                            child: Image.asset(
-                              'assets/images/UI/Skull Shield Icon Transparent.png',
-                              width: 21,
-                              height: 21,
-                              errorBuilder: (_, __, ___) => const Icon(Icons.people_alt, size: 21),
-                            ),
-                          ),
-                        ],
+                      icon: Badge(
+                        isLabelVisible: _bloodlineSigils > 0,
+                        backgroundColor: const Color(0xFFFF4081),
+                        textColor: Colors.white,
+                        label: Text(
+                          '$_bloodlineSigils',
+                          style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900),
+                        ),
+                        child: const Icon(Icons.castle_rounded, size: 20),
                       ),
-                      label: 'Roster',
+                      label: 'Sanctuary',
                     ),
                   ],
-                  ),
                 ),
               ),
             ),

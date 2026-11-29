@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../shared/models/unit_entity.dart';
+import '../relics/relic_service.dart';
 import 'models/crucible_skill_tree_models.dart';
 import 'models/spatial_combat_models.dart';
 import 'spatial_combat_engine.dart';
@@ -6,22 +8,43 @@ import 'spatial_combat_engine.dart';
 enum CrucibleHubTab {
   skillTree,
   unitUpgrades,
+  squadRoster,
 }
 
 class CrucibleSkillTreeDialog extends StatefulWidget {
   final SpatialCombatEngine engine;
   final CrucibleHubTab initialTab;
+  final bool embedded;
+  final List<UnitEntity>? currentSquadUnits;
+  final List<UnitEntity>? reserveUnits;
+  final RelicService? relicService;
+  final void Function(List<UnitEntity> updatedSquad, List<UnitEntity> updatedReserves)? onSquadUpdated;
+  final VoidCallback? onOpenSummoning;
+  final int maxDeployableUnits;
 
   const CrucibleSkillTreeDialog({
     super.key,
     required this.engine,
     this.initialTab = CrucibleHubTab.skillTree,
+    this.embedded = false,
+    this.currentSquadUnits,
+    this.reserveUnits,
+    this.relicService,
+    this.onSquadUpdated,
+    this.onOpenSummoning,
+    this.maxDeployableUnits = 3,
   });
 
   static Future<void> show(
     BuildContext context,
     SpatialCombatEngine engine, {
     CrucibleHubTab initialTab = CrucibleHubTab.skillTree,
+    List<UnitEntity>? currentSquadUnits,
+    List<UnitEntity>? reserveUnits,
+    RelicService? relicService,
+    void Function(List<UnitEntity> updatedSquad, List<UnitEntity> updatedReserves)? onSquadUpdated,
+    VoidCallback? onOpenSummoning,
+    int maxDeployableUnits = 3,
   }) {
     return showDialog(
       context: context,
@@ -29,6 +52,12 @@ class CrucibleSkillTreeDialog extends StatefulWidget {
       builder: (ctx) => CrucibleSkillTreeDialog(
         engine: engine,
         initialTab: initialTab,
+        currentSquadUnits: currentSquadUnits,
+        reserveUnits: reserveUnits,
+        relicService: relicService,
+        onSquadUpdated: onSquadUpdated,
+        onOpenSummoning: onOpenSummoning,
+        maxDeployableUnits: maxDeployableUnits,
       ),
     );
   }
@@ -41,6 +70,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
   late CrucibleHubTab _activeHubTab;
   CrucibleSkillBranch _selectedBranch = CrucibleSkillBranch.wrath;
   String? _selectedSkillId;
+  int _selectedCompanionSlot = 1;
 
   @override
   void initState() {
@@ -135,6 +165,87 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     final mq = MediaQuery.of(context);
     final bool isPhone = mq.size.width < 640 || mq.size.height < 540;
 
+    final Widget contentBody = Column(
+      children: [
+        // Unified Header Bar (Mode Switcher + SP/Gold/Ore Wallet + Respec + Close)
+        _buildHeader(state, isPhone: isPhone),
+
+        if (_activeHubTab == CrucibleHubTab.unitUpgrades)
+          Expanded(
+            child: _buildUnifiedWarbandUpgradesView(isCompact: isPhone),
+          )
+        else if (_activeHubTab == CrucibleHubTab.squadRoster)
+          Expanded(
+            child: _buildUnifiedSquadRosterView(isCompact: isPhone),
+          )
+        else ...[
+          // 5 Equipped Slots Bar (compact & scrollable on mobile)
+          if (mq.size.height >= 340)
+            _buildEquippedSlotsRow(state, isPhone: isPhone),
+
+          if (_isFirstSkillTutorial(state) && mq.size.height >= 500)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10241C),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFF69F0AE), width: 1.2),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.auto_fix_high, color: Color(0xFF69F0AE), size: 15),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Select a glowing skill below and tap [UNLOCK / UPGRADE] to equip your next Skill Slot!',
+                      style: TextStyle(
+                        color: Color(0xFF69F0AE),
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // Branch Archetype Tabs + Crown Apex
+          _buildBranchTabs(state),
+
+          // Main Body: Branch Pathway & Keystone + Skill Inspector
+          Expanded(
+            child: Row(
+              children: [
+                // Left: Branch Skills & Keystone Card
+                Expanded(
+                  flex: 5,
+                  child: _buildBranchSkillPathway(skillsInBranch, state),
+                ),
+
+                // Divider
+                Container(width: 1, color: Colors.white12),
+
+                // Right: Skill Detail Inspector & Upgrade / Equip Panel
+                Expanded(
+                  flex: 4,
+                  child: _buildSkillDetailInspector(selectedSkill, state, isCompact: isPhone),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (widget.embedded) {
+      return ColoredBox(
+        color: const Color(0xFF10121A),
+        child: contentBody,
+      );
+    }
+
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: EdgeInsets.symmetric(
@@ -157,75 +268,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
             const BoxShadow(color: Colors.black87, blurRadius: 24),
           ],
         ),
-        child: Column(
-          children: [
-            // Unified Header Bar (Mode Switcher + SP/Gold/Ore Wallet + Respec + Close)
-            _buildHeader(state, isPhone: isPhone),
-
-            if (_activeHubTab == CrucibleHubTab.unitUpgrades)
-              Expanded(
-                child: _buildUnifiedWarbandUpgradesView(isCompact: isPhone),
-              )
-            else ...[
-              // 5 Equipped Slots Bar (compact & scrollable on mobile)
-              if (mq.size.height >= 360)
-                _buildEquippedSlotsRow(state, isPhone: isPhone),
-
-              if (_isFirstSkillTutorial(state) && mq.size.height >= 500)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10241C),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF69F0AE), width: 1.2),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.auto_fix_high, color: Color(0xFF69F0AE), size: 15),
-                      SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Select a glowing skill below and tap [UNLOCK / UPGRADE] to equip your next Skill Slot!',
-                          style: TextStyle(
-                            color: Color(0xFF69F0AE),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              // Branch Archetype Tabs + Crown Apex
-              _buildBranchTabs(state),
-
-              // Main Body: Branch Pathway & Keystone + Skill Inspector
-              Expanded(
-                child: Row(
-                  children: [
-                    // Left: Branch Skills & Keystone Card
-                    Expanded(
-                      flex: 5,
-                      child: _buildBranchSkillPathway(skillsInBranch, state),
-                    ),
-
-                    // Divider
-                    Container(width: 1, color: Colors.white12),
-
-                    // Right: Skill Detail Inspector & Upgrade / Equip Panel
-                    Expanded(
-                      flex: 4,
-                      child: _buildSkillDetailInspector(selectedSkill, state, isCompact: isPhone),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+        child: contentBody,
       ),
     );
   }
@@ -233,12 +276,15 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
   Widget _buildHeader(CrucibleSkillTreeState state, {bool isPhone = false}) {
     final engine = widget.engine;
     final bool isSkillsTab = _activeHubTab == CrucibleHubTab.skillTree;
+    final bool isUpgradesTab = _activeHubTab == CrucibleHubTab.unitUpgrades;
+    final bool isSquadTab = _activeHubTab == CrucibleHubTab.squadRoster;
+    final bool hasSquadTab = widget.currentSquadUnits != null;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: isPhone ? 10 : 16, vertical: isPhone ? 6 : 9),
-      decoration: const BoxDecoration(
-        color: Color(0xFF161822),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
-        border: Border(bottom: BorderSide(color: Colors.white12, width: 1)),
+      decoration: BoxDecoration(
+        color: const Color(0xFF161822),
+        borderRadius: widget.embedded ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(9)),
+        border: const Border(bottom: BorderSide(color: Colors.white12, width: 1)),
       ),
       child: Row(
         children: [
@@ -294,11 +340,11 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
                       decoration: BoxDecoration(
-                        color: !isSkillsTab ? const Color(0xFF2D1E12) : const Color(0xFF10121A),
+                        color: isUpgradesTab ? const Color(0xFF2D1E12) : const Color(0xFF10121A),
                         borderRadius: BorderRadius.circular(5),
                         border: Border.all(
-                          color: !isSkillsTab ? const Color(0xFFFFAB40) : Colors.white24,
-                          width: !isSkillsTab ? 1.3 : 0.8,
+                          color: isUpgradesTab ? const Color(0xFFFFAB40) : Colors.white24,
+                          width: isUpgradesTab ? 1.3 : 0.8,
                         ),
                       ),
                       child: Row(
@@ -307,7 +353,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                           Icon(
                             Icons.shield_rounded,
                             size: 13,
-                            color: !isSkillsTab ? const Color(0xFFFFAB40) : Colors.white54,
+                            color: isUpgradesTab ? const Color(0xFFFFAB40) : Colors.white54,
                           ),
                           const SizedBox(width: 5),
                           Text(
@@ -315,7 +361,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w900,
-                              color: !isSkillsTab ? const Color(0xFFFFAB40) : Colors.white70,
+                              color: isUpgradesTab ? const Color(0xFFFFAB40) : Colors.white70,
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -323,6 +369,45 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                       ),
                     ),
                   ),
+                  if (hasSquadTab) ...[
+                    const SizedBox(width: 6),
+                    // Unified Mode Pill 3: Active Squad & Recruited Companions
+                    InkWell(
+                      onTap: () => setState(() => _activeHubTab = CrucibleHubTab.squadRoster),
+                      borderRadius: BorderRadius.circular(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                        decoration: BoxDecoration(
+                          color: isSquadTab ? const Color(0xFF102430) : const Color(0xFF10121A),
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: isSquadTab ? const Color(0xFF00E5FF) : Colors.white24,
+                            width: isSquadTab ? 1.3 : 0.8,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.groups_rounded,
+                              size: 14,
+                              color: isSquadTab ? const Color(0xFF00E5FF) : Colors.white54,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'SQUAD & COMPANIONS',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                color: isSquadTab ? const Color(0xFF00E5FF) : Colors.white70,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 10),
                   // Shared Currencies: SP + GOLD + ORE
                   Container(
@@ -424,13 +509,15 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.white70, size: 20),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          if (!widget.embedded) ...[
+            const SizedBox(width: 6),
+            IconButton(
+              icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
         ],
       ),
     );
@@ -1541,6 +1628,354 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
           ),
         ],
       ),
+    );
+  }
+
+  CombatUnitState _previewCombatStateForEntity(UnitEntity entity) {
+    final archName = entity.archetype.name.toLowerCase();
+    final UnitArchetype mappedArch = (archName.contains('juggernaut') || archName.contains('vanguard'))
+        ? UnitArchetype.vanguardMelee
+        : ((archName.contains('assassin') || archName.contains('marksman'))
+            ? UnitArchetype.reachMidline
+            : UnitArchetype.backlineCaster);
+    return CombatUnitState(
+      id: entity.id,
+      templateId: entity.speciesId,
+      name: entity.name,
+      isPlayer: true,
+      archetype: mappedArch,
+      footprint: UnitFootprint.single1x1,
+      hp: entity.maxHp,
+      maxHp: entity.maxHp,
+      attack: entity.attack,
+      armor: entity.defense,
+      maxArmor: entity.defense,
+      speed: entity.speed,
+      level: entity.level,
+      occupiedNodes: const [GridNode(column: 0, row: 0)],
+      customAssetPath: entity.customAvatarAsset,
+    );
+  }
+
+  void _assignCompanionToSlot(UnitEntity incoming, int slotIdx) {
+    final squad = List<UnitEntity>.from(widget.currentSquadUnits ?? const []);
+    final reserves = List<UnitEntity>.from(widget.reserveUnits ?? const []);
+    if (slotIdx < 1 || slotIdx >= widget.maxDeployableUnits) return;
+    if (slotIdx < squad.length && squad[slotIdx].id == incoming.id) return;
+
+    // If incoming is already in the other companion slot, swap them cleanly
+    final existingIdx = squad.indexWhere((u) => u.id == incoming.id);
+    if (existingIdx >= 1) {
+      if (slotIdx < squad.length) {
+        final temp = squad[slotIdx];
+        squad[slotIdx] = squad[existingIdx];
+        squad[existingIdx] = temp;
+      }
+    } else {
+      UnitEntity? outgoing;
+      if (slotIdx < squad.length) {
+        outgoing = squad[slotIdx];
+        squad[slotIdx] = incoming;
+      } else {
+        squad.add(incoming);
+      }
+      reserves.removeWhere((u) => u.id == incoming.id);
+      if (outgoing != null && !reserves.any((u) => u.id == outgoing!.id)) {
+        reserves.add(outgoing);
+      }
+    }
+    widget.engine.updateRetinueSquad(squad, relicService: widget.relicService);
+    widget.onSquadUpdated?.call(squad, reserves);
+    setState(() {});
+  }
+
+  Widget _buildUnifiedSquadRosterView({bool isCompact = false}) {
+    final squad = widget.currentSquadUnits ?? const <UnitEntity>[];
+    final reserves = widget.reserveUnits ?? const <UnitEntity>[];
+    final int maxSlots = widget.maxDeployableUnits.clamp(2, 3);
+    if (_selectedCompanionSlot >= maxSlots) {
+      _selectedCompanionSlot = 1;
+    }
+
+    final List<UnitEntity> allCompanions = [
+      ...squad.skip(1),
+      ...reserves.where((u) => !u.id.contains('sculptor') && !u.speciesId.contains('sculptor')),
+    ];
+
+    Widget buildSlotCard(int slotIdx) {
+      final bool isCommander = slotIdx == 0;
+      final bool isLockedSlot = slotIdx >= maxSlots;
+      final UnitEntity? unit = slotIdx < squad.length ? squad[slotIdx] : null;
+      final bool isSelectedTarget = !isCommander && !isLockedSlot && _selectedCompanionSlot == slotIdx;
+      final preview = unit != null ? _previewCombatStateForEntity(unit) : null;
+
+      return GestureDetector(
+        onTap: (!isCommander && !isLockedSlot)
+            ? () => setState(() => _selectedCompanionSlot = slotIdx)
+            : null,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: isSelectedTarget ? const Color(0xFF122634) : const Color(0xFF161822),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isCommander
+                  ? const Color(0xFFFF6D00)
+                  : (isLockedSlot
+                      ? Colors.white12
+                      : (isSelectedTarget ? const Color(0xFF00E5FF) : Colors.white24)),
+              width: isSelectedTarget || isCommander ? 1.5 : 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              if (unit != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.asset(
+                    preview!.assetPath,
+                    width: 38,
+                    height: 38,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Colors.white70, size: 24),
+                  ),
+                )
+              else
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Colors.black38,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Icon(
+                    isLockedSlot ? Icons.lock_outline : Icons.person_add_alt_1,
+                    color: isLockedSlot ? Colors.white24 : const Color(0xFF00E5FF),
+                    size: 18,
+                  ),
+                ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isCommander
+                          ? 'COMMANDER LEAD (FIXED)'
+                          : (isLockedSlot
+                              ? 'COMPANION SLOT 2 • LOCKED'
+                              : 'COMPANION SLOT $slotIdx ${isSelectedTarget ? "• SELECTED" : ""}'),
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        color: isCommander
+                            ? const Color(0xFFFFAB40)
+                            : (isLockedSlot ? Colors.white38 : const Color(0xFF00E5FF)),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      unit != null
+                          ? '${unit.name} (${"★" * unit.generation.clamp(1, 6)} • Lv.${unit.level})'
+                          : (isLockedSlot
+                              ? 'Unlock by clearing Chapter 1 or upgrading Sanctuary Hospice to Tier II'
+                              : 'Empty — Tap a companion on the right to deploy'),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        color: unit != null ? Colors.white : Colors.white54,
+                      ),
+                    ),
+                    if (preview != null && !isCommander)
+                      Text(
+                        '🛡️ ${preview.retinuePassiveSummary}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 8.5, color: Color(0xFF69F0AE)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        // Left Column: Active 3-Unit Warband Slots + Summon CTA
+        Expanded(
+          flex: 4,
+          child: ListView(
+            padding: EdgeInsets.all(isCompact ? 10 : 14),
+            children: [
+              const Text(
+                'ACTIVE WARBAND FORMATION (1 + 2)',
+                style: TextStyle(color: Color(0xFFFFD54F), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.7),
+              ),
+              const SizedBox(height: 6),
+              buildSlotCard(0),
+              buildSlotCard(1),
+              buildSlotCard(2),
+              if (widget.onOpenSummoning != null) ...[
+                const SizedBox(height: 6),
+                ElevatedButton.icon(
+                  onPressed: widget.onOpenSummoning,
+                  icon: const Icon(Icons.auto_awesome, size: 15),
+                  label: Text(
+                    widget.engine.petrifiedPlinthsWallet > 0
+                        ? 'SUMMON COMPANIONS (${widget.engine.petrifiedPlinthsWallet}🎖️)'
+                        : 'SUMMON COMPANIONS',
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF880E4F),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      side: const BorderSide(color: Color(0xFFFF80AB)),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Container(width: 1, color: Colors.white12),
+        // Right Column: All Recruited Companions (with ★ Awakening & 1-tap Equip)
+        Expanded(
+          flex: 6,
+          child: ListView(
+            padding: EdgeInsets.all(isCompact ? 10 : 14),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'RECRUITED COMPANIONS (${allCompanions.length}) • EQUIPPING INTO SLOT $_selectedCompanionSlot',
+                      style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Duplicate summons automatically Awaken (★ Star-Up) your existing companion for +18% HP/ATK & +15% DEF!',
+                style: TextStyle(color: Colors.white60, fontSize: 8.8),
+              ),
+              const SizedBox(height: 8),
+              if (allCompanions.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF161822),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: const Text(
+                    'No companions recruited yet. Tap [SUMMON COMPANIONS] to recruit your first Retinue ally!',
+                    style: TextStyle(color: Colors.white60, fontSize: 10.5),
+                  ),
+                )
+              else
+                ...allCompanions.map((comp) {
+                  final int activeSlotIdx = squad.indexWhere((u) => u.id == comp.id);
+                  final bool isEquippedInSelected = activeSlotIdx == _selectedCompanionSlot;
+                  final preview = _previewCombatStateForEntity(comp);
+                  final String stars = '★' * comp.generation.clamp(1, 6);
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: activeSlotIdx >= 1 ? const Color(0xFF16222C) : const Color(0xFF161822),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: activeSlotIdx >= 1 ? const Color(0xFF00E5FF) : Colors.white12,
+                        width: activeSlotIdx >= 1 ? 1.3 : 0.9,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.asset(
+                            preview.assetPath,
+                            width: 40,
+                            height: 40,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white70, size: 26),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      comp.name,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '$stars • Lv.${comp.level}',
+                                    style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 9.0, fontWeight: FontWeight.w900),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'HP ${comp.maxHp} • ATK ${comp.attack} • ARM ${comp.defense} • SPD ${comp.speed}',
+                                style: const TextStyle(color: Color(0xFF80D8FF), fontSize: 8.8, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '🛡️ ${preview.retinuePassiveSummary}  •  ★ ${preview.signatureSkillName}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFF69F0AE), fontSize: 8.5, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: isEquippedInSelected
+                              ? null
+                              : () => _assignCompanionToSlot(comp, _selectedCompanionSlot),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isEquippedInSelected
+                                ? const Color(0xFF1B5E20)
+                                : const Color(0xFF00838F),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            activeSlotIdx >= 1
+                                ? (isEquippedInSelected ? 'SLOT $activeSlotIdx' : 'MOVE TO $_selectedCompanionSlot')
+                                : 'EQUIP SLOT $_selectedCompanionSlot',
+                            style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

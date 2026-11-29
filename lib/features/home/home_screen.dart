@@ -635,8 +635,8 @@ class _HomeScreenState extends State<HomeScreen> {
               left: w * 0.05,
               child: _buildSanctuaryBuildingNode(
                 id: 'crucible',
-                title: 'THE BLOOD ALTAR',
-                subtitle: 'Genetic Fusion & Transmutation',
+                title: 'CRUCIBLE FURNACE',
+                subtitle: 'Commander Skills & Unit Upgrades',
                 imageAsset: 'assets/images/UI/building_crucible_furnace.png',
                 glowColor: const Color(0xFFFF7043),
                 width: 230 * buildingScale,
@@ -843,7 +843,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
                         child: Opacity(
                           opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn('BLOOD ALTAR', Icons.bloodtype_outlined, const Color(0xFFFF5252), widget.onOpenCrucible),
+                          child: _buildQuickActionBtn('WARBAND', Icons.shield_rounded, const Color(0xFF69F0AE), widget.onOpenCrucible),
                         ),
                       ),
                       IgnorePointer(
@@ -1439,13 +1439,13 @@ class _HomeScreenState extends State<HomeScreen> {
       },
 
       {
-        'title': 'THE BLOOD ALTAR',
-        'subtitle': 'Bloodline infusion, progenitor fusion & 6-gen pedigree',
-        'badge': 'GENETIC EVOLUTION',
-        'badgeColor': const Color(0xFFFF7043),
+        'title': 'WARBAND & SKILLS',
+        'subtitle': 'Commander Skill Tree, Unit Upgrades & Active Retinue',
+        'badge': 'COMMANDER HUB',
+        'badgeColor': const Color(0xFF69F0AE),
         'iconAsset': 'assets/images/UI/Flame Shield icon Transparent.png',
         'action': widget.onOpenCrucible,
-        'borderColor': const Color(0xFFFF7043),
+        'borderColor': const Color(0xFF69F0AE),
       },
       {
         'title': 'ASHEN TOWER',

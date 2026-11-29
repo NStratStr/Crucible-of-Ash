@@ -223,7 +223,7 @@ class _SummoningScreenState extends State<SummoningScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: const [
           SummonBannerType.ashenBloodline,
-          SummonBannerType.commanderCovenant,
+          SummonBannerType.consecratedSigil,
         ].map((type) {
           final banner = SummoningService.banners[type]!;
           final isSelected = _selectedBannerType == type;

@@ -13,16 +13,14 @@ void main() {
     await tester.pumpWidget(const AshenCrucibleApp());
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Verify main navigation bar items render
-    expect(find.text('Sanctuary'), findsWidgets);
+    // Verify streamlined 4-pillar navigation bar items render
     expect(find.text('Campaign'), findsWidgets);
-    expect(find.text('Trials'), findsWidgets);
-    expect(find.text('Blood Altar'), findsWidgets);
+    expect(find.text('Warband'), findsWidgets);
     expect(find.text('Relic Forge'), findsWidgets);
-    expect(find.text('Roster'), findsWidgets);
+    expect(find.text('Sanctuary'), findsWidgets);
   });
 
-  testWidgets('Tapping Roster tab opens Lineage Roster', (WidgetTester tester) async {
+  testWidgets('Tapping Warband tab opens unified Skill Tree, Unit Upgrades, and Squad hub', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -30,10 +28,12 @@ void main() {
     await tester.pumpWidget(const AshenCrucibleApp());
     await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.tap(find.text('Roster'));
+    await tester.tap(find.text('Warband').last);
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('BRIGADE LINEAGE ROSTER'), findsOneWidget);
+    expect(find.textContaining('SKILL TREE'), findsWidgets);
+    expect(find.text('UNIT & STAT UPGRADES'), findsOneWidget);
+    expect(find.text('SQUAD & COMPANIONS'), findsOneWidget);
   });
 
   testWidgets('Opening Endgame Gauntlet renders trials', (WidgetTester tester) async {
