@@ -2889,7 +2889,7 @@ class _AppShellState extends State<AppShell> {
                     },
                     onOpenHome: () => _showHomeModal(),
                     onOpenSummoning: () => _handleOpenSummoning(),
-                    onOpenSculptorStatus: _showSculptorStatusDialog,
+                    onOpenSculptorStatus: _openOutOfBattleSkillTree,
                     onOpenSettings: () => SettingsDialog.show(context, onResetSave: _resetToFreshPrologue),
                     onChapterChanged: (ch) {
                       setState(() {

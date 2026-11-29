@@ -337,30 +337,31 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
     return Scaffold(
       backgroundColor: theme.backgroundColor,
       appBar: AppBar(
-        toolbarHeight: MediaQuery.of(context).size.height < 520 ? 40 : kToolbarHeight,
+        toolbarHeight: MediaQuery.of(context).size.height < 520 ? 44 : kToolbarHeight,
         backgroundColor: const Color(0xFF12121A),
         elevation: 0,
         shape: const Border(
           bottom: BorderSide(color: Color(0xFF282836), width: 1.2),
         ),
-        leading: widget.onOpenHome != null
+        automaticallyImplyLeading: false,
+        leading: (widget.onOpenHome != null && MediaQuery.of(context).size.height >= 520)
             ? IconButton(
                 icon: const Icon(Icons.home, color: Color(0xFFFFD54F), size: 22),
                 tooltip: 'Citadel War Room (Home)',
                 onPressed: widget.onOpenHome,
               )
             : null,
-        titleSpacing: widget.onOpenHome != null ? 0 : 8,
+        titleSpacing: (widget.onOpenHome != null && MediaQuery.of(context).size.height >= 520) ? 0 : 12,
         title: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: isMobile ? 150 : 240),
+          constraints: BoxConstraints(maxWidth: isMobile ? 210 : 280),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.currentChapter > 1 && widget.onChapterChanged != null)
                 IconButton(
-                  icon: Icon(Icons.arrow_left, size: 16, color: theme.secondaryColor),
+                  icon: Icon(Icons.chevron_left, size: 18, color: theme.secondaryColor),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
                   onPressed: () => widget.onChapterChanged!(widget.currentChapter - 1),
                 ),
               Flexible(
@@ -373,8 +374,8 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(theme.chapterIcon, size: 10, color: theme.secondaryColor),
-                          const SizedBox(width: 3),
+                          Icon(theme.chapterIcon, size: 11, color: theme.secondaryColor),
+                          const SizedBox(width: 4),
                           Flexible(
                             child: Text(
                               CampaignMapScreen.chapterTitle(widget.currentChapter),
@@ -382,9 +383,9 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                               style: TextStyle(
                                 color: const Color(0xFFFFD54F),
                                 fontFamily: 'serif',
-                                letterSpacing: 0.8,
+                                letterSpacing: 0.7,
                                 fontWeight: FontWeight.bold,
-                                fontSize: isMobile ? 9.5 : 11,
+                                fontSize: isMobile ? 10.5 : 11.5,
                               ),
                             ),
                           ),
@@ -394,9 +395,9 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                         theme.subtitle,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          letterSpacing: 0.5,
-                          color: theme.secondaryColor.withValues(alpha: 0.75),
-                          fontSize: 7.0,
+                          letterSpacing: 0.4,
+                          color: theme.secondaryColor.withValues(alpha: 0.78),
+                          fontSize: 8.0,
                         ),
                       ),
                     ],
@@ -405,9 +406,9 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
               ),
               if (widget.currentChapter < widget.maxUnlockedChapter && widget.onChapterChanged != null)
                 IconButton(
-                  icon: Icon(Icons.arrow_right, size: 16, color: theme.secondaryColor),
+                  icon: Icon(Icons.chevron_right, size: 18, color: theme.secondaryColor),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
                   onPressed: () => widget.onChapterChanged!(widget.currentChapter + 1),
                 ),
             ],
@@ -415,204 +416,206 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
         ),
         centerTitle: false,
         actions: [
-          // View Mode Toggle (Linear Story Track vs. Branching Expedition)
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: const Color(0xFF14141E),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFF38384E)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(
-                  message: 'Linear 10-stage Story Track',
-                  child: InkWell(
-                    onTap: () => setState(() => _viewMode = CampaignViewMode.linearLadder),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: _viewMode == CampaignViewMode.linearLadder ? const Color(0xFFE5A93C) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.linear_scale,
-                            size: 11,
-                            color: _viewMode == CampaignViewMode.linearLadder ? Colors.black : Colors.white60,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            'STORY',
-                            style: TextStyle(
-                              color: _viewMode == CampaignViewMode.linearLadder ? Colors.black : Colors.white60,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 8.5,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Tooltip(
-                  message: 'Branching Overworld Expedition',
-                  child: InkWell(
-                    onTap: () => setState(() => _viewMode = CampaignViewMode.catacombDelve),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: _viewMode == CampaignViewMode.catacombDelve ? const Color(0xFF00E5FF) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.account_tree_outlined,
-                            size: 11,
-                            color: _viewMode == CampaignViewMode.catacombDelve ? Colors.black : const Color(0xFF00E5FF),
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            'EXPEDITION',
-                            style: TextStyle(
-                              color: _viewMode == CampaignViewMode.catacombDelve ? Colors.black : const Color(0xFF00E5FF),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 8.5,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Ascension Tier Badge (A0–A10)
-          GestureDetector(
-            key: const ValueKey('ascension_tier_button'),
-            onTap: () {
-              if (widget.onAscensionChanged != null) {
-                AscensionTierDialog.show(
-                  context: context,
-                  currentAscension: widget.currentAscension,
-                  maxUnlockedAscension: widget.maxUnlockedAscension,
-                  onSelectAscension: widget.onAscensionChanged!,
-                );
-              }
-            },
+          // View Mode Toggle (Linear Story Track vs. Branching Expedition — centered with zero vertical squashing!)
+          Center(
             child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
-                color: widget.currentAscension > 0
-                    ? const Color(0xFFB71C1C).withValues(alpha: 0.35)
-                    : const Color(0xFF1E1E28),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: widget.currentAscension > 0
-                      ? const Color(0xFFFF5252)
-                      : const Color(0xFFE5A93C).withValues(alpha: 0.8),
-                  width: 1.0,
-                ),
+                color: const Color(0xFF14141E),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFF38384E)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.auto_graph,
-                    size: 11,
-                    color: widget.currentAscension > 0
-                        ? const Color(0xFFFF5252)
-                        : const Color(0xFFFFD54F),
+                  Tooltip(
+                    message: 'Linear 10-stage Story Track',
+                    child: InkWell(
+                      onTap: () => setState(() => _viewMode = CampaignViewMode.linearLadder),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _viewMode == CampaignViewMode.linearLadder ? const Color(0xFFE5A93C) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.linear_scale,
+                              size: 12,
+                              color: _viewMode == CampaignViewMode.linearLadder ? Colors.black : Colors.white70,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'STORY',
+                              style: TextStyle(
+                                color: _viewMode == CampaignViewMode.linearLadder ? Colors.black : Colors.white70,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 9.0,
+                                height: 1.1,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 3),
-                  Text(
-                    'A${widget.currentAscension}',
-                    style: TextStyle(
-                      color: widget.currentAscension > 0
-                          ? const Color(0xFFFF5252)
-                          : const Color(0xFFFFD54F),
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.w900,
-                      fontSize: 9.5,
-                      letterSpacing: 0.5,
+                  Tooltip(
+                    message: 'Branching Overworld Expedition',
+                    child: InkWell(
+                      onTap: () => setState(() => _viewMode = CampaignViewMode.catacombDelve),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _viewMode == CampaignViewMode.catacombDelve ? const Color(0xFF00E5FF) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.account_tree_outlined,
+                              size: 12,
+                              color: _viewMode == CampaignViewMode.catacombDelve ? Colors.black : const Color(0xFF00E5FF),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'EXPEDITION',
+                              style: TextStyle(
+                                color: _viewMode == CampaignViewMode.catacombDelve ? Colors.black : const Color(0xFF00E5FF),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 9.0,
+                                height: 1.1,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          // Tri-Currency Display Pill
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFF181824),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFF38384E)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Gold
-                const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 12),
-                const SizedBox(width: 2),
-                Text(
-                  '${widget.totalIchor}',
-                  style: const TextStyle(
-                    color: Color(0xFFFFE082),
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 9.5,
+
+          // Ascension Tier Badge (A0–A10)
+          Center(
+            child: GestureDetector(
+              key: const ValueKey('ascension_tier_button'),
+              onTap: () {
+                if (widget.onAscensionChanged != null) {
+                  AscensionTierDialog.show(
+                    context: context,
+                    currentAscension: widget.currentAscension,
+                    maxUnlockedAscension: widget.maxUnlockedAscension,
+                    onSelectAscension: widget.onAscensionChanged!,
+                  );
+                }
+              },
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: widget.currentAscension > 0
+                      ? const Color(0xFFB71C1C).withValues(alpha: 0.35)
+                      : const Color(0xFF1E1E28),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: widget.currentAscension > 0
+                        ? const Color(0xFFFF5252)
+                        : const Color(0xFFE5A93C).withValues(alpha: 0.8),
+                    width: 1.0,
                   ),
                 ),
-                const SizedBox(width: 5),
-                // Cursed Ore
-                const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 12),
-                const SizedBox(width: 2),
-                Text(
-                  '${widget.cursedOre}',
-                  style: const TextStyle(
-                    color: Color(0xFF80CBC4),
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 9.5,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_graph,
+                      size: 11,
+                      color: widget.currentAscension > 0
+                          ? const Color(0xFFFF5252)
+                          : const Color(0xFFFFD54F),
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      'A${widget.currentAscension}',
+                      style: TextStyle(
+                        color: widget.currentAscension > 0
+                            ? const Color(0xFFFF5252)
+                            : const Color(0xFFFFD54F),
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w900,
+                        fontSize: 9.5,
+                        height: 1.1,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 5),
-                // Bloodline Sigils
-                const Icon(Icons.military_tech, color: Color(0xFFFF80AB), size: 12),
-                const SizedBox(width: 2),
-                Text(
-                  '${widget.bloodlineSigils}',
-                  style: const TextStyle(
-                    color: Color(0xFFFF80AB),
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 9.5,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-          if (widget.onOpenSummoning != null)
-            IconButton(
-              icon: const Icon(Icons.auto_fix_high, color: Color(0xFFFFD54F), size: 19),
-              tooltip: 'Summoning Altar',
-              onPressed: widget.onOpenSummoning,
+          // Tri-Currency Display Pill
+          Center(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFF181824),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFF38384E)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 12),
+                  const SizedBox(width: 3),
+                  Text(
+                    '${widget.totalIchor}',
+                    style: const TextStyle(
+                      color: Color(0xFFFFE082),
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 9.5,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 12),
+                  const SizedBox(width: 3),
+                  Text(
+                    '${widget.cursedOre}',
+                    style: const TextStyle(
+                      color: Color(0xFF80CBC4),
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 9.5,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.military_tech, color: Color(0xFFFF80AB), size: 12),
+                  const SizedBox(width: 3),
+                  Text(
+                    '${widget.bloodlineSigils}',
+                    style: const TextStyle(
+                      color: Color(0xFFFF80AB),
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 9.5,
+                      height: 1.1,
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
           if (widget.onOpenSettings != null)
             IconButton(
               icon: Image.asset(
@@ -621,7 +624,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                 height: 18,
                 errorBuilder: (_, __, ___) => const Icon(Icons.settings, color: Color(0xFFFFD54F), size: 18),
               ),
-              tooltip: 'Settings & Telco Network',
+              tooltip: 'Settings & Save Data',
               onPressed: widget.onOpenSettings,
             ),
         ],
@@ -774,154 +777,131 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Header ribbon
+                  // Clean Quick-Actions & Stage Progress Bar (no duplicate chapter title, so every action button fits on screen!)
                   Container(
                     padding: EdgeInsets.only(
-                      left: mqPad.left + 14,
-                      right: mqPad.right + 14,
-                      top: MediaQuery.of(context).size.height < 520 ? 4 : 8,
-                      bottom: MediaQuery.of(context).size.height < 520 ? 4 : 8,
+                      left: mqPad.left + 12,
+                      right: mqPad.right + 12,
+                      top: MediaQuery.of(context).size.height < 520 ? 4 : 7,
+                      bottom: MediaQuery.of(context).size.height < 520 ? 4 : 7,
                     ),
-                    color: Colors.black45,
-                child: Row(
-                  children: [
-                    Flexible(
-                      flex: 2,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.linear_scale, color: Color(0xFFE5A93C), size: 16),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'CAMPAIGN STORY TRACK: ${CampaignMapScreen.chapterTitle(widget.currentChapter)}',
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFFFFD54F),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
+                    color: Colors.black54,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left, color: Color(0xFFFFD54F), size: 18),
+                          tooltip: 'Scroll Stages Left',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                          onPressed: () => _scrollStagesBy(-488),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right, color: Color(0xFFFFD54F), size: 18),
+                          tooltip: 'Scroll Stages Right',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                          onPressed: () => _scrollStagesBy(488),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF14241B),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.6), width: 0.8),
+                          ),
+                          child: Text(
+                            '$_completedLinearStages/${stages.length} CLEARED',
+                            style: const TextStyle(
+                              color: Color(0xFF81C784),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (widget.onOpenSculptorStatus != null) ...[
+                                    ElevatedButton.icon(
+                                      onPressed: widget.onOpenSculptorStatus,
+                                      icon: const Icon(Icons.account_tree_rounded, size: 13),
+                                      label: const Text('SKILLS & UPGRADES', style: TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.4)),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF162B20),
+                                        foregroundColor: const Color(0xFF69F0AE),
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        side: const BorderSide(color: Color(0xFF69F0AE), width: 1.0),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  if (widget.onOpenSummoning != null) ...[
+                                    ElevatedButton.icon(
+                                      onPressed: widget.onOpenSummoning,
+                                      icon: const Icon(Icons.auto_awesome, size: 13),
+                                      label: Text(
+                                        widget.bloodlineSigils > 0 ? 'SUMMON (${widget.bloodlineSigils}🎖️)' : 'SUMMON',
+                                        style: const TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.4),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF2E1418),
+                                        foregroundColor: const Color(0xFFFF8A80),
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        side: const BorderSide(color: Color(0xFFE53935), width: 1.0),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  if (widget.onOpenCatacombDelves != null) ...[
+                                    ElevatedButton.icon(
+                                      icon: const Icon(Icons.explore, size: 13),
+                                      label: const Text('ASHEN TOWER', style: TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.4)),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF0F1A24),
+                                        foregroundColor: const Color(0xFF00E5FF),
+                                        side: const BorderSide(color: Color(0xFF00E5FF), width: 1.0),
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed: widget.onOpenCatacombDelves,
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  if (widget.onOpenEndgameGauntlet != null)
+                                    ElevatedButton.icon(
+                                      icon: const Icon(Icons.workspace_premium, size: 13),
+                                      label: const Text('ENDGAME GAUNTLET', style: TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.4)),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF1E1E28),
+                                        foregroundColor: const Color(0xFFE5A93C),
+                                        side: const BorderSide(color: Color(0xFFE5A93C), width: 1.0),
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed: widget.onOpenEndgameGauntlet,
+                                    ),
+                                ],
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 3,
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.chevron_left, color: Color(0xFFFFD54F), size: 18),
-                                tooltip: 'Scroll Stages Left',
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 26, minHeight: 24),
-                                onPressed: () => _scrollStagesBy(-488),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.chevron_right, color: Color(0xFFFFD54F), size: 18),
-                                tooltip: 'Scroll to Next Stages',
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 26, minHeight: 24),
-                                onPressed: () => _scrollStagesBy(488),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '$_completedLinearStages/${stages.length} CLEARED',
-                                style: const TextStyle(
-                                  color: Color(0xFF81C784),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                              if (widget.onOpenSculptorStatus != null) ...[
-                                const SizedBox(width: 8),
-                                Tooltip(
-                                  message: 'Ash Sculptor Stats, Skills & Equipped Relics',
-                                  child: ElevatedButton.icon(
-                                    onPressed: widget.onOpenSculptorStatus,
-                                    icon: const Icon(Icons.shield_moon, size: 13),
-                                    label: const Text('SCULPTOR', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2B1B12),
-                                      foregroundColor: const Color(0xFFFFB74D),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      side: const BorderSide(color: Color(0xFFFFB74D), width: 1.0),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if (widget.onOpenSummoning != null) ...[
-                                const SizedBox(width: 8),
-                                Tooltip(
-                                  message: 'Hospice Summoning Gates — Recruit Companions',
-                                  child: ElevatedButton.icon(
-                                    onPressed: widget.onOpenSummoning,
-                                    icon: const Icon(Icons.auto_awesome, size: 13),
-                                    label: const Text('SUMMON', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2E1418),
-                                      foregroundColor: const Color(0xFFFF8A80),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      side: const BorderSide(color: Color(0xFFE53935), width: 1.0),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if (widget.onOpenCatacombDelves != null) ...[
-                                const SizedBox(width: 8),
-                                Tooltip(
-                                  message: 'Ashen Tower: 5-Floor Roguelike Climb',
-                                  child: ElevatedButton.icon(
-                                    icon: const Icon(Icons.explore, size: 14),
-                                    label: const Text('ASHEN TOWER', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.8)),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF0F1A24),
-                                      foregroundColor: const Color(0xFF00E5FF),
-                                      side: const BorderSide(color: Color(0xFF00E5FF), width: 1.0),
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    onPressed: widget.onOpenCatacombDelves,
-                                  ),
-                                ),
-                              ],
-                              if (widget.onOpenEndgameGauntlet != null) ...[
-                                const SizedBox(width: 8),
-                                ElevatedButton.icon(
-                                  icon: const Icon(Icons.workspace_premium, size: 14),
-                                  label: const Text('ENDGAME GAUNTLET', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.8)),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF1E1E28),
-                                    foregroundColor: const Color(0xFFE5A93C),
-                                    side: const BorderSide(color: Color(0xFFE5A93C), width: 1.0),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: widget.onOpenEndgameGauntlet,
-                                ),
-                              ],
-                            ],
-                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
 
               // Horizontal Stages ListView
               Expanded(
