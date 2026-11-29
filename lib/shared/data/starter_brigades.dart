@@ -1,3 +1,4 @@
+import 'dart:math';
 import '../../core/combat_math.dart';
 import '../../features/campaign/campaign_node.dart';
 import '../../features/generals/general_command_service.dart';
@@ -1095,7 +1096,7 @@ class StarterBrigades {
     if (chapter == 1) {
       switch (stageNumber) {
         // Stage 1-1: Ashen Outpost (Ashen Trail Desolation)
-        // Varied opening perimeter patrol in our dark-fantasy inked style: Vanguard Huskarl, Ashfire Skirmisher, & Pyre Sentry
+        // Varied opening perimeter patrol in our dark-fantasy inked style: crisp HP (no sponge!) + meaningful threat
         case 1:
           return [
             const UnitEntity(
@@ -1107,11 +1108,11 @@ class StarterBrigades {
               slot: FormationSlot.front1,
               level: 1,
               maxLevel: 10,
-              currentHp: 320,
-              maxHp: 320,
-              attack: 46,
-              defense: 35,
-              speed: 88,
+              currentHp: 390,
+              maxHp: 390,
+              attack: 92,
+              defense: 42,
+              speed: 90,
               nativeTraitId: 'iron_bastion',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/ashen_huskarl.png',
@@ -1125,11 +1126,11 @@ class StarterBrigades {
               slot: FormationSlot.front2,
               level: 1,
               maxLevel: 10,
-              currentHp: 250,
-              maxHp: 250,
-              attack: 50,
-              defense: 22,
-              speed: 105,
+              currentHp: 290,
+              maxHp: 290,
+              attack: 102,
+              defense: 28,
+              speed: 108,
               nativeTraitId: 'vicious_strike',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/ashfire_skirmisher.png',
@@ -1143,11 +1144,11 @@ class StarterBrigades {
               slot: FormationSlot.back1,
               level: 1,
               maxLevel: 10,
-              currentHp: 210,
-              maxHp: 210,
-              attack: 52,
-              defense: 18,
-              speed: 96,
+              currentHp: 250,
+              maxHp: 250,
+              attack: 108,
+              defense: 22,
+              speed: 98,
               nativeTraitId: 'piercing_arrow',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/pyre_sentry_arbalest.png',
@@ -1155,7 +1156,6 @@ class StarterBrigades {
           ];
 
         // Stage 1-2: Sunken Trench (Feral Pyrehound Pack)
-        // Solo 2-skill Sculptor test before recruiting Iron Footman
         case 2:
           return [
             const UnitEntity(
@@ -1167,11 +1167,11 @@ class StarterBrigades {
               slot: FormationSlot.front1,
               level: 2,
               maxLevel: 10,
-              currentHp: 500,
-              maxHp: 500,
-              attack: 78,
-              defense: 35,
-              speed: 108,
+              currentHp: 530,
+              maxHp: 530,
+              attack: 116,
+              defense: 40,
+              speed: 114,
               nativeTraitId: 'claw_slash',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/feral_warhound.png',
@@ -1183,13 +1183,13 @@ class StarterBrigades {
               generation: 1,
               archetype: Archetype.skirmisher,
               slot: FormationSlot.front2,
-              level: 1,
+              level: 2,
               maxLevel: 10,
-              currentHp: 400,
-              maxHp: 400,
-              attack: 68,
-              defense: 30,
-              speed: 104,
+              currentHp: 430,
+              maxHp: 430,
+              attack: 106,
+              defense: 32,
+              speed: 110,
               nativeTraitId: 'claw_slash',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/feral_warhound.png',
@@ -1201,13 +1201,13 @@ class StarterBrigades {
               generation: 1,
               archetype: Archetype.assassin,
               slot: FormationSlot.back1,
-              level: 1,
+              level: 2,
               maxLevel: 10,
-              currentHp: 340,
-              maxHp: 340,
-              attack: 74,
-              defense: 25,
-              speed: 114,
+              currentHp: 370,
+              maxHp: 370,
+              attack: 120,
+              defense: 28,
+              speed: 120,
               nativeTraitId: 'claw_slash',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/feral_warhound.png',
@@ -1215,7 +1215,6 @@ class StarterBrigades {
           ];
 
         // Stage 1-3: Siphon Threshold (Blood Altar Sigil)
-        // Blood Cultist initiates and chanters channeling dark alchemical rites
         case 3:
           return [
             const UnitEntity(
@@ -1225,13 +1224,13 @@ class StarterBrigades {
               generation: 1,
               archetype: Archetype.occultist,
               slot: FormationSlot.front1,
-              level: 8,
+              level: 4,
               maxLevel: 20,
-              currentHp: 490,
-              maxHp: 490,
-              attack: 110,
-              defense: 50,
-              speed: 92,
+              currentHp: 540,
+              maxHp: 540,
+              attack: 132,
+              defense: 55,
+              speed: 96,
               nativeTraitId: 'shadow_bolt',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/blood_initiate.png',
@@ -1243,13 +1242,13 @@ class StarterBrigades {
               generation: 1,
               archetype: Archetype.support,
               slot: FormationSlot.back1,
-              level: 8,
+              level: 4,
               maxLevel: 20,
-              currentHp: 520,
-              maxHp: 520,
-              attack: 85,
-              defense: 60,
-              speed: 90,
+              currentHp: 550,
+              maxHp: 550,
+              attack: 108,
+              defense: 64,
+              speed: 94,
               nativeTraitId: 'dark_heal',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/sun_scorched_cleric.png',
@@ -1261,13 +1260,13 @@ class StarterBrigades {
               generation: 1,
               archetype: Archetype.occultist,
               slot: FormationSlot.back2,
-              level: 8,
+              level: 4,
               maxLevel: 20,
-              currentHp: 440,
-              maxHp: 440,
-              attack: 130,
-              defense: 45,
-              speed: 98,
+              currentHp: 470,
+              maxHp: 470,
+              attack: 152,
+              defense: 48,
+              speed: 102,
               nativeTraitId: 'plague_hex',
               lineageAncestors: [],
               customAvatarAsset: 'assets/images/blood_initiate.png',
@@ -1649,6 +1648,72 @@ class StarterBrigades {
       return createEliteEnemiesForChapter(chapter);
     }
     return createSkirmishEnemiesForChapter(chapter);
+  }
+
+  /// Wartune / Raid multi-wave tactical stage builder:
+  /// - Early Chapter 1 (1-1 to 1-3 on Ashen) stays 1 crisp wave for fast onboarding.
+  /// - Mid/Late stages (X-4, X-5, X-7, X-8, X-9) and Bloodbound/Lunacy difficulties prepend a brisk
+  ///   Vanguard Scout Wave so Cinder banking and cooldown discipline carry into the main wave!
+  static List<List<UnitEntity>> createWavesForStage({
+    required int chapter,
+    required int stageNumber,
+    CampaignNodeType type = CampaignNodeType.skirmish,
+    int difficultyTier = 0,
+  }) {
+    final mainWave = createEnemiesForStage(
+      chapter: chapter,
+      stageNumber: stageNumber,
+      type: type,
+    );
+    final bool useVanguardWave = (difficultyTier >= 2 && stageNumber >= 2) ||
+        (difficultyTier == 1 && stageNumber >= 2 && type != CampaignNodeType.boss) ||
+        (difficultyTier == 0 && (stageNumber == 4 || stageNumber == 5 || stageNumber == 7 || stageNumber == 8 || stageNumber == 9));
+
+    if (!useVanguardWave) {
+      return [mainWave];
+    }
+
+    final double chScale = 1.0 + (chapter - 1) * 0.45 + (stageNumber - 1) * 0.05;
+    final List<UnitEntity> scoutWave = [
+      UnitEntity(
+        id: 'scout_huskarl_${chapter}_$stageNumber',
+        speciesId: 'ashen_huskarl',
+        name: 'Vanguard Outrider',
+        generation: 1,
+        archetype: Archetype.juggernaut,
+        slot: FormationSlot.front1,
+        level: max(1, stageNumber),
+        maxLevel: 30,
+        currentHp: (380 * chScale).round(),
+        maxHp: (380 * chScale).round(),
+        attack: (105 * chScale).round(),
+        defense: (55 * chScale).round(),
+        speed: 96,
+        nativeTraitId: 'iron_bastion',
+        lineageAncestors: const [],
+        customAvatarAsset: 'assets/images/ashen_huskarl.png',
+      ),
+      UnitEntity(
+        id: 'scout_sentry_${chapter}_$stageNumber',
+        speciesId: 'pyre_sentry_arbalest',
+        name: 'Outpost Crossbowman',
+        generation: 1,
+        archetype: Archetype.marksman,
+        slot: FormationSlot.back1,
+        level: max(1, stageNumber),
+        maxLevel: 30,
+        currentHp: (290 * chScale).round(),
+        maxHp: (290 * chScale).round(),
+        attack: (118 * chScale).round(),
+        defense: (35 * chScale).round(),
+        speed: 108,
+        nativeTraitId: 'piercing_arrow',
+        lineageAncestors: const [],
+        customAvatarAsset: 'assets/images/pyre_sentry_arbalest.png',
+      ),
+    ];
+
+    return [scoutWave, mainWave];
   }
 
   /// Chapter-scaled Skirmish Encounter

@@ -81,7 +81,22 @@ class _AppShellState extends State<AppShell> {
   int _currentAscension = 0;
   int _maxUnlockedAscension = 0;
   final Map<int, int> _completedStagesByChapter = {};
-  int get _completedLinearStages => _completedStagesByChapter[_currentChapter] ?? 0;
+  int _tierProgressKey(int chapter, int tier) => tier <= 0 ? chapter : (chapter * 100 + tier.clamp(0, 2));
+  String _tierStarKey(String stageCode, int tier) => tier <= 0 ? stageCode : '${stageCode}_t${tier.clamp(0, 2)}';
+  int get _completedLinearStages =>
+      _completedStagesByChapter[_tierProgressKey(_currentChapter, _currentAscension)] ?? 0;
+  Map<String, int> get _stageStarsForActiveTier {
+    final int tier = _currentAscension.clamp(0, 2);
+    if (tier <= 0) return _stageStars;
+    final String suffix = '_t$tier';
+    final Map<String, int> mapped = {};
+    _stageStars.forEach((k, v) {
+      if (k.endsWith(suffix)) {
+        mapped[k.substring(0, k.length - suffix.length)] = v;
+      }
+    });
+    return mapped;
+  }
   bool _isRestoringState = false;
   int _lastLoadedTimestamp = 0;
   final Map<String, int> _stageStars = {};
@@ -884,36 +899,41 @@ class _AppShellState extends State<AppShell> {
     if (node.type == CampaignNodeType.skirmish ||
         node.type == CampaignNodeType.elite ||
         node.type == CampaignNodeType.boss) {
-      List<UnitEntity> enemies;
+      final int activeTier = _currentAscension.clamp(0, 2);
+      final diffData = CampaignDifficultyData.forTier(activeTier);
+      List<List<UnitEntity>> waves;
       if (node.id.startsWith('linear_')) {
-        // Linear story campaign stage: fetch curated stage roster (e.g. Stage 1-1 is 1v1 against 1x Feral Ash-Scavenger)
-        enemies = StarterBrigades.createEnemiesForStage(
+        waves = StarterBrigades.createWavesForStage(
           chapter: _currentChapter,
           stageNumber: node.depth,
           type: node.type,
+          difficultyTier: activeTier,
         );
       } else if (node.type == CampaignNodeType.boss) {
-        enemies = StarterBrigades.createChapterBossEnemies(_currentChapter);
+        waves = [StarterBrigades.createChapterBossEnemies(_currentChapter)];
       } else if (node.type == CampaignNodeType.elite) {
-        enemies = StarterBrigades.createEliteEnemiesForChapter(_currentChapter);
+        waves = [StarterBrigades.createEliteEnemiesForChapter(_currentChapter)];
       } else {
-        enemies = StarterBrigades.createSkirmishEnemiesForChapter(_currentChapter);
+        waves = [StarterBrigades.createSkirmishEnemiesForChapter(_currentChapter)];
       }
 
-      // Apply Ascension Tier scaling (GDD v2.6 Sec 1)
-      if (_currentAscension > 0) {
-        final ascData = AscensionTierData.forTier(_currentAscension);
-        enemies = enemies.map((e) {
-          final scaledMaxHp = (e.maxHp * ascData.enemyHpMultiplier).round();
-          final scaledAtk = (e.attack * ascData.enemyDamageMultiplier).round();
-          final scaledSpd = (e.speed * ascData.enemySpeedMultiplier).round();
-          return e.copyWith(
-            maxHp: scaledMaxHp,
-            currentHp: scaledMaxHp,
-            attack: scaledAtk,
-            speed: scaledSpd,
-          );
-        }).toList();
+      // Apply Grimdark Campaign Difficulty Tier scaling (Ashen / Bloodbound / Lunacy)
+      if (activeTier > 0) {
+        waves = waves
+            .map(
+              (wave) => wave.map((e) {
+                final scaledMaxHp = (e.maxHp * diffData.enemyHpMultiplier).round();
+                final scaledAtk = (e.attack * diffData.enemyDamageMultiplier).round();
+                final scaledSpd = (e.speed * diffData.enemySpeedMultiplier).round();
+                return e.copyWith(
+                  maxHp: scaledMaxHp,
+                  currentHp: scaledMaxHp,
+                  attack: scaledAtk,
+                  speed: scaledSpd,
+                );
+              }).toList(),
+            )
+            .toList();
       }
 
       // If all allies were fallen, revive squad before entering next battle
@@ -922,7 +942,7 @@ class _AppShellState extends State<AppShell> {
         _tickManager.updateSquads(allies: revived);
       }
 
-      _resetEncounter(enemies, BattleModifier.none, true);
+      _resetEncounter(waves.first, BattleModifier.none, true, waves);
       setState(() {
         _currentIndex = 1; // Switch to Combat Arena
       });
@@ -1254,42 +1274,45 @@ class _AppShellState extends State<AppShell> {
     final casualties = _tickManager.allies.where((u) => !u.isAlive).length;
     final int currentStarRating = casualties == 0 ? 3 : (casualties <= 1 ? 2 : 1);
 
-    // 3-Star Mastery logic: Award 1 bonus Bloodline Sigil on the first time 3 stars are achieved!
+    // 3-Star Mastery logic: Award 1 bonus Bloodline Sigil on the first time 3 stars are achieved (tracked per Difficulty Tier)!
+    final int activeTier = _currentAscension.clamp(0, 2);
+    final diffData = CampaignDifficultyData.forTier(activeTier);
     bool isThreeStarRewardUnlocked = false;
     if (stageCode != null) {
-      final prevBestStars = _stageStars[stageCode] ?? 0;
+      final String tieredStarKey = _tierStarKey(stageCode, activeTier);
+      final prevBestStars = _stageStars[tieredStarKey] ?? 0;
       if (currentStarRating > prevBestStars) {
-        _stageStars[stageCode] = currentStarRating;
+        _stageStars[tieredStarKey] = currentStarRating;
       }
-      if (currentStarRating == 3 && !_claimedThreeStarStages.contains(stageCode)) {
-        _claimedThreeStarStages.add(stageCode);
+      if (currentStarRating == 3 && !_claimedThreeStarStages.contains(tieredStarKey)) {
+        _claimedThreeStarStages.add(tieredStarKey);
         isThreeStarRewardUnlocked = true;
       }
     }
 
-    // Economy Balance: Base rewards are full on First Clear or First 3-Star Unlock;
-    // Repeat runs suffer diminishing returns (25% Ichor, 20% Ore, 0 Sigils) to prevent infinite boss farming.
-    final int baseIchor = _activeNode?.rewardIchor ?? 150;
-    final int baseOre = _activeNode?.rewardOre ?? 15;
+    // Economy Balance: Full First-Clear jackpots per Difficulty Tier (Ashen / Bloodbound / Lunacy);
+    // Repeat runs suffer diminishing returns (25% Gold, 20% Ore, 22% XP, 0 Sigils) to discourage AFK grinding.
+    final int baseIchor = ((_activeNode?.rewardIchor ?? 150) * diffData.rewardGoldOreMultiplier).round();
+    final int baseOre = ((_activeNode?.rewardOre ?? 15) * diffData.rewardGoldOreMultiplier).round();
     final int baseSigils = _activeNode?.rewardSigils ?? 0;
 
     final int earnedIchor = isFirstClear ? baseIchor : max(15, (baseIchor * 0.25).round());
     final int earnedOre = isFirstClear ? baseOre : max(3, (baseOre * 0.20).round());
     final bool isStage1_1Node = _activeNode?.id == 'linear_1-1' || _activeNode?.name.contains('Ashen Outpost') == true;
     final bool isEliteStageNode = _activeNode?.type == CampaignNodeType.elite;
-    // Guarantee at least 1 Bloodline Sigil after Stage 1-1 so the player can immediately perform their first Summon
     final int milestoneSigil = (isFirstClear && isStage1_1Node && !isThreeStarRewardUnlocked)
         ? 1
         : ((isFirstClear && isEliteStageNode && baseSigils == 0) ? 1 : 0);
-    // Bloodline Sigils are strictly capped: only granted on First Clear, Stage 1-1/Elite milestones, or 3-Star Mastery unlock
     final int earnedSigils = (isFirstClear ? baseSigils : 0) + milestoneSigil + (isThreeStarRewardUnlocked ? 1 : 0);
 
-    final double stageXpScale = 1.0 + ((_currentChapter - 1) * 0.40) + (max(0, stageNum - 1) * 0.08);
+    // Re-paced Wartune/Raid Commander XP: lands at Lv. 2 after Stage 1-1 and ~Lv. 4 after Chapter 1 Boss!
+    final double stageXpScale =
+        (1.0 + ((_currentChapter - 1) * 0.38) + (max(0, stageNum - 1) * 0.06)) * diffData.rewardXpMultiplier;
     final int baseXpReward = _activeNode == null
-        ? 350
+        ? 220
         : (_activeNode!.type == CampaignNodeType.boss
-            ? (isFirstClear ? 1000 : 400)
-            : (_activeNode!.type == CampaignNodeType.elite ? (isFirstClear ? 500 : 250) : (isFirstClear ? 250 : 120)));
+            ? (isFirstClear ? 680 : 150)
+            : (_activeNode!.type == CampaignNodeType.elite ? (isFirstClear ? 340 : 80) : (isFirstClear ? 185 : 42)));
     final int xpReward = (baseXpReward * stageXpScale).round();
     final levelUps = _grantBrigadeXp(xpReward);
 
@@ -1309,9 +1332,10 @@ class _AppShellState extends State<AppShell> {
 
     if (!isDelveBattle && _activeNode != null) {
       if (isLinearStage) {
-        if (stageNum > (_completedStagesByChapter[_currentChapter] ?? 0)) {
+        final int tierProgKey = _tierProgressKey(_currentChapter, activeTier);
+        if (stageNum > (_completedStagesByChapter[tierProgKey] ?? 0)) {
           setState(() {
-            _completedStagesByChapter[_currentChapter] = stageNum;
+            _completedStagesByChapter[tierProgKey] = stageNum;
           });
         }
       }
@@ -1334,18 +1358,36 @@ class _AppShellState extends State<AppShell> {
       final isStage1_1 = _activeNode?.id == 'linear_1-1' || _activeNode?.name.contains('Ashen Outpost') == true;
       final isBossNode = _activeNode?.type == CampaignNodeType.boss;
 
-      // Sculptor XP & Level-Ups -> Skill Points (+1★ per Sculptor level-up)
-      // Stage 1-1 first clear gives 300 XP to reach Lv. 2 (+1★) for the Skill Tree tutorial.
+      // Sculptor XP & Level-Ups -> Skill Points (+1★ per Sculptor level-up, +1★ First-Time Chapter Boss Milestone)
+      // Stage 1-1 first clear gives 250 XP to reach Lv. 2 (+1★) for the Skill Tree tutorial.
       _crucibleSkillTreeState.castleCrucibleTier = _crucibleTier;
-      final int sculptorXpGain = (isStage1_1 && isFirstClear) ? max(300, xpReward) : xpReward;
+      final int sculptorXpGain = (isStage1_1 && isFirstClear && activeTier == 0) ? max(250, xpReward) : xpReward;
       final int oldSculptorLevel = _crucibleSkillTreeState.sculptorLevel;
       final int sculptorLevelsGained = _crucibleSkillTreeState.addSculptorXp(sculptorXpGain);
-      final int earnedSkillPoints = sculptorLevelsGained;
+      final int bossMilestoneSp = (!isDelveBattle && isBossNode && isFirstClear) ? 1 : 0;
+      if (bossMilestoneSp > 0) {
+        _crucibleSkillTreeState.availableSkillPoints += bossMilestoneSp;
+      }
+      final int earnedSkillPoints = sculptorLevelsGained + bossMilestoneSp;
       if (sculptorLevelsGained > 0) {
         levelUps.insert(
           0,
           'Ash Sculptor (Lv. $oldSculptorLevel➔${_crucibleSkillTreeState.sculptorLevel} • +$sculptorLevelsGained★ Skill Point${sculptorLevelsGained > 1 ? "s" : ""}!)',
         );
+      }
+      if (bossMilestoneSp > 0) {
+        levelUps.add('👑 Boss Conquest Milestone: +1★ Bonus Skill Point!');
+      }
+
+      // Unlock next Campaign Difficulty Tier (Bloodbound / Lunacy) when defeating a Chapter Boss!
+      if (!isDelveBattle && isBossNode) {
+        if (activeTier == 0 && _maxUnlockedAscension < 1) {
+          setState(() => _maxUnlockedAscension = 1);
+          levelUps.add('🔥 BLOODBOUND (HARD) Campaign Tier Unlocked!');
+        } else if (activeTier == 1 && _maxUnlockedAscension < 2) {
+          setState(() => _maxUnlockedAscension = 2);
+          levelUps.add('👁️ LUNACY (NIGHTMARE) Campaign Tier Unlocked!');
+        }
       }
 
       if (!isDelveBattle && isBossNode) {
@@ -1417,11 +1459,8 @@ class _AppShellState extends State<AppShell> {
         }
       }
 
-    // GDD v2.8 Section 1 & 2: Ascension multiplier scaling
-    final ascData = _currentAscension > 0 ? AscensionTierData.forTier(_currentAscension) : null;
-    final double dropMult = ascData?.resourceDropMultiplier ?? 1.0;
-    final int scaledAsh = ((earnedIchor + (isFirstConquest ? 500 : 0)) * dropMult).round();
-    final int scaledOre = (earnedOre * dropMult).round();
+    final int scaledAsh = earnedIchor + (isFirstConquest ? 500 : 0);
+    final int scaledOre = earnedOre;
 
       if (!isDelveBattle) {
         if (_ftueService.currentStage == FtueStage.encounter1) {
@@ -2932,7 +2971,7 @@ class _AppShellState extends State<AppShell> {
                       _saveCurrentState();
                     },
                     completedLinearStages: _completedLinearStages,
-                    stageStars: _stageStars,
+                    stageStars: _stageStarsForActiveTier,
                   ),
                   // Tab 1: Tactical Arena (Spatial Battlefield)
                   SpatialBattleScreen(

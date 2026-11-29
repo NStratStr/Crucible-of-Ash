@@ -72,8 +72,7 @@ void main() {
       expect(selectedTier, 1);
     });
 
-    testWidgets('CampaignMapScreen renders Ascension Tier pill in AppBar and opens dialog', (tester) async {
-      bool opened = false;
+    testWidgets('CampaignMapScreen renders Grimdark Campaign Difficulty pill in AppBar and opens dialog', (tester) async {
       final nodes = CampaignMapGenerator.generateCampaignForChapter(1);
 
       await tester.pumpWidget(
@@ -84,24 +83,25 @@ void main() {
             currentChapter: 1,
             maxUnlockedChapter: 1,
             currentAscension: 2,
-            maxUnlockedAscension: 3,
-            onAscensionChanged: (_) {
-              opened = true;
-            },
+            maxUnlockedAscension: 2,
+            onAscensionChanged: (_) {},
           ),
         ),
       );
 
-      // Should show the A2 badge in AppBar
+      // Should show the LUNACY badge in AppBar for tier 2
       expect(find.byKey(const ValueKey('ascension_tier_button')), findsOneWidget);
-      expect(find.text('A2'), findsOneWidget);
+      expect(find.text('LUNACY'), findsOneWidget);
 
-      // Tap on the ascension pill
+      // Tap on the difficulty pill
       await tester.tap(find.byKey(const ValueKey('ascension_tier_button')));
       await tester.pumpAndSettle();
 
-      // Modal dialog appears
-      expect(find.text('ASCENSION MODIFIERS (A0–A10)'), findsOneWidget);
+      // Grimdark 3-Tier Campaign Difficulty modal dialog appears
+      expect(find.text('CAMPAIGN DIFFICULTY TIER'), findsOneWidget);
+      expect(find.text('I. ASHEN (STANDARD)'), findsOneWidget);
+      expect(find.text('II. BLOODBOUND (HARD)'), findsOneWidget);
+      expect(find.text('III. LUNACY (NIGHTMARE)'), findsOneWidget);
     });
   });
 }

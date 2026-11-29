@@ -181,3 +181,109 @@ class AscensionTierData {
     return allTiers[clamped];
   }
 }
+
+/// Grimdark 3-Tier Campaign Difficulty System (Wartune / Raid: Shadow Legends progression model)
+enum CampaignDifficulty {
+  ashen,      // Tier 0: Standard (Lv. 1–12)
+  bloodbound, // Tier 1: Hard (Lv. 10–22)
+  lunacy,     // Tier 2: Nightmare (Lv. 20–30)
+}
+
+class CampaignDifficultyData {
+  final CampaignDifficulty difficulty;
+  final int tierIndex;
+  final String shortLabel;
+  final String title;
+  final String recommendedLevel;
+  final String subtitle;
+  final String tacticalRulesSummary;
+  final String rewardSummary;
+  final String unlockRequirementText;
+  final double enemyHpMultiplier;
+  final double enemyDamageMultiplier;
+  final double enemySpeedMultiplier;
+  final double rewardGoldOreMultiplier;
+  final double rewardXpMultiplier;
+  final Color themeColor;
+  final IconData icon;
+
+  const CampaignDifficultyData({
+    required this.difficulty,
+    required this.tierIndex,
+    required this.shortLabel,
+    required this.title,
+    required this.recommendedLevel,
+    required this.subtitle,
+    required this.tacticalRulesSummary,
+    required this.rewardSummary,
+    required this.unlockRequirementText,
+    required this.enemyHpMultiplier,
+    required this.enemyDamageMultiplier,
+    required this.enemySpeedMultiplier,
+    required this.rewardGoldOreMultiplier,
+    required this.rewardXpMultiplier,
+    required this.themeColor,
+    required this.icon,
+  });
+
+  static const List<CampaignDifficultyData> tiers = [
+    CampaignDifficultyData(
+      difficulty: CampaignDifficulty.ashen,
+      tierIndex: 0,
+      shortLabel: 'ASHEN',
+      title: 'I. ASHEN (STANDARD)',
+      recommendedLevel: 'Rec. Sculptor Lv. 1–12',
+      subtitle: 'First descent through the blighted perimeter.',
+      tacticalRulesSummary: 'Baseline enemy lethality, 2-wave mid/late skirmishes, and telegraphed heavy strikes.',
+      rewardSummary: '1.0× Gold & Ore • 1.0× XP • First-Clear & 3-Star Sigils',
+      unlockRequirementText: 'Unlocked from start',
+      enemyHpMultiplier: 1.0,
+      enemyDamageMultiplier: 1.0,
+      enemySpeedMultiplier: 1.0,
+      rewardGoldOreMultiplier: 1.0,
+      rewardXpMultiplier: 1.0,
+      themeColor: Color(0xFF81C784),
+      icon: Icons.shield_outlined,
+    ),
+    CampaignDifficultyData(
+      difficulty: CampaignDifficulty.bloodbound,
+      tierIndex: 1,
+      shortLabel: 'BLOODBOUND',
+      title: 'II. BLOODBOUND (HARD)',
+      recommendedLevel: 'Rec. Sculptor Lv. 8–20',
+      subtitle: 'Hardened warbands & multi-wave ambushes.',
+      tacticalRulesSummary: '+35% Enemy HP, +45% Enemy ATK, +12% Speed, and 2-Wave tactical formations across stages.',
+      rewardSummary: '1.8× Gold & Ore • 1.65× XP • Rare+ Relics & Fresh Stage Sigils',
+      unlockRequirementText: 'Defeat any Chapter Boss on ASHEN difficulty',
+      enemyHpMultiplier: 1.35,
+      enemyDamageMultiplier: 1.45,
+      enemySpeedMultiplier: 1.12,
+      rewardGoldOreMultiplier: 1.80,
+      rewardXpMultiplier: 1.65,
+      themeColor: Color(0xFFFF9800),
+      icon: Icons.whatshot_rounded,
+    ),
+    CampaignDifficultyData(
+      difficulty: CampaignDifficulty.lunacy,
+      tierIndex: 2,
+      shortLabel: 'LUNACY',
+      title: 'III. LUNACY (NIGHTMARE)',
+      recommendedLevel: 'Rec. Sculptor Lv. 18–30',
+      subtitle: 'Unforgiving tactical mastery under the crimson eclipse.',
+      tacticalRulesSummary: '+75% Enemy HP, +95% Enemy ATK, +22% Speed, -15% Ally Healing, & Vanguard Boss Guards. Requires active interrupts & Stagger breaks!',
+      rewardSummary: '2.8× Gold & Ore • 2.4× XP • Epic/Legendary Relics & Lunacy Sigils',
+      unlockRequirementText: 'Defeat any Chapter Boss on BLOODBOUND difficulty',
+      enemyHpMultiplier: 1.75,
+      enemyDamageMultiplier: 1.95,
+      enemySpeedMultiplier: 1.22,
+      rewardGoldOreMultiplier: 2.80,
+      rewardXpMultiplier: 2.40,
+      themeColor: Color(0xFFFF1744),
+      icon: Icons.visibility_rounded,
+    ),
+  ];
+
+  static CampaignDifficultyData forTier(int tier) {
+    return tiers[tier.clamp(0, tiers.length - 1)];
+  }
+}

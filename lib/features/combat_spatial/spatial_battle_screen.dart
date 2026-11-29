@@ -442,6 +442,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       initialGold: widget.initialGold,
       initialOre: widget.initialOre,
       initialSigils: widget.initialSigils,
+      awardStandaloneSkillPoint: widget.onVictory == null,
       onSpendCurrencies: widget.onSpendCurrencies,
       onUnitStatUpgraded: widget.onUnitStatUpgraded,
     );
@@ -1893,6 +1894,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       initialGold: widget.initialGold,
       initialOre: widget.initialOre,
       initialSigils: widget.initialSigils,
+      awardStandaloneSkillPoint: widget.onVictory == null,
       onSpendCurrencies: widget.onSpendCurrencies,
       onUnitStatUpgraded: widget.onUnitStatUpgraded,
     );

@@ -395,5 +395,53 @@ void main() {
       expect(testEngine.distilledVitaeWallet, equals(32));
       expect(upgradedHpBonus, equals(350));
     });
+
+    test('Convex Sculptor XP curve lands around Lv. 4 across Chapter 1 and caps at Lv. 30', () {
+      final tree = CrucibleSkillTreeState();
+      expect(tree.sculptorLevel, equals(1));
+      expect(tree.xpToNextLevel, equals(250));
+
+      // Stage 1-1 first clear (250 XP) -> instant Lv. 2 (+1 SP)
+      expect(tree.addSculptorXp(250), equals(1));
+      expect(tree.sculptorLevel, equals(2));
+      expect(tree.availableSkillPoints, equals(1));
+
+      // Remaining 9 stages of Chapter 1 (~2,900 XP) -> lands cleanly at Lv. 4 (nowhere near max Lv. 30!)
+      tree.addSculptorXp(2900);
+      expect(tree.sculptorLevel, equals(4));
+      expect(tree.sculptorLevel, lessThan(CrucibleSkillTreeState.maxSculptorLevel));
+    });
+
+    test('Stunning an enemy during a telegraphed windup shatters cast, grants +12 Cinders, and applies Vulnerable', () {
+      final enemies = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 1);
+      final intEngine = SpatialCombatEngine(
+        initialEnemyEntities: enemies,
+        awardStandaloneSkillPoint: false,
+      );
+      intEngine.isPreBattlePhase = false;
+      intEngine.isRunning = true;
+
+      final sculptor = intEngine.playerUnits.firstWhere((u) => u.isAshSculptor);
+      sculptor.crucibleCinders = 10;
+      final sentry = intEngine.enemyUnits.first;
+      sentry.pendingIntent = const SpatialTelegraphIntent(
+        id: 'test_windup',
+        skillName: 'Deadeye Volley',
+        pattern: TargetPattern.piercingColumnSkewer,
+        originCol: 0,
+        originRow: 2,
+        targetNodes: [GridNode(column: 0, row: 0)],
+        triggerTick: 200,
+        totalWindupTicks: 60,
+        rawDamage: 150,
+      );
+      sentry.stunDuration = 45;
+
+      intEngine.stepTick();
+      expect(sentry.pendingIntent, isNull);
+      expect(sentry.vulnerableDuration, greaterThanOrEqualTo(120));
+      expect(sculptor.crucibleCinders, equals(22));
+      expect(intEngine.interruptsCount, equals(1));
+    });
   });
 }

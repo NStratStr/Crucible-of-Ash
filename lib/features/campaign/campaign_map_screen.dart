@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/combat_math.dart';
 import '../../shared/models/expedition_boon.dart';
+import 'ascension_tier_data.dart';
 import 'ascension_tier_dialog.dart';
 import 'campaign_node.dart';
 import 'linear_campaign_stage.dart';
@@ -504,61 +505,56 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
             ),
           ),
 
-          // Ascension Tier Badge (A0–A10)
+          // Grimdark 3-Tier Campaign Difficulty Pill (ASHEN • BLOODBOUND • LUNACY)
           Center(
-            child: GestureDetector(
-              key: const ValueKey('ascension_tier_button'),
-              onTap: () {
-                if (widget.onAscensionChanged != null) {
-                  AscensionTierDialog.show(
-                    context: context,
-                    currentAscension: widget.currentAscension,
-                    maxUnlockedAscension: widget.maxUnlockedAscension,
-                    onSelectAscension: widget.onAscensionChanged!,
-                  );
-                }
-              },
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                  color: widget.currentAscension > 0
-                      ? const Color(0xFFB71C1C).withValues(alpha: 0.35)
-                      : const Color(0xFF1E1E28),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: widget.currentAscension > 0
-                        ? const Color(0xFFFF5252)
-                        : const Color(0xFFE5A93C).withValues(alpha: 0.8),
-                    width: 1.0,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.auto_graph,
-                      size: 11,
-                      color: widget.currentAscension > 0
-                          ? const Color(0xFFFF5252)
-                          : const Color(0xFFFFD54F),
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      'A${widget.currentAscension}',
-                      style: TextStyle(
-                        color: widget.currentAscension > 0
-                            ? const Color(0xFFFF5252)
-                            : const Color(0xFFFFD54F),
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w900,
-                        fontSize: 9.5,
-                        height: 1.1,
+            child: Builder(
+              builder: (context) {
+                final diff = CampaignDifficultyData.forTier(widget.currentAscension);
+                return GestureDetector(
+                  key: const ValueKey('ascension_tier_button'),
+                  onTap: () {
+                    if (widget.onAscensionChanged != null) {
+                      CampaignDifficultyDialog.show(
+                        context: context,
+                        currentTier: widget.currentAscension,
+                        maxUnlockedTier: widget.maxUnlockedAscension,
+                        onSelectTier: widget.onAscensionChanged!,
+                      );
+                    }
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: diff.themeColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                        color: diff.themeColor.withValues(alpha: 0.85),
+                        width: 1.1,
                       ),
                     ),
-                  ],
-                ),
-              ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(diff.icon, size: 12, color: diff.themeColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          diff.shortLabel,
+                          style: TextStyle(
+                            color: diff.themeColor,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 9.0,
+                            letterSpacing: 0.5,
+                            height: 1.1,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(Icons.arrow_drop_down, size: 13, color: diff.themeColor),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           // Tri-Currency Display Pill
@@ -1144,23 +1140,30 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 11),
-                      const SizedBox(width: 2),
-                      Text(
-                        '+${stage.rewardIchor}',
-                        style: const TextStyle(color: Color(0xFFFFE082), fontSize: 9.0, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 11),
-                      const SizedBox(width: 2),
-                      Text(
-                        '+${stage.rewardOre}',
-                        style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.0, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                  Builder(
+                    builder: (context) {
+                      final diffMult = CampaignDifficultyData.forTier(widget.currentAscension).rewardGoldOreMultiplier;
+                      final int shownGold = (stage.rewardIchor * diffMult).round();
+                      final int shownOre = (stage.rewardOre * diffMult).round();
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 11),
+                          const SizedBox(width: 2),
+                          Text(
+                            '+$shownGold',
+                            style: const TextStyle(color: Color(0xFFFFE082), fontSize: 9.0, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 11),
+                          const SizedBox(width: 2),
+                          Text(
+                            '+$shownOre',
+                            style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.0, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(

@@ -1,6 +1,224 @@
 import 'package:flutter/material.dart';
 import 'ascension_tier_data.dart';
 
+/// Grimdark 3-Tier Campaign Difficulty Selector Dialog (ASHEN • BLOODBOUND • LUNACY)
+class CampaignDifficultyDialog extends StatelessWidget {
+  final int currentTier;
+  final int maxUnlockedTier;
+  final ValueChanged<int> onSelectTier;
+
+  const CampaignDifficultyDialog({
+    super.key,
+    required this.currentTier,
+    required this.maxUnlockedTier,
+    required this.onSelectTier,
+  });
+
+  static Future<int?> show({
+    required BuildContext context,
+    required int currentTier,
+    required int maxUnlockedTier,
+    required ValueChanged<int> onSelectTier,
+  }) {
+    return showDialog<int>(
+      context: context,
+      builder: (ctx) => CampaignDifficultyDialog(
+        currentTier: currentTier.clamp(0, 2),
+        maxUnlockedTier: maxUnlockedTier.clamp(0, 2),
+        onSelectTier: onSelectTier,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final bool isShort = mq.size.height < 500;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: EdgeInsets.symmetric(horizontal: 16, vertical: isShort ? 8 : 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680, maxHeight: 540),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF1E1418), Color(0xFF121016), Color(0xFF0A0A0E)],
+            ),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE5A93C), width: 1.5),
+            boxShadow: const [
+              BoxShadow(color: Colors.black87, blurRadius: 20, offset: Offset(0, 8)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: isShort ? 8 : 12),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF261215),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+                  border: Border(bottom: BorderSide(color: Color(0xFFB3261E), width: 1.2)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.whatshot_rounded, color: Color(0xFFFF5252), size: 20),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'CAMPAIGN DIFFICULTY TIER',
+                            style: TextStyle(
+                              color: Color(0xFFFFD54F),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12.5,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                          Text(
+                            'Each tier tracks its own Stage Clears, 3-Star Masteries & First-Clear Sigil Rewards',
+                            style: TextStyle(color: Colors.white70, fontSize: 9.0),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.all(isShort ? 10 : 14),
+                  itemCount: CampaignDifficultyData.tiers.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, idx) {
+                    final tier = CampaignDifficultyData.tiers[idx];
+                    final bool isUnlocked = tier.tierIndex <= maxUnlockedTier;
+                    final bool isActive = tier.tierIndex == currentTier;
+
+                    return Container(
+                      padding: EdgeInsets.all(isShort ? 9 : 12),
+                      decoration: BoxDecoration(
+                        color: isActive
+                            ? tier.themeColor.withValues(alpha: 0.14)
+                            : (isUnlocked ? const Color(0xFF161620) : const Color(0xFF101015)),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isActive ? tier.themeColor : (isUnlocked ? Colors.white24 : Colors.white10),
+                          width: isActive ? 1.6 : 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: tier.themeColor.withValues(alpha: isUnlocked ? 0.2 : 0.08),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: tier.themeColor.withValues(alpha: isUnlocked ? 0.7 : 0.25)),
+                            ),
+                            child: Icon(
+                              isUnlocked ? tier.icon : Icons.lock_outline,
+                              color: isUnlocked ? tier.themeColor : Colors.white38,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      tier.title,
+                                      style: TextStyle(
+                                        color: isUnlocked ? tier.themeColor : Colors.white54,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 11.5,
+                                        letterSpacing: 0.6,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black45,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        tier.recommendedLevel,
+                                        style: const TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  tier.tacticalRulesSummary,
+                                  style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white38, fontSize: 9.0),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  isUnlocked ? '🎁 ${tier.rewardSummary}' : '🔒 ${tier.unlockRequirementText}',
+                                  style: TextStyle(
+                                    color: isUnlocked ? const Color(0xFFFFD54F) : const Color(0xFFFF8A80),
+                                    fontSize: 8.8,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          ElevatedButton(
+                            onPressed: isUnlocked && !isActive
+                                ? () {
+                                    onSelectTier(tier.tierIndex);
+                                    Navigator.of(context).pop(tier.tierIndex);
+                                  }
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: isActive ? const Color(0xFF1B5E20) : tier.themeColor,
+                              foregroundColor: Colors.black,
+                              disabledBackgroundColor: isActive ? const Color(0xFF1B5E20) : const Color(0xFF22222C),
+                              disabledForegroundColor: isActive ? const Color(0xFF69F0AE) : Colors.white38,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              minimumSize: Size.zero,
+                            ),
+                            child: Text(
+                              isActive ? 'ACTIVE' : (isUnlocked ? 'SELECT' : 'LOCKED'),
+                              style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Modal dialog for inspecting and selecting the active Ascension Modifier Tier (A0–A10).
 class AscensionTierDialog extends StatelessWidget {
   final int currentAscension;

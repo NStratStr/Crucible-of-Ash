@@ -257,6 +257,8 @@ class SpatialCombatEngine extends ChangeNotifier {
   int unboundAshWallet;
   int distilledVitaeWallet;
   int petrifiedPlinthsWallet;
+  final bool awardStandaloneSkillPoint;
+  final int campaignDifficultyTier;
   int _spentSkillGold = 0;
   int _spentSkillOre = 0;
   final void Function(int goldDelta, int oreDelta)? onSpendCurrencies;
@@ -274,9 +276,15 @@ class SpatialCombatEngine extends ChangeNotifier {
     unboundAshWallet += rewardUnboundAsh;
     distilledVitaeWallet += rewardDistilledVitae;
     petrifiedPlinthsWallet += rewardPetrifiedPlinths;
-    skillTreeState.availableSkillPoints += 1;
+    if (awardStandaloneSkillPoint) {
+      skillTreeState.availableSkillPoints += 1;
+    }
     hasClaimedEncounterVictoryLoot = true;
-    addLog('💎 VICTORY SPOILS CLAIMED: +$rewardUnboundAsh Gold, +$rewardDistilledVitae Cursed Ore, +1★ Skill Point!');
+    addLog(
+      awardStandaloneSkillPoint
+          ? '💎 VICTORY SPOILS CLAIMED: +$rewardUnboundAsh Gold, +$rewardDistilledVitae Cursed Ore, +1★ Skill Point!'
+          : '💎 VICTORY SPOILS CLAIMED: +$rewardUnboundAsh Gold, +$rewardDistilledVitae Cursed Ore!',
+    );
     notifyListeners();
   }
 
@@ -507,6 +515,8 @@ class SpatialCombatEngine extends ChangeNotifier {
     int? initialGold,
     int? initialOre,
     int? initialSigils,
+    this.awardStandaloneSkillPoint = true,
+    this.campaignDifficultyTier = 0,
     this.onSpendCurrencies,
     this.onUnitStatUpgraded,
   })  : unboundAshWallet = initialGold ?? 150,
@@ -1842,6 +1852,24 @@ class SpatialCombatEngine extends ChangeNotifier {
       }
     }
 
+    // Tactical Interrupt Counterplay: Stunning, Freezing, or Staggering any enemy with an active windup
+    // shatters their cast, inflicts 4.0s Vulnerable (+25% DMG Taken), and channels +12 Cinders to the Sculptor!
+    for (final enemy in enemyUnits.where((u) => u.isAlive && u.pendingIntent != null)) {
+      if (enemy.stunDuration > 0 || enemy.freezeDuration > 0 || enemy.isStaggered) {
+        final String shatteredSkill = enemy.pendingIntent!.skillName;
+        enemy.pendingIntent = null;
+        enemy.isChannelingPlagueFeast = false;
+        enemy.vulnerableDuration = max(enemy.vulnerableDuration, 120);
+        interruptsCount++;
+        final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
+        if (sculptor != null) {
+          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 12);
+        }
+        lastBannerMessage = '⚡ INTERRUPTED: ${shatteredSkill.toUpperCase()} SHATTERED (+12🔥 & VULNERABLE)!';
+        addLog('⚡ TACTICAL INTERRUPT: ${enemy.name}\'s $shatteredSkill shattered! Inflicted 4s Vulnerable & +12 Cinders.');
+      }
+    }
+
     // Check Intent Triggers for all non-boss enemy units (2-second / 60-tick telegraphed attacks)
     for (final enemy in enemyUnits.where((u) => u.isAlive && u.id != bossUnit?.id)) {
       if (enemy.pendingIntent != null && currentTick >= enemy.pendingIntent!.triggerTick) {
@@ -2555,16 +2583,23 @@ class SpatialCombatEngine extends ChangeNotifier {
         (unit.archetype == UnitArchetype.backlineCaster ||
             unit.templateId.contains('arbalest') ||
             unit.templateId.contains('archer') ||
-            unit.templateId.contains('marksman'))) {
-      // Dynamic Campaign Enemy Telegraph: Every 2nd turn, enemy casters & marksmen wind up a 60-tick (2.0s)
-      // telegraphed column/node danger zone so players can tactically dodge or shield!
+            unit.templateId.contains('marksman') ||
+            unit.templateId.contains('huskarl') ||
+            unit.templateId.contains('golem') ||
+            unit.templateId.contains('dreadnought') ||
+            unit.templateId.contains('butcher'))) {
+      // Dynamic Campaign Enemy Telegraph: Every 2nd turn, enemy casters, marksmen, and heavy vanguards
+      // wind up a 60-tick (2.0s) telegraphed strike so players can stun-interrupt, shield, or lane-dodge!
       unit.actionCycleCount++;
       final eCol = unit.occupiedNodes.isNotEmpty ? unit.occupiedNodes.first.column : 2;
       final eRow = unit.occupiedNodes.isNotEmpty ? unit.occupiedNodes.first.row : 2;
       final target = _resolveColumnTarget(unitCol: eCol, targetingPlayers: true);
       final targetNode = target?.occupiedNodes.firstOrNull ?? GridNode(column: eCol, row: 0);
-      final isPiercing = unit.archetype == UnitArchetype.reachMidline;
-      final skillLabel = isPiercing ? 'Deadeye Volley' : 'Abyssal Hex Bolt';
+      final bool isHeavyVanguard = unit.archetype == UnitArchetype.vanguardMelee;
+      final bool isPiercing = unit.archetype == UnitArchetype.reachMidline || unit.templateId.contains('arbalest');
+      final skillLabel = isHeavyVanguard
+          ? 'Sundering Slam'
+          : (isPiercing ? 'Deadeye Volley' : 'Abyssal Hex Bolt');
       unit.pendingIntent = SpatialTelegraphIntent(
         id: 'telegraph_${currentTick}_${unit.id}',
         skillName: skillLabel,
@@ -2577,9 +2612,9 @@ class SpatialCombatEngine extends ChangeNotifier {
         ],
         triggerTick: currentTick + 60,
         totalWindupTicks: 60,
-        rawDamage: (unit.effectiveAttack * 1.35).round(),
+        rawDamage: (unit.effectiveAttack * (isHeavyVanguard ? 1.45 : 1.40)).round(),
       );
-      lastBannerMessage = '⚠️ ${unit.name.toUpperCase()} WINDS UP: ${skillLabel.toUpperCase()} (2.0s)!';
+      lastBannerMessage = '⚠️ ${unit.name.toUpperCase()} WINDS UP: ${skillLabel.toUpperCase()} (2.0s — STUN TO INTERRUPT)!';
       addLog('TELEGRAPH: ${unit.name} winds up $skillLabel targeting Col ${targetNode.column + 1} in 2.0s!');
     } else if (unit.archetype == UnitArchetype.reachMidline) {
       _executeReachMidlineAction(unit, explicitTarget: explicitTarget, actionType: actionType);

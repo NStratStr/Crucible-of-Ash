@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../generals/general_command_service.dart';
 
@@ -96,28 +97,39 @@ class CrucibleSkillNode {
 class CrucibleSkillTreeState {
   final Map<String, CrucibleSkillNode> allSkills = {};
   final List<String> equippedSkillIds = List.filled(5, '');
+  static const int maxSculptorLevel = 30;
   int availableSkillPoints = 0;
   int sculptorLevel = 1;
   int sculptorXp = 0;
   int castleCrucibleTier = 1;
   SculptorClassArchetype activeClass = SculptorClassArchetype.forgeBerserker;
 
-  int get xpToNextLevel => sculptorLevel * 300;
+  /// Convex Wartune/Raid-style XP curve:
+  /// Lv.1->2 = 250 XP (Stage 1-1 instant unlock), Lv.2->3 = 858 XP, Lv.3->4 = 1,767 XP (~end of Ch.1),
+  /// scaling smoothly up to Max Lv. 30 across Chapters 1-10 & Bloodbound/Lunacy tiers.
+  int get xpToNextLevel {
+    if (sculptorLevel >= maxSculptorLevel) return 0;
+    if (sculptorLevel <= 1) return 250;
+    return (250 * pow(sculptorLevel, 1.78)).round();
+  }
 
   double get sculptorHpMultiplier => 1.0 + (sculptorLevel - 1) * 0.06;
   double get sculptorAtkMultiplier => 1.0 + (sculptorLevel - 1) * 0.05;
   double get sculptorDefMultiplier => 1.0 + (sculptorLevel - 1) * 0.05;
 
-  /// Awards Sculptor XP and converts level-ups into +1★ Skill Point each.
+  /// Awards Sculptor XP and converts level-ups into +1★ Skill Point each (capped at Lv. 30).
   int addSculptorXp(int amount) {
-    if (amount <= 0) return 0;
+    if (amount <= 0 || sculptorLevel >= maxSculptorLevel) return 0;
     sculptorXp += amount;
     int levelsGained = 0;
-    while (sculptorXp >= xpToNextLevel) {
+    while (sculptorLevel < maxSculptorLevel && sculptorXp >= xpToNextLevel) {
       sculptorXp -= xpToNextLevel;
       sculptorLevel++;
       availableSkillPoints++;
       levelsGained++;
+    }
+    if (sculptorLevel >= maxSculptorLevel) {
+      sculptorXp = 0;
     }
     return levelsGained;
   }
