@@ -443,5 +443,27 @@ void main() {
       expect(sculptor.crucibleCinders, equals(22));
       expect(intEngine.interruptsCount, equals(1));
     });
+
+    test('All 6 Male/Female Sculptor protagonists resolve distinct animation sets, refund SP on class switch, and serialize cleanly', () {
+      final tree = CrucibleSkillTreeState();
+      tree.availableSkillPoints = 3;
+      expect(tree.upgradeSkill('ash_cleave'), isTrue); // Rank 2 (1 SP spent)
+      expect(tree.availableSkillPoints, equals(2));
+      expect(tree.activePortraitAsset, equals('assets/images/sculptors/forge_berserker_male.png'));
+      expect(tree.activeIdleSheet, equals('assets/animations/sculptors/forge_berserker_male_idle_sheet.png'));
+
+      tree.activeGender = SculptorGender.female;
+      tree.switchSculptorClass(SculptorClassArchetype.bloodAlchemist);
+      expect(tree.availableSkillPoints, equals(3)); // Refunded 100% of SP!
+      expect(tree.equippedSkillIds[0], equals('sanguine_rend'));
+      expect(tree.activePortraitAsset, equals('assets/images/sculptors/blood_alchemist_female.png'));
+      expect(tree.activeSkillSheet, equals('assets/animations/sculptors/blood_alchemist_female_skill_sheet.png'));
+
+      final json = tree.toJson();
+      final restored = CrucibleSkillTreeState()..loadFromJson(json);
+      expect(restored.activeClass, equals(SculptorClassArchetype.bloodAlchemist));
+      expect(restored.activeGender, equals(SculptorGender.female));
+      expect(restored.activeAttackSheet, equals('assets/animations/sculptors/blood_alchemist_female_attack_sheet.png'));
+    });
   });
 }

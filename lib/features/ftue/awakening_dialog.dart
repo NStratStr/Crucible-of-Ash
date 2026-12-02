@@ -3,6 +3,7 @@ import '../combat_spatial/models/crucible_skill_tree_models.dart';
 
 class SculptorDisciplineData {
   final CrucibleSkillBranch branch;
+  final SculptorClassArchetype archetype;
   final String title;
   final String branchName;
   final String tagline;
@@ -16,6 +17,7 @@ class SculptorDisciplineData {
 
   const SculptorDisciplineData({
     required this.branch,
+    required this.archetype,
     required this.title,
     required this.branchName,
     required this.tagline,
@@ -31,6 +33,7 @@ class SculptorDisciplineData {
   static const List<SculptorDisciplineData> allDisciplines = [
     SculptorDisciplineData(
       branch: CrucibleSkillBranch.wrath,
+      archetype: SculptorClassArchetype.forgeBerserker,
       title: 'FORGE BERSERKER',
       branchName: 'PATHS: WRATH • CALAMITY',
       tagline: 'Sustain: 6% Max HP Heal/Hit • Spec: Armor Shred or AoE',
@@ -44,6 +47,7 @@ class SculptorDisciplineData {
     ),
     SculptorDisciplineData(
       branch: CrucibleSkillBranch.bastion,
+      archetype: SculptorClassArchetype.ironcladWarden,
       title: 'IRONCLAD WARDEN',
       branchName: 'PATHS: BASTION • VITAE',
       tagline: 'Sustain: +35 Aegis & 4% Heal/Hit • Spec: Stuns or Squad Healing',
@@ -57,6 +61,7 @@ class SculptorDisciplineData {
     ),
     SculptorDisciplineData(
       branch: CrucibleSkillBranch.resonance,
+      archetype: SculptorClassArchetype.bloodAlchemist,
       title: 'BLOOD ALCHEMIST',
       branchName: 'PATHS: SANGUINE • MIRE',
       tagline: 'Sustain: 40–85% Lifesteal • Spec: Bleed Rupture or Blight',
@@ -71,22 +76,38 @@ class SculptorDisciplineData {
   ];
 }
 
+class AwakeningSelection {
+  final CrucibleSkillBranch branch;
+  final SculptorGender gender;
+
+  const AwakeningSelection({
+    required this.branch,
+    required this.gender,
+  });
+}
+
 class AwakeningDialog extends StatefulWidget {
   final CrucibleSkillBranch initialSelected;
+  final SculptorGender initialGender;
 
   const AwakeningDialog({
     super.key,
     this.initialSelected = CrucibleSkillBranch.wrath,
+    this.initialGender = SculptorGender.male,
   });
 
-  static Future<CrucibleSkillBranch?> show(
+  static Future<AwakeningSelection?> show(
     BuildContext context, {
     CrucibleSkillBranch initialSelected = CrucibleSkillBranch.wrath,
+    SculptorGender initialGender = SculptorGender.male,
   }) {
-    return showDialog<CrucibleSkillBranch>(
+    return showDialog<AwakeningSelection>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AwakeningDialog(initialSelected: initialSelected),
+      builder: (_) => AwakeningDialog(
+        initialSelected: initialSelected,
+        initialGender: initialGender,
+      ),
     );
   }
 
@@ -96,6 +117,7 @@ class AwakeningDialog extends StatefulWidget {
 
 class _AwakeningDialogState extends State<AwakeningDialog> with SingleTickerProviderStateMixin {
   late CrucibleSkillBranch _selected;
+  late SculptorGender _selectedGender;
   int _currentStep = 0; // 0 = Prologue Lore Slides, 1 = Sculptor Discipline Selection
   int _prologuePage = 0;
   final PageController _pageController = PageController();
@@ -147,6 +169,7 @@ class _AwakeningDialogState extends State<AwakeningDialog> with SingleTickerProv
   void initState() {
     super.initState();
     _selected = widget.initialSelected;
+    _selectedGender = widget.initialGender;
   }
 
   @override
@@ -461,15 +484,17 @@ class _AwakeningDialogState extends State<AwakeningDialog> with SingleTickerProv
             border: Border.all(color: Colors.white12),
           ),
           child: Row(
-            children: const [
-              Icon(Icons.info_outline, color: Color(0xFFFFD54F), size: 16),
-              SizedBox(width: 8),
-              Expanded(
+            children: [
+              const Icon(Icons.info_outline, color: Color(0xFFFFD54F), size: 16),
+              const SizedBox(width: 8),
+              const Expanded(
                 child: Text(
-                  'As the Ash Sculptor, choose your starting discipline. You begin with your Slot 1 primary Cinder Generator unlocked, and earn Skill Points (★) from victories to unlock new skills and expand your 5-slot hotbar.',
+                  'Choose your Commander appearance & starting discipline. You can freely switch Male/Female or Class later in Warband!',
                   style: TextStyle(color: Colors.white70, fontSize: 10.5, height: 1.3),
                 ),
               ),
+              const SizedBox(width: 10),
+              _buildGenderTogglePill(),
             ],
           ),
         ),
@@ -531,19 +556,27 @@ class _AwakeningDialogState extends State<AwakeningDialog> with SingleTickerProv
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            // Top Row: Icon, Name, Branch Badge & Radio
+            // Top Row: Protagonist Portrait, Name, Branch Badge & Radio
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: discipline.themeColor.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(8),
+                    color: discipline.themeColor.withValues(alpha: 0.16),
                     border: Border.all(color: discipline.themeColor, width: 1.5),
                   ),
-                  child: Icon(discipline.icon, color: discipline.themeColor, size: 20),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6.5),
+                    child: Image.asset(
+                      CrucibleSkillTreeState.portraitAssetFor(discipline.archetype, _selectedGender),
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0, -0.7),
+                      errorBuilder: (_, _, _) => Icon(discipline.icon, color: discipline.themeColor, size: 22),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -747,9 +780,57 @@ class _AwakeningDialogState extends State<AwakeningDialog> with SingleTickerProv
               shadowColor: chosen.themeColor.withValues(alpha: 0.6),
               elevation: 4,
             ),
-            onPressed: () => Navigator.pop(context, _selected),
+            onPressed: () => Navigator.pop(
+              context,
+              AwakeningSelection(branch: _selected, gender: _selectedGender),
+            ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildGenderTogglePill() {
+    Widget chip(SculptorGender gender, String label, IconData icon) {
+      final bool active = _selectedGender == gender;
+      return InkWell(
+        onTap: () => setState(() => _selectedGender = gender),
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFFD4AF37).withValues(alpha: 0.25) : Colors.black38,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: active ? const Color(0xFFFFD54F) : Colors.white24,
+              width: active ? 1.4 : 0.9,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: active ? const Color(0xFFFFD54F) : Colors.white54),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  color: active ? const Color(0xFFFFD54F) : Colors.white70,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip(SculptorGender.male, 'MALE', Icons.male_rounded),
+        const SizedBox(width: 6),
+        chip(SculptorGender.female, 'FEMALE', Icons.female_rounded),
       ],
     );
   }

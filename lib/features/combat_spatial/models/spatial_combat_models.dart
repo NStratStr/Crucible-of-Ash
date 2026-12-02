@@ -300,7 +300,7 @@ class CombatUnitState {
   bool isNecroticMireActive;
   bool isChannelingPlagueFeast;
 
-  final String? customAssetPath;
+  String? customAssetPath;
   final String? nativeTraitId;
   final String? graftedTraitId;
   final List<String> chiseledTraitIds;
@@ -651,7 +651,10 @@ class CombatUnitState {
   /// High-resolution miniature cutout asset path matching Dark Fantasy art roster
   String get assetPath {
     if (isAshSculptor || id == 'ash_sculptor' || templateId == 'ash_sculptor' || templateId.contains('sculptor') || name.contains('Sculptor')) {
-      return 'assets/images/ash_sculptor_idle.png';
+      if (customAssetPath != null && customAssetPath!.isNotEmpty && !customAssetPath!.contains('ash_sculptor_idle.png')) {
+        return customAssetPath!;
+      }
+      return 'assets/images/sculptors/forge_berserker_male.png';
     }
     if (customAssetPath != null && customAssetPath!.isNotEmpty) {
       return customAssetPath!;

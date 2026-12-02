@@ -64,6 +64,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/sculptors/
     - assets/images/icons/skills/
     - assets/images/Ash sculpter/
     - assets/images/Ash Legion/lady_valeria_g1.png
@@ -114,6 +115,7 @@ flutter:
     - assets/audio/sfx_summon.wav
     - assets/audio/sfx_victory.wav
     - assets/animations/
+    - assets/animations/sculptors/
     - assets/animations/vfx/
     - assets/animations/units/
     - assets/images/backgrounds/

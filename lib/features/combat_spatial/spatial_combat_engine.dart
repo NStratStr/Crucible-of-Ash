@@ -867,7 +867,7 @@ class SpatialCombatEngine extends ChangeNotifier {
 
         // The protagonist commander is ALWAYS The Ash Sculptor (original knight)
         const String commanderName = 'The Ash Sculptor';
-        const String commanderAsset = 'assets/images/ash_sculptor_idle.png';
+        final String commanderAsset = skillTreeState.activePortraitAsset;
         const String commanderTemplate = 'ash_sculptor';
 
         final String unitId = isCommanderLead
@@ -4737,11 +4737,12 @@ class SpatialCombatEngine extends ChangeNotifier {
       const GridNode(column: 1, row: 2), // Slot 2: Companion B (Backline Mid)
     ];
 
-    // Ensure Ash Sculptor stays locked at slot 0
+    // Ensure Ash Sculptor stays locked at slot 0 and keeps current class/gender portrait synced
     final sculptor = playerUnits.firstWhere(
       (u) => u.isAshSculptor || u.id == 'ash_sculptor',
       orElse: () => playerUnits[0],
     );
+    sculptor.customAssetPath = skillTreeState.activePortraitAsset;
 
     final List<CombatUnitState> newPlayerUnits = [sculptor];
 

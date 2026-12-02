@@ -25,6 +25,11 @@ enum SculptorClassArchetype {
   bloodAlchemist, // Paths: Resonance (Sanguine Drain/Rupture) & Miasma (Plague/Blood AoE) + Apex
 }
 
+enum SculptorGender {
+  male,
+  female,
+}
+
 class CrucibleSkillNode {
   final String id;
   final String name;
@@ -103,6 +108,54 @@ class CrucibleSkillTreeState {
   int sculptorXp = 0;
   int castleCrucibleTier = 1;
   SculptorClassArchetype activeClass = SculptorClassArchetype.forgeBerserker;
+  SculptorGender activeGender = SculptorGender.male;
+
+  static String heroKeyFor(SculptorClassArchetype cls, SculptorGender gender) {
+    final String clsPrefix;
+    switch (cls) {
+      case SculptorClassArchetype.forgeBerserker:
+        clsPrefix = 'forge_berserker';
+        break;
+      case SculptorClassArchetype.ironcladWarden:
+        clsPrefix = 'ironclad_warden';
+        break;
+      case SculptorClassArchetype.bloodAlchemist:
+        clsPrefix = 'blood_alchemist';
+        break;
+    }
+    final String genderSuffix = gender == SculptorGender.female ? 'female' : 'male';
+    return '${clsPrefix}_$genderSuffix';
+  }
+
+  static String portraitAssetFor(SculptorClassArchetype cls, SculptorGender gender) =>
+      'assets/images/sculptors/${heroKeyFor(cls, gender)}.png';
+
+  String get activeHeroKey => heroKeyFor(activeClass, activeGender);
+  String get activePortraitAsset => portraitAssetFor(activeClass, activeGender);
+  String get activeIdleSheet => 'assets/animations/sculptors/${activeHeroKey}_idle_sheet.png';
+  String get activeAttackSheet => 'assets/animations/sculptors/${activeHeroKey}_attack_sheet.png';
+  String get activeSkillSheet => 'assets/animations/sculptors/${activeHeroKey}_skill_sheet.png';
+
+  static const List<String> allSculptorSheets = [
+    'assets/animations/sculptors/forge_berserker_male_idle_sheet.png',
+    'assets/animations/sculptors/forge_berserker_male_attack_sheet.png',
+    'assets/animations/sculptors/forge_berserker_male_skill_sheet.png',
+    'assets/animations/sculptors/forge_berserker_female_idle_sheet.png',
+    'assets/animations/sculptors/forge_berserker_female_attack_sheet.png',
+    'assets/animations/sculptors/forge_berserker_female_skill_sheet.png',
+    'assets/animations/sculptors/ironclad_warden_male_idle_sheet.png',
+    'assets/animations/sculptors/ironclad_warden_male_attack_sheet.png',
+    'assets/animations/sculptors/ironclad_warden_male_skill_sheet.png',
+    'assets/animations/sculptors/ironclad_warden_female_idle_sheet.png',
+    'assets/animations/sculptors/ironclad_warden_female_attack_sheet.png',
+    'assets/animations/sculptors/ironclad_warden_female_skill_sheet.png',
+    'assets/animations/sculptors/blood_alchemist_male_idle_sheet.png',
+    'assets/animations/sculptors/blood_alchemist_male_attack_sheet.png',
+    'assets/animations/sculptors/blood_alchemist_male_skill_sheet.png',
+    'assets/animations/sculptors/blood_alchemist_female_idle_sheet.png',
+    'assets/animations/sculptors/blood_alchemist_female_attack_sheet.png',
+    'assets/animations/sculptors/blood_alchemist_female_skill_sheet.png',
+  ];
 
   /// Convex Wartune/Raid-style XP curve:
   /// Lv.1->2 = 250 XP (Stage 1-1 instant unlock), Lv.2->3 = 858 XP, Lv.3->4 = 1,767 XP (~end of Ch.1),
@@ -1475,6 +1528,34 @@ class CrucibleSkillTreeState {
     }
   }
 
+  void switchSculptorClass(SculptorClassArchetype targetClass) {
+    if (activeClass == targetClass) return;
+    // Refund all invested SP across the old class first so zero SP is ever lost!
+    respecAllPoints();
+    for (final skill in allSkills.values) {
+      skill.rank = 0;
+    }
+    activeClass = targetClass;
+    for (int i = 0; i < equippedSkillIds.length; i++) {
+      equippedSkillIds[i] = '';
+    }
+    switch (targetClass) {
+      case SculptorClassArchetype.forgeBerserker:
+        allSkills['ash_cleave']?.rank = 1;
+        equippedSkillIds[0] = 'ash_cleave';
+        break;
+      case SculptorClassArchetype.ironcladWarden:
+        allSkills['iron_slam']?.rank = 1;
+        equippedSkillIds[0] = 'iron_slam';
+        break;
+      case SculptorClassArchetype.bloodAlchemist:
+        allSkills['sanguine_rend']?.rank = 1;
+        equippedSkillIds[0] = 'sanguine_rend';
+        break;
+    }
+    remainingCooldowns.clear();
+  }
+
   void respecAllPoints() {
     int refunded = 0;
     for (final skill in allSkills.values) {
@@ -1619,6 +1700,7 @@ class CrucibleSkillTreeState {
     }
     return {
       'activeClass': activeClass.name,
+      'activeGender': activeGender.name,
       'sculptorLevel': sculptorLevel,
       'sculptorXp': sculptorXp,
       'availableSkillPoints': availableSkillPoints,
@@ -1635,6 +1717,13 @@ class CrucibleSkillTreeState {
         .firstOrNull;
     if (matchedClass != null) {
       activeClass = matchedClass;
+    }
+    final genderStr = json['activeGender'] as String?;
+    final matchedGender = SculptorGender.values
+        .where((g) => g.name == genderStr)
+        .firstOrNull;
+    if (matchedGender != null) {
+      activeGender = matchedGender;
     }
 
     sculptorLevel = (json['sculptorLevel'] as num?)?.toInt() ?? 1;

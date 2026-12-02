@@ -405,20 +405,15 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   void initState() {
     super.initState();
     _battlefieldFocusNode = FocusNode();
-    SpriteSheetAnimation.precache('assets/animations/ash_sculptor_attack_sheet.png');
+    for (final sheet in CrucibleSkillTreeState.allSculptorSheets) {
+      SpriteSheetAnimation.precache(sheet);
+    }
     SpriteSheetAnimation.precache('assets/animations/ash_sculptor_defend_sheet.png');
-    SpriteSheetAnimation.precache('assets/animations/ash_sculptor_idle_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/blood_scribe_idle_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/valeria_slash_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/iron_footman_idle_sheet.png');
     SpriteSheetAnimation.precache('assets/images/Spells/meteor storm.png');
     SpriteSheetAnimation.precache('assets/images/Spells/vortex of molten.png');
-    SpriteSheetAnimation.precache('assets/images/Ash sculpter/ironclad warden idle.png');
-    SpriteSheetAnimation.precache('assets/images/Ash sculpter/ironclad warden attack.png');
-    SpriteSheetAnimation.precache('assets/images/Ash sculpter/ironclad warden skill.png');
-    SpriteSheetAnimation.precache('assets/images/Ash sculpter/blood alchemist idle.png');
-    SpriteSheetAnimation.precache('assets/images/Ash sculpter/blood alchemist attack animation.png');
-    SpriteSheetAnimation.precache('assets/images/Ash sculpter/blood alchemist skill cast.png');
     final players = widget.initialPlayerUnits?.whereType<UnitEntity>().toList();
     final enemies = widget.initialEnemyUnits?.whereType<UnitEntity>().toList();
 
@@ -7332,7 +7327,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     // transparent padding. We scale Valeria to 0.88 so her physical figure matches the 1:1 footprint of the others!
     double unitScaleMultiplier = 1.0;
     final path = unit.assetPath.toLowerCase();
-    if (unit.isAshSculptor || unit.id == 'ash_sculptor' || path.contains('ash_sculptor')) {
+    if (unit.isAshSculptor || unit.id == 'ash_sculptor' || path.contains('ash_sculptor') || path.contains('sculptors/')) {
       unitScaleMultiplier = 1.18; // Heroic commander scale
     } else if (unit.id == 'lady_valeria' || path.contains('valeria')) {
       unitScaleMultiplier = 0.95; // Crisp full-bleed canvas
@@ -7508,101 +7503,32 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                       0,      0,      0,      0.82, 0,
                                     ]) // GDD §3.6 / §4.3: True petrified grey stone plinth
                                   : const ColorFilter.mode(Colors.transparent, BlendMode.dst)),
-                          child: (isAttacking && (unit.isAshSculptor || unit.id == 'ash_sculptor' || unit.assetPath.toLowerCase().contains('ash_sculptor')))
-                              ? (_engine.skillTreeState.activeClass == SculptorClassArchetype.ironcladWarden
-                                  ? OverflowBox(
-                                      maxWidth: modelHeight * 1.5,
-                                      maxHeight: modelHeight,
-                                      alignment: Alignment.bottomCenter,
-                                      child: SpriteSheetAnimation(
-                                        assetPath: (_attackingSkillName != null &&
-                                                _attackingSkillName!.isNotEmpty &&
-                                                _attackingSkillName != 'Basic Attack' &&
-                                                _attackingSkillName != 'Attack')
-                                            ? 'assets/images/Ash sculpter/ironclad warden skill.png'
-                                            : 'assets/images/Ash sculpter/ironclad warden attack.png',
-                                        columns: 3,
-                                        rows: 2,
-                                        totalFrames: 6,
-                                        duration: Duration(milliseconds: _scaledMs(750)),
-                                        loop: false,
-                                        fit: BoxFit.contain,
-                                        fallback: Image.asset(unit.assetPath, fit: BoxFit.contain, alignment: Alignment.bottomCenter),
-                                      ),
-                                    )
-                                  : (_engine.skillTreeState.activeClass == SculptorClassArchetype.bloodAlchemist
-                                      ? OverflowBox(
-                                          maxWidth: modelHeight * 1.5,
-                                          maxHeight: modelHeight,
-                                          alignment: Alignment.bottomCenter,
-                                          child: SpriteSheetAnimation(
-                                            assetPath: (_attackingSkillName != null &&
-                                                    _attackingSkillName!.isNotEmpty &&
-                                                    _attackingSkillName != 'Basic Attack' &&
-                                                    _attackingSkillName != 'Attack')
-                                                ? 'assets/images/Ash sculpter/blood alchemist skill cast.png'
-                                                : 'assets/images/Ash sculpter/blood alchemist attack animation.png',
-                                            columns: 4,
-                                            rows: 3,
-                                            totalFrames: 12,
-                                            duration: Duration(milliseconds: _scaledMs(1050)),
-                                            loop: false,
-                                            fit: BoxFit.contain,
-                                            fallback: Image.asset(unit.assetPath, fit: BoxFit.contain, alignment: Alignment.bottomCenter),
-                                          ),
-                                        )
-                                      : (_attackingSkillName == 'Obsidian Bastion'
-                                          ? SpriteSheetAnimation(
-                                              assetPath: 'assets/animations/ash_sculptor_defend_sheet.png',
-                                              columns: 3,
-                                              rows: 2,
-                                              totalFrames: 6,
-                                              duration: Duration(milliseconds: _scaledMs(850)),
-                                              loop: false,
-                                              fit: BoxFit.contain,
-                                              fallback: Image.asset(
-                                                'assets/images/ash_sculptor_shield_burst.png',
-                                                fit: BoxFit.contain,
-                                                alignment: Alignment.bottomCenter,
-                                              ),
-                                            )
-                                          : OverflowBox(
-                                              maxWidth: modelHeight * 1.5,
-                                              maxHeight: modelHeight,
-                                              alignment: Alignment.bottomCenter,
-                                              child: SpriteSheetAnimation(
-                                                assetPath: 'assets/animations/ash_sculptor_attack_sheet.png',
-                                                columns: 3,
-                                                rows: 2,
-                                                totalFrames: 6,
-                                                duration: Duration(milliseconds: _scaledMs(900)),
-                                                loop: false,
-                                                fit: BoxFit.contain,
-                                                fallback: Image.asset(
-                                                  unit.assetPath,
-                                                  fit: BoxFit.contain,
-                                                  alignment: Alignment.bottomCenter,
-                                                ),
-                                              ),
-                                            ))))
-                              : (isDamaged &&
-                                      _engine.skillTreeState.activeClass == SculptorClassArchetype.forgeBerserker &&
-                                      (unit.isAshSculptor || unit.id == 'ash_sculptor' || unit.assetPath.toLowerCase().contains('ash_sculptor')))
-                                  ? SpriteSheetAnimation(
-                                      assetPath: 'assets/animations/ash_sculptor_defend_sheet.png',
-                                      columns: 3,
-                                      rows: 2,
-                                      totalFrames: 6,
-                                      duration: Duration(milliseconds: _scaledMs(650)),
-                                      loop: false,
+                          child: (isAttacking && (unit.isAshSculptor || unit.id == 'ash_sculptor' || unit.assetPath.toLowerCase().contains('sculptor')))
+                              ? OverflowBox(
+                                  maxWidth: modelHeight * 1.45,
+                                  maxHeight: modelHeight * 1.05,
+                                  alignment: Alignment.bottomCenter,
+                                  child: SpriteSheetAnimation(
+                                    assetPath: (_attackingSkillName != null &&
+                                            _attackingSkillName!.isNotEmpty &&
+                                            _attackingSkillName != 'Basic Attack' &&
+                                            _attackingSkillName != 'Attack')
+                                        ? _engine.skillTreeState.activeSkillSheet
+                                        : _engine.skillTreeState.activeAttackSheet,
+                                    columns: 3,
+                                    rows: 2,
+                                    totalFrames: 6,
+                                    duration: Duration(milliseconds: _scaledMs(780)),
+                                    loop: false,
+                                    fit: BoxFit.contain,
+                                    fallback: Image.asset(
+                                      _engine.skillTreeState.activePortraitAsset,
                                       fit: BoxFit.contain,
-                                      fallback: Image.asset(
-                                        'assets/images/ash_sculptor_hit.png',
-                                        fit: BoxFit.contain,
-                                        alignment: Alignment.bottomCenter,
-                                      ),
-                                    )
-                                  : (isAttacking && (unit.id == 'lady_valeria' || unit.assetPath.toLowerCase().contains('valeria')))
+                                      alignment: Alignment.bottomCenter,
+                                    ),
+                                  ),
+                                )
+                              : (isAttacking && (unit.id == 'lady_valeria' || unit.assetPath.toLowerCase().contains('valeria')))
                                   ? SpriteSheetAnimation(
                                       assetPath: 'assets/animations/valeria_slash_sheet.png',
                                       columns: 3,
@@ -7626,50 +7552,20 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                           unit.name.contains('Sculptor') ||
                                           unit.assetPath.toLowerCase().contains('ash_sculptor') ||
                                           unit.assetPath.toLowerCase().contains('sculptor')))
-                                  ? (_engine.skillTreeState.activeClass == SculptorClassArchetype.ironcladWarden
-                                      ? SpriteSheetAnimation(
-                                          assetPath: 'assets/images/Ash sculpter/ironclad warden idle.png',
-                                          columns: 3,
-                                          rows: 2,
-                                          totalFrames: 6,
-                                          duration: const Duration(milliseconds: 2400),
-                                          loop: true,
-                                          fit: BoxFit.contain,
-                                          fallback: Image.asset(
-                                            'assets/images/ash_sculptor_idle.png',
-                                            fit: BoxFit.contain,
-                                            alignment: Alignment.bottomCenter,
-                                          ),
-                                        )
-                                      : (_engine.skillTreeState.activeClass == SculptorClassArchetype.bloodAlchemist
-                                          ? SpriteSheetAnimation(
-                                              assetPath: 'assets/images/Ash sculpter/blood alchemist idle.png',
-                                              columns: 4,
-                                              rows: 3,
-                                              totalFrames: 12,
-                                              duration: const Duration(milliseconds: 2400),
-                                              loop: true,
-                                              fit: BoxFit.contain,
-                                              fallback: Image.asset(
-                                                'assets/images/ash_sculptor_idle.png',
-                                                fit: BoxFit.contain,
-                                                alignment: Alignment.bottomCenter,
-                                              ),
-                                            )
-                                          : SpriteSheetAnimation(
-                                              assetPath: 'assets/animations/ash_sculptor_idle_sheet.png',
-                                              columns: 3,
-                                              rows: 2,
-                                              totalFrames: 6,
-                                              duration: const Duration(milliseconds: 2400),
-                                              loop: true,
-                                              fit: BoxFit.contain,
-                                              fallback: Image.asset(
-                                                'assets/images/ash_sculptor_idle.png',
-                                                fit: BoxFit.contain,
-                                                alignment: Alignment.bottomCenter,
-                                              ),
-                                            )))
+                                  ? SpriteSheetAnimation(
+                                      assetPath: _engine.skillTreeState.activeIdleSheet,
+                                      columns: 3,
+                                      rows: 2,
+                                      totalFrames: 6,
+                                      duration: const Duration(milliseconds: 2200),
+                                      loop: true,
+                                      fit: BoxFit.contain,
+                                      fallback: Image.asset(
+                                        _engine.skillTreeState.activePortraitAsset,
+                                        fit: BoxFit.contain,
+                                        alignment: Alignment.bottomCenter,
+                                      ),
+                                    )
                               : _buildResolvedUnitSprite(
                                   unit,
                                   isAttacking: isAttacking,

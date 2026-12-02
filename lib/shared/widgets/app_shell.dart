@@ -526,7 +526,7 @@ class _AppShellState extends State<AppShell> {
       id: 'ash_sculptor_01',
       name: 'The Ash Sculptor',
       speciesId: 'ash_sculptor',
-      customAvatarAsset: 'assets/images/ash_sculptor_idle.png',
+      customAvatarAsset: _crucibleSkillTreeState.activePortraitAsset,
     );
     if (oldSlot0Id != 'ash_sculptor_01') {
       _relicService.migrateEquippedUnitId(oldSlot0Id, 'ash_sculptor_01');
@@ -714,7 +714,7 @@ class _AppShellState extends State<AppShell> {
           id: 'ash_sculptor_01',
           name: 'The Ash Sculptor',
           speciesId: 'ash_sculptor',
-          customAvatarAsset: 'assets/images/ash_sculptor_idle.png',
+          customAvatarAsset: _crucibleSkillTreeState.activePortraitAsset,
           currentHp: u.currentHp <= 0 ? u.maxHp : u.currentHp,
         );
       } else if (idx == 1 && (u.speciesId.contains('ash_sculptor') || u.name.contains('Sculptor'))) {
@@ -851,10 +851,25 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  void _syncSculptorCommanderIdentity() {
+    final String portrait = _crucibleSkillTreeState.activePortraitAsset;
+    final updatedAllies = _tickManager.allies.map((u) {
+      if (u.id.contains('sculptor') || u.speciesId.contains('sculptor') || u.name.contains('Sculptor')) {
+        return u.copyWith(customAvatarAsset: portrait);
+      }
+      return u;
+    }).toList();
+    setState(() {
+      _tickManager.updateSquads(allies: updatedAllies);
+    });
+    _saveCurrentState();
+  }
+
   Future<void> _showAwakeningDialog() async {
     final chosen = await AwakeningDialog.show(
       context,
       initialSelected: CrucibleSkillBranch.wrath,
+      initialGender: _crucibleSkillTreeState.activeGender,
     );
     if (!mounted || chosen == null) return;
 
@@ -869,7 +884,8 @@ class _AppShellState extends State<AppShell> {
       final int prevXp = _crucibleSkillTreeState.sculptorXp;
       final int prevTotalPoints =
           _crucibleSkillTreeState.availableSkillPoints + _crucibleSkillTreeState.totalPointsSpent;
-      _crucibleSkillTreeState.configureStartingDiscipline(chosen, startWithBasics: true);
+      _crucibleSkillTreeState.activeGender = chosen.gender;
+      _crucibleSkillTreeState.configureStartingDiscipline(chosen.branch, startWithBasics: true);
       if (!isInitialAwakening || prevTotalPoints > 0 || prevLevel > 1 || prevXp > 0) {
         _crucibleSkillTreeState.sculptorLevel = max(1, prevLevel);
         _crucibleSkillTreeState.sculptorXp = prevXp;
@@ -880,9 +896,9 @@ class _AppShellState extends State<AppShell> {
         _ftueService.advanceStage();
       }
     });
-    _saveCurrentState();
+    _syncSculptorCommanderIdentity();
 
-    final discipline = SculptorDisciplineData.allDisciplines.firstWhere((d) => d.branch == chosen);
+    final discipline = SculptorDisciplineData.allDisciplines.firstWhere((d) => d.branch == chosen.branch);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Ash Sculptor initiated into ${discipline.title}! Deploying retinue into battle.'),
@@ -2716,6 +2732,7 @@ class _AppShellState extends State<AppShell> {
       relicService: _relicService,
       maxDeployableUnits: squadCap,
       onOpenSummoning: _handleOpenSummoning,
+      onCommanderIdentityChanged: _syncSculptorCommanderIdentity,
       onSquadUpdated: (updatedSquad, updatedReserves) {
         setState(() {
           _tickManager.updateSquads(allies: updatedSquad);
@@ -3039,7 +3056,7 @@ class _AppShellState extends State<AppShell> {
                     top: false,
                     bottom: false,
                     child: CrucibleSkillTreeDialog(
-                      key: ValueKey('warband_${_tickManager.allies.length}_${_inventory.length}_${_totalIchor}_$_cursedOre'),
+                      key: ValueKey('warband_${_tickManager.allies.length}_${_inventory.length}_${_totalIchor}_${_cursedOre}_${_crucibleSkillTreeState.activeHeroKey}'),
                       engine: _createPreviewSpatialEngine(),
                       embedded: true,
                       currentSquadUnits: _tickManager.allies,
@@ -3047,6 +3064,7 @@ class _AppShellState extends State<AppShell> {
                       relicService: _relicService,
                       maxDeployableUnits: (_hospiceTier >= 2 || _maxUnlockedChapter > 1 || _clearedGauntletTrials.isNotEmpty) ? 3 : 2,
                       onOpenSummoning: _handleOpenSummoning,
+                      onCommanderIdentityChanged: _syncSculptorCommanderIdentity,
                       onSquadUpdated: (updatedSquad, updatedReserves) {
                         setState(() {
                           _tickManager.updateSquads(allies: updatedSquad);
@@ -3381,11 +3399,11 @@ class _AppShellState extends State<AppShell> {
                       backgroundColor: const Color(0xFF2B1B12),
                       child: ClipOval(
                         child: Image.asset(
-                          'assets/images/ash_sculptor_idle.png',
+                          _crucibleSkillTreeState.activePortraitAsset,
                           width: 36,
                           height: 36,
                           fit: BoxFit.cover,
-                          alignment: const Alignment(0, -0.5),
+                          alignment: const Alignment(0, -0.7),
                           errorBuilder: (_, __, ___) => const Icon(Icons.shield_moon, color: Color(0xFFFFB74D), size: 20),
                         ),
                       ),

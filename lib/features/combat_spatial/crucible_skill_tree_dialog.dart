@@ -20,6 +20,7 @@ class CrucibleSkillTreeDialog extends StatefulWidget {
   final RelicService? relicService;
   final void Function(List<UnitEntity> updatedSquad, List<UnitEntity> updatedReserves)? onSquadUpdated;
   final VoidCallback? onOpenSummoning;
+  final VoidCallback? onCommanderIdentityChanged;
   final int maxDeployableUnits;
 
   const CrucibleSkillTreeDialog({
@@ -32,6 +33,7 @@ class CrucibleSkillTreeDialog extends StatefulWidget {
     this.relicService,
     this.onSquadUpdated,
     this.onOpenSummoning,
+    this.onCommanderIdentityChanged,
     this.maxDeployableUnits = 3,
   });
 
@@ -44,6 +46,7 @@ class CrucibleSkillTreeDialog extends StatefulWidget {
     RelicService? relicService,
     void Function(List<UnitEntity> updatedSquad, List<UnitEntity> updatedReserves)? onSquadUpdated,
     VoidCallback? onOpenSummoning,
+    VoidCallback? onCommanderIdentityChanged,
     int maxDeployableUnits = 3,
   }) {
     return showDialog(
@@ -57,6 +60,7 @@ class CrucibleSkillTreeDialog extends StatefulWidget {
         relicService: relicService,
         onSquadUpdated: onSquadUpdated,
         onOpenSummoning: onOpenSummoning,
+        onCommanderIdentityChanged: onCommanderIdentityChanged,
         maxDeployableUnits: maxDeployableUnits,
       ),
     );
@@ -632,6 +636,114 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
   }
 
   Widget _buildBranchTabs(CrucibleSkillTreeState state) {
+    final bool canSwitchClass = widget.engine.isPreBattlePhase || widget.embedded;
+
+    Widget buildClassPill(SculptorClassArchetype cls, String label, Color col) {
+      final bool isActive = state.activeClass == cls;
+      return Padding(
+        padding: const EdgeInsets.only(right: 5),
+        child: InkWell(
+          onTap: !canSwitchClass
+              ? null
+              : () {
+                  if (isActive) return;
+                  setState(() {
+                    state.switchSculptorClass(cls);
+                    final sculptor = widget.engine.playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;
+                    if (sculptor != null) {
+                      sculptor.customAssetPath = state.activePortraitAsset;
+                    }
+                    final branches = state.visibleBranchesForActiveClass;
+                    _selectedBranch = branches.first;
+                    _selectedSkillId = state.getSkillsForBranch(_selectedBranch).firstOrNull?.id;
+                  });
+                  widget.onCommanderIdentityChanged?.call();
+                },
+          borderRadius: BorderRadius.circular(5),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+            decoration: BoxDecoration(
+              color: isActive ? col.withValues(alpha: 0.22) : Colors.black38,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(
+                color: isActive ? col : Colors.white24,
+                width: isActive ? 1.4 : 0.8,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: Image.asset(
+                    CrucibleSkillTreeState.portraitAssetFor(cls, state.activeGender),
+                    width: 17,
+                    height: 17,
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0, -0.75),
+                    errorBuilder: (_, _, _) => Icon(Icons.person, size: 12, color: col),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w900,
+                    color: isActive ? col : Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget buildGenderPill(SculptorGender gender, String label, IconData icon) {
+      final bool isActive = state.activeGender == gender;
+      return InkWell(
+        onTap: () {
+          if (isActive) return;
+          setState(() {
+            state.activeGender = gender;
+            final sculptor = widget.engine.playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;
+            if (sculptor != null) {
+              sculptor.customAssetPath = state.activePortraitAsset;
+            }
+          });
+          widget.onCommanderIdentityChanged?.call();
+        },
+        borderRadius: BorderRadius.circular(5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3.5),
+          decoration: BoxDecoration(
+            color: isActive ? const Color(0xFFD4AF37).withValues(alpha: 0.24) : Colors.black38,
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: isActive ? const Color(0xFFFFD54F) : Colors.white24,
+              width: isActive ? 1.3 : 0.8,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 12, color: isActive ? const Color(0xFFFFD54F) : Colors.white54),
+              const SizedBox(width: 2.5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 8.2,
+                  fontWeight: FontWeight.w900,
+                  color: isActive ? const Color(0xFFFFD54F) : Colors.white60,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       color: const Color(0xFF141720),
       child: SingleChildScrollView(
@@ -639,7 +751,22 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
         physics: const BouncingScrollPhysics(),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: state.visibleBranchesForActiveClass.map((branch) {
+          children: [
+            const SizedBox(width: 10),
+            buildClassPill(SculptorClassArchetype.forgeBerserker, 'BERSERKER', const Color(0xFFFF7043)),
+            buildClassPill(SculptorClassArchetype.ironcladWarden, 'WARDEN', const Color(0xFF42A5F5)),
+            buildClassPill(SculptorClassArchetype.bloodAlchemist, 'ALCHEMIST', const Color(0xFFEC407A)),
+            const SizedBox(width: 4),
+            buildGenderPill(SculptorGender.male, 'M', Icons.male_rounded),
+            const SizedBox(width: 4),
+            buildGenderPill(SculptorGender.female, 'F', Icons.female_rounded),
+            Container(
+              width: 1,
+              height: 22,
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              color: Colors.white12,
+            ),
+            ...state.visibleBranchesForActiveClass.map((branch) {
             final isSelected = branch == _selectedBranch;
             final color = _getBranchColor(branch);
             final pointsSpent = state.getPointsSpentInBranch(branch);
@@ -696,7 +823,8 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                 ),
               ),
             );
-          }).toList(),
+          }),
+          ],
         ),
       ),
     );
@@ -1438,10 +1566,11 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: Image.asset(
-                    sculptor.assetPath,
-                    width: 42,
-                    height: 42,
+                    engine.skillTreeState.activePortraitAsset,
+                    width: 44,
+                    height: 44,
                     fit: BoxFit.cover,
+                    alignment: const Alignment(0, -0.75),
                     errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Color(0xFFFF6D00), size: 30),
                   ),
                 ),
@@ -1734,10 +1863,11 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: Image.asset(
-                    preview!.assetPath,
+                    isCommander ? widget.engine.skillTreeState.activePortraitAsset : preview!.assetPath,
                     width: 38,
                     height: 38,
                     fit: BoxFit.cover,
+                    alignment: isCommander ? const Alignment(0, -0.75) : Alignment.center,
                     errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Colors.white70, size: 24),
                   ),
                 )
