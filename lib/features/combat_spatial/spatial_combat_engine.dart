@@ -32,6 +32,7 @@ class SpatialCombatEngine extends ChangeNotifier {
   int totalWaves = 1;
   bool isBossEncounterFlag = false;
   final Set<GridNode> necroticMireNodes = {};
+  final Set<String> _enragedBossIds = {};
 
   // Active Commander & Grimoire Service
   GeneralCommandService? commandService;
@@ -74,6 +75,7 @@ class SpatialCombatEngine extends ChangeNotifier {
   /// When false (default), execution pauses at 10,000 TM on ally turns for tactical decisions.
   /// When true, acts as continuous autobattler.
   bool isAutoBattleMode = false;
+  bool autoCastCommanderSkills = false;
 
   void toggleAutoBattleMode() {
     isAutoBattleMode = !isAutoBattleMode;
@@ -83,6 +85,11 @@ class SpatialCombatEngine extends ChangeNotifier {
       executeUnitAction(u, isReposition: false);
       isRunning = true;
     }
+    notifyListeners();
+  }
+
+  void toggleAutoCastCommanderSkills() {
+    autoCastCommanderSkills = !autoCastCommanderSkills;
     notifyListeners();
   }
 
@@ -288,6 +295,13 @@ class SpatialCombatEngine extends ChangeNotifier {
     notifyListeners();
   }
 
+  double _skillTierCostMultiplier(CrucibleSkillNode skill) {
+    if (skill.branch == CrucibleSkillBranch.apex || skill.tier >= 4) return 2.2;
+    if (skill.tier == 3) return 1.75;
+    if (skill.tier == 2) return 1.35;
+    return 1.0;
+  }
+
   /// Gold cost required alongside 1★ SP to unlock or rank up a Commander Skill
   int getSkillGoldCost(CrucibleSkillNode skill) {
     final unlockedCount = skillTreeState.allSkills.values.where((s) => s.isUnlocked).length;
@@ -295,10 +309,19 @@ class SpatialCombatEngine extends ChangeNotifier {
       return 25; // Accessible starter tutorial unlock
     }
     if (!skill.isUnlocked) {
-      return (skill.tier >= 3 || skill.branch == CrucibleSkillBranch.apex) ? 60 : 35;
+      if (skill.branch == CrucibleSkillBranch.apex || skill.tier >= 4) return 280;
+      if (skill.tier == 3) return 175;
+      if (skill.tier == 2) return 95;
+      return 45;
     }
-    if (skill.rank == 1) return 65;
-    return 100;
+    final int targetRank = skill.rank + 1;
+    final int baseGold = switch (targetRank) {
+      2 => 65,
+      3 => 120,
+      4 => 185,
+      _ => 260,
+    };
+    return (baseGold * _skillTierCostMultiplier(skill)).round();
   }
 
   /// Cursed Ore cost required alongside 1★ SP to unlock or rank up a Commander Skill
@@ -308,10 +331,19 @@ class SpatialCombatEngine extends ChangeNotifier {
       return 0; // First skill unlock only requires 1★ SP + 25 Gold
     }
     if (!skill.isUnlocked) {
-      return (skill.tier >= 3 || skill.branch == CrucibleSkillBranch.apex) ? 10 : 5;
+      if (skill.branch == CrucibleSkillBranch.apex || skill.tier >= 4) return 45;
+      if (skill.tier == 3) return 28;
+      if (skill.tier == 2) return 14;
+      return 6;
     }
-    if (skill.rank == 1) return 10;
-    return 15;
+    final int targetRank = skill.rank + 1;
+    final int baseOre = switch (targetRank) {
+      2 => 10,
+      3 => 18,
+      4 => 28,
+      _ => 40,
+    };
+    return (baseOre * _skillTierCostMultiplier(skill)).round();
   }
 
   bool canAffordSkillWithResources(String skillId) {
@@ -629,8 +661,10 @@ class SpatialCombatEngine extends ChangeNotifier {
         hp: bossEntity.currentHp,
         maxArmor: bossEntity.defense,
         armor: bossEntity.defense,
-        attack: bossEntity.attack,
+        attack: (bossEntity.attack * 1.15).round(),
         speed: bossEntity.speed,
+        armorPenetrationBonus: 0.25,
+        apRateMultiplier: 1.15,
         isSlagCarapaceActive: (bossEntity.speciesId.toLowerCase().contains('gorgoroth') || bossEntity.name.toLowerCase().contains('gorgoroth') || bossEntity.id.toLowerCase().contains('gorgoroth')),
         customAssetPath: bossEntity.customAvatarAsset,
         maxStagger: (bossEntity.speciesId.toLowerCase().contains('gorgoroth') || bossEntity.name.toLowerCase().contains('gorgoroth') || bossEntity.id.toLowerCase().contains('gorgoroth')) ? 180 : 0,
@@ -679,8 +713,10 @@ class SpatialCombatEngine extends ChangeNotifier {
           hp: minion.currentHp,
           maxArmor: minion.defense,
           armor: minion.defense,
-          attack: minion.attack,
+          attack: (minion.attack * 1.15).round(),
           speed: minion.speed,
+          armorPenetrationBonus: 0.25,
+          apRateMultiplier: 1.15,
           customAssetPath: minion.customAvatarAsset,
         ));
       }
@@ -714,8 +750,10 @@ class SpatialCombatEngine extends ChangeNotifier {
           hp: e.currentHp,
           maxArmor: e.defense,
           armor: e.defense,
-          attack: e.attack,
+          attack: (e.attack * 1.15).round(),
           speed: e.speed,
+          armorPenetrationBonus: 0.25,
+          apRateMultiplier: 1.15,
           customAssetPath: e.customAvatarAsset,
         ));
       }
@@ -796,6 +834,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     hand.clear();
     burnPit.clear();
     combatLogs.clear();
+    _enragedBossIds.clear();
     unitDamageDealt.clear();
     unitDamageTaken.clear();
     totalDamageDealt = 0;
@@ -901,19 +940,19 @@ class SpatialCombatEngine extends ChangeNotifier {
                 : mapArchetypeToSpatial(p.archetype));
 
         final int sculptorMaxHp = isCommanderLead
-            ? (effectiveMaxHp * skillTreeState.sculptorHpMultiplier * skillTreeState.passiveHpMultiplier).round()
+            ? (effectiveMaxHp * skillTreeState.sculptorHpMultiplier * skillTreeState.passiveHpMultiplier).round() + skillTreeState.allocatedBonusHp
             : effectiveMaxHp;
         final int sculptorHp = isCommanderLead
-            ? (effectiveHp * skillTreeState.sculptorHpMultiplier * skillTreeState.passiveHpMultiplier).round()
+            ? (effectiveHp * skillTreeState.sculptorHpMultiplier * skillTreeState.passiveHpMultiplier).round() + skillTreeState.allocatedBonusHp
             : effectiveHp;
         final int sculptorArmor = isCommanderLead
-            ? (effectiveDef * skillTreeState.sculptorDefMultiplier).round() + skillTreeState.passiveBonusArmor
+            ? (effectiveDef * skillTreeState.sculptorDefMultiplier).round() + skillTreeState.passiveBonusArmor + skillTreeState.allocatedBonusDef
             : effectiveDef;
         final int sculptorAtk = isCommanderLead
-            ? (effectiveAtk * skillTreeState.sculptorAtkMultiplier * skillTreeState.passiveAtkMultiplier).round()
+            ? (effectiveAtk * skillTreeState.sculptorAtkMultiplier * skillTreeState.passiveAtkMultiplier).round() + skillTreeState.allocatedBonusAtk
             : effectiveAtk;
         final int sculptorSpd = isCommanderLead
-            ? finalSpeed + skillTreeState.passiveBonusSpeed
+            ? finalSpeed + skillTreeState.passiveBonusSpeed + skillTreeState.allocatedBonusSpeed
             : finalSpeed;
 
         final int spindleApBonus = spindleTier >= 3 ? 1500 : (spindleTier == 2 ? 500 : 0);
@@ -926,7 +965,7 @@ class SpatialCombatEngine extends ChangeNotifier {
           templateId: unitTemplate,
           isPlayer: true,
           isAshSculptor: isCommanderLead,
-          crucibleCinders: isCommanderLead ? (15 + spindleCinderBonus + skillTreeState.passiveStartingCinders) : 0,
+          crucibleCinders: isCommanderLead ? min(100, 5 + spindleCinderBonus + skillTreeState.passiveStartingCinders + relicBonuses.bonusStartingCinders) : 0,
           customAssetPath: unitAsset,
           footprint: UnitFootprint.single1x1,
           archetype: unitArchetype,
@@ -946,12 +985,16 @@ class SpatialCombatEngine extends ChangeNotifier {
           nativeTraitId: p.nativeTraitId,
           graftedTraitId: effectiveGraftId,
           chiseledTraitIds: p.chiseledTraitIds,
-          critRateBonus: relicBonuses.bonusCritRate + (isCommanderLead ? skillTreeState.passiveCritRateBonus : 0.0),
+          critRateBonus: relicBonuses.bonusCritRate +
+              (isCommanderLead
+                  ? (skillTreeState.passiveCritRateBonus + skillTreeState.allocatedBonusCritRate)
+                  : 0.0),
           critDamageBonus: relicBonuses.bonusCritDamage + (isCommanderLead ? skillTreeState.passiveCritDamageBonus : 0.0),
           armorPenetrationBonus: relicBonuses.bonusArmorPenetration,
           apRateMultiplier: 1.0 + spindleApRateBonus + (relicBonuses.bonusUltimateCharge * 0.4),
           ultimateChargeBonus: relicBonuses.bonusUltimateCharge,
           lifestealBonus: relicBonuses.bonusLifesteal + (isCommanderLead ? skillTreeState.passiveLifestealBonus : 0.0),
+          bonusCinderPerAttack: relicBonuses.bonusCinderPerAttack,
         ));
       }
     } else {
@@ -1185,6 +1228,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     hand.clear();
     burnPit.clear();
     combatLogs.clear();
+    _enragedBossIds.clear();
     unitDamageDealt.clear();
     unitDamageTaken.clear();
     totalDamageDealt = 0;
@@ -1435,13 +1479,15 @@ class SpatialCombatEngine extends ChangeNotifier {
     notifyListeners();
   }
 
-  double combatPacingSpeed = 1.0; // 1.0 = 1.0x, 1.5 = 1.5x, 2.0 = 2.0x
+  double combatPacingSpeed = 1.0; // 1.0 = 1.0x, 1.5 = 1.5x, 2.0 = 2.0x, 3.0 = 3.0x
 
   void cycleCombatSpeed() {
     if (combatPacingSpeed == 1.0) {
       combatPacingSpeed = 1.5;
     } else if (combatPacingSpeed == 1.5) {
       combatPacingSpeed = 2.0;
+    } else if (combatPacingSpeed == 2.0) {
+      combatPacingSpeed = 3.0;
     } else {
       combatPacingSpeed = 1.0;
     }
@@ -1489,6 +1535,40 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (isDebugInfiniteCinders) {
       final sculptor = playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;
       if (sculptor != null) sculptor.crucibleCinders = 100;
+    }
+
+    // Quality of Life: Auto-cast highest-priority ready Commander skill when enabled
+    if (autoCastCommanderSkills &&
+        isRunning &&
+        !isPreBattlePhase &&
+        !isVictory &&
+        !isDefeat &&
+        activeActionEvent == null &&
+        currentTick % 10 == 0 &&
+        enemyUnits.any((e) => e.isAlive)) {
+      final sculptor = playerUnits
+          .where((u) => (u.isAshSculptor || u.id == 'ash_sculptor') && u.isAlive && !u.isStunned && !u.isFrozen)
+          .firstOrNull;
+      if (sculptor != null) {
+        CrucibleSkillNode? bestSkill;
+        for (int i = 0; i < 5; i++) {
+          final candidate = skillTreeState.getSkillInSlot(i);
+          if (candidate == null || !candidate.isUnlocked) continue;
+          if (skillTreeState.getCooldownRemaining(candidate.id) > 0.0) continue;
+          if (candidate.cinderCost > 0 && sculptor.crucibleCinders < candidate.cinderCost) continue;
+          if (bestSkill == null || candidate.cinderCost > bestSkill.cinderCost) {
+            bestSkill = candidate;
+          }
+        }
+        if (bestSkill != null) {
+          executeUnitAction(
+            sculptor,
+            isReposition: false,
+            actionType: bestSkill.actionType,
+          );
+          return;
+        }
+      }
     }
 
     // Apply Active Minion Retinue Passives (Bulwark Oath: -15% Squad DMG Taken) & Keystone: Slag Fortress
@@ -1867,6 +1947,19 @@ class SpatialCombatEngine extends ChangeNotifier {
         }
         lastBannerMessage = '⚡ INTERRUPTED: ${shatteredSkill.toUpperCase()} SHATTERED (+12🔥 & VULNERABLE)!';
         addLog('⚡ TACTICAL INTERRUPT: ${enemy.name}\'s $shatteredSkill shattered! Inflicted 4s Vulnerable & +12 Cinders.');
+        dispatchAction(SpatialActionEvent(
+          id: 'interrupt_${currentTick}_${enemy.id}',
+          attackerId: sculptor?.id ?? 'ash_sculptor',
+          attackerName: sculptor?.name ?? 'The Ash Sculptor',
+          skillName: 'Tactical Interrupt',
+          targetId: enemy.id,
+          targetName: enemy.name,
+          damage: 0,
+          isPlayerAttacker: true,
+          isInterrupt: true,
+          interruptedSkillName: shatteredSkill,
+          timestampMs: DateTime.now().millisecondsSinceEpoch,
+        ));
       }
     }
 
@@ -2104,6 +2197,11 @@ class SpatialCombatEngine extends ChangeNotifier {
     }
     double finalDmg = rawDamage.toDouble();
 
+    // Vanguard Cover Rule: -25% damage from direct frontal attacks when shielded by a Row 0 Vanguard
+    if (isCoveredByVanguard(target, trajectory: trajectory, attackerRow: attackerRow)) {
+      finalDmg *= 0.75;
+    }
+
     // Retinue Passive: Bulwark Oath (+25 Squad Armor mitigation vs physical/non-piercing hits)
     if (target.isPlayer && isBulwarkOathActive && !ignoreArmor) {
       finalDmg *= (100.0 / 125.0);
@@ -2166,6 +2264,18 @@ class SpatialCombatEngine extends ChangeNotifier {
       }
     }
     final applied = target.takeDamage(finalDmg.round(), ignoreArmor: ignoreArmor, isPhysical: isPhysical);
+    if (!target.isPlayer &&
+        target.isAlive &&
+        (target.hasBreakBar || target.footprint == UnitFootprint.quadColossus2x2) &&
+        target.maxHp > 0 &&
+        (target.hp / target.maxHp) < 0.50 &&
+        !_enragedBossIds.contains(target.id)) {
+      _enragedBossIds.add(target.id);
+      target.attack = (target.attack * 1.15).round();
+      target.speed = (target.speed * 1.10).round();
+      lastBannerMessage = '🔥 BOSS ENRAGE: ${target.name.toUpperCase()} ENTERS BLOOD FRENZY (+15% ATK, +10% SPD)!';
+      addLog('🔥 BOSS ENRAGE: ${target.name} enters Blood Frenzy (+15% ATK, +10% SPD)!');
+    }
     final double effectiveLifesteal = (attacker != null && attacker.isAlive)
         ? attacker.lifestealBonus + ((attacker.isAshSculptor && isVitaeBondActive) ? 0.18 : 0.0)
         : 0.0;
@@ -2789,6 +2899,19 @@ class SpatialCombatEngine extends ChangeNotifier {
         interruptsCount++;
         addLog("🛑 STRIKE INTERRUPTED! ${attacker.name} shattered ${target.name}'s stance, canceling $canceledSkill!");
         lastBannerMessage = "🛑 STRIKE INTERRUPTED: ${target.name}'s $canceledSkill canceled!";
+        dispatchAction(SpatialActionEvent(
+          id: 'interrupt_armor_${currentTick}_${target.id}',
+          attackerId: attacker.id,
+          attackerName: attacker.name,
+          skillName: 'Armor Shatter Interrupt',
+          targetId: target.id,
+          targetName: target.name,
+          damage: 0,
+          isPlayerAttacker: attacker.isPlayer,
+          isInterrupt: true,
+          interruptedSkillName: canceledSkill,
+          timestampMs: DateTime.now().millisecondsSinceEpoch,
+        ));
         _triggerChainAssist(attacker, target);
       } else {
         addLog('⚡ ARMOR SHATTERED! ${target.name} is STAGGERED (-2,500 AP, Vulnerable 3s)!');
@@ -3057,12 +3180,12 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (unit.isPlayer) {
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 12);
+          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 8);
         }
       }
       pattern = TargetPattern.reachMidToFront;
-      addLog('★ SIGNATURE SKILL: ${unit.name} [$skillName] crits ${target.name} for $dmg DMG (detonated $existingBleed Bleeds) and channels +12 Cinders!');
-      lastBannerMessage = '🗡️ CRIMSON RIPOSTE: ${unit.name} detonated Bleeds & channeled +12 Cinders!';
+      addLog('★ SIGNATURE SKILL: ${unit.name} [$skillName] crits ${target.name} for $dmg DMG (detonated $existingBleed Bleeds) and channels +8 Cinders!');
+      lastBannerMessage = '🗡️ CRIMSON RIPOSTE: ${unit.name} detonated Bleeds & channeled +8 Cinders!';
     } else if (key.contains('arbalest') || key.contains('marksman') || key.contains('archer')) {
       final rawDmg = (unit.effectiveAttack * 1.60).round();
       dmg = applyDamageToTarget(target, rawDmg, attacker: unit, trajectory: AttackTrajectory.flanking, ignoreArmor: true, isPhysical: true);
@@ -3126,12 +3249,12 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (unit.isPlayer) {
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 8);
+          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 5);
         }
         if (focus < maxFocus) focus = min(maxFocus, focus + 1);
       }
       pattern = TargetPattern.piercingColumnSkewer;
-      addLog('★ SIGNATURE SKILL: ${unit.name} unleashes $skillName on ${target.name} for $dmg DMG (+2 Bleed, healed ${lowestAlly?.name ?? unit.name} +$siphonHeal HP, +8 Cinders)!');
+      addLog('★ SIGNATURE SKILL: ${unit.name} unleashes $skillName on ${target.name} for $dmg DMG (+2 Bleed, healed ${lowestAlly?.name ?? unit.name} +$siphonHeal HP, +5 Cinders)!');
     } else {
       final rawDmg = (unit.effectiveAttack * 1.45).round();
       final bool isPhysicalHit = unit.archetype != UnitArchetype.backlineCaster;
@@ -3336,23 +3459,22 @@ class SpatialCombatEngine extends ChangeNotifier {
         (s) => s.actionType == actionType,
         orElse: () => skillTreeState.allSkills['ash_cleave']!,
       );
-      final int cinderGain = skillNode.rank >= 3 ? 26 : (skillNode.rank == 2 ? 22 : 18);
+      final int baseCinderGain = skillNode.rank >= 3 ? 12 : (skillNode.rank == 2 ? 10 : 8);
+      final int cinderGain = baseCinderGain + sculptor.bonusCinderPerAttack;
       sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + cinderGain);
       final double mult = skillNode.effectiveMultiplier;
 
       if (actionType == 'cold_iron_slam' || (actionType == 'basic' && activeGen == GeneralType.valeria)) {
-        // Cold Iron Slam: 130% ATK, reduces armor, staggers AP, +35 Aegis Shield & 4% Max HP sustain, generates cinders
+        // Cold Iron Slam: 130% ATK, reduces armor, staggers AP, +12 Aegis Shield, generates cinders
         final rawDmg = (sculptor.effectiveAttack * mult).round();
         final dmg = applyDamageToTarget(validTarget, rawDmg, attacker: sculptor, isPhysical: true);
         final int shred = skillNode.rank >= 3 ? 50 : (skillNode.rank == 2 ? 35 : 20);
         final int staggerAp = skillNode.rank >= 3 ? 3500 : (skillNode.rank == 2 ? 2500 : 1500);
         validTarget.armor = max(0, validTarget.armor - shred);
         validTarget.currentAp = max(0, validTarget.currentAp - staggerAp);
-        final int selfHeal = max(1, (sculptor.maxHp * 0.04).round());
-        sculptor.hp = min(sculptor.maxHp, sculptor.hp + selfHeal);
-        sculptor.aegisShield += 35;
+        sculptor.aegisShield += 12;
         sculptor.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
-        addLog('IRON SCULPTOR: Cold Iron Slam shatters ${validTarget.name} for $dmg DMG (+$selfHeal HP, +35 Aegis, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, -$shred Armor, -$staggerAp AP)!');
+        addLog('IRON SCULPTOR: Cold Iron Slam shatters ${validTarget.name} for $dmg DMG (+12 Aegis, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, -$shred Armor, -$staggerAp AP)!');
         dispatchAction(SpatialActionEvent(
           id: 'slam_${currentTick}_${sculptor.id}',
           attackerId: sculptor.id,
@@ -3362,8 +3484,6 @@ class SpatialCombatEngine extends ChangeNotifier {
           targetName: validTarget.name,
           damage: dmg,
           isHeal: false,
-          healAmount: selfHeal,
-          healTargetId: sculptor.id,
           isPlayerAttacker: true,
           pattern: TargetPattern.singleTarget,
           timestampMs: DateTime.now().millisecondsSinceEpoch,
@@ -3372,7 +3492,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         // Siphon Rend: 135% ATK, drains DMG as HP, generates cinders
         final rawDmg = (sculptor.effectiveAttack * mult).round();
         final dmg = applyDamageToTarget(validTarget, rawDmg, attacker: sculptor, isPhysical: true);
-        final double leechPct = skillNode.rank >= 3 ? 0.85 : (skillNode.rank == 2 ? 0.60 : 0.40);
+        final double leechPct = skillNode.rank >= 3 ? 0.20 : (skillNode.rank == 2 ? 0.16 : 0.12);
         final leechHp = (dmg * leechPct).round();
         sculptor.hp = min(sculptor.maxHp, sculptor.hp + leechHp);
         addLog('SANGUINE SCULPTOR: Siphon Rend strikes ${validTarget.name} for $dmg DMG (+$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, leeched +$leechHp HP)!');
@@ -3440,14 +3560,12 @@ class SpatialCombatEngine extends ChangeNotifier {
           timestampMs: DateTime.now().millisecondsSinceEpoch,
         ));
       } else {
-        // Forge Cleave (Default Ash): 140% ATK + Bleed stacks + 6% Max HP sustain, generates cinders
+        // Forge Cleave (Default Ash): 140% ATK + Bleed stacks, generates cinders
         final rawDmg = (sculptor.effectiveAttack * mult).round();
         final dmg = applyDamageToTarget(validTarget, rawDmg, attacker: sculptor, isPhysical: true);
         final int bleedGain = skillNode.rank >= 3 ? 3 : (skillNode.rank == 2 ? 2 : 1);
         validTarget.bleedStacks += bleedGain;
-        final int selfHeal = max(1, (sculptor.maxHp * 0.06).round());
-        sculptor.hp = min(sculptor.maxHp, sculptor.hp + selfHeal);
-        addLog('ASH SCULPTOR: Forge Cleave strikes ${validTarget.name} for $dmg DMG (+$selfHeal HP, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, +$bleedGain Bleed)!');
+        addLog('ASH SCULPTOR: Forge Cleave strikes ${validTarget.name} for $dmg DMG (+$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, +$bleedGain Bleed)!');
         dispatchAction(SpatialActionEvent(
           id: 'cleave_${currentTick}_${sculptor.id}',
           attackerId: sculptor.id,
@@ -3458,8 +3576,6 @@ class SpatialCombatEngine extends ChangeNotifier {
           damage: dmg,
           bleedStacks: bleedGain,
           isHeal: false,
-          healAmount: selfHeal,
-          healTargetId: sculptor.id,
           isPlayerAttacker: true,
           pattern: TargetPattern.singleTarget,
           timestampMs: DateTime.now().millisecondsSinceEpoch,
@@ -3618,8 +3734,10 @@ class SpatialCombatEngine extends ChangeNotifier {
         ));
       } else if (actionType == 'vein_tether') {
         // Vein Tether: 4s Haste & +25 Aegis to all living allies
+        final int shieldNow = DateTime.now().millisecondsSinceEpoch;
         for (final ally in playerUnits.where((u) => u.isAlive)) {
           ally.aegisShield += 25;
+          ally.shieldAppliedMs = shieldNow;
           ally.currentAp = min(10000, ally.currentAp + 2500);
         }
         addLog('SANGUINE SCULPTOR: Vein Tether hastens retinue (+2,500 AP, +25 Aegis)!');
@@ -3633,13 +3751,15 @@ class SpatialCombatEngine extends ChangeNotifier {
           damage: 0,
           isPlayerAttacker: true,
           pattern: TargetPattern.singleTarget,
-          timestampMs: DateTime.now().millisecondsSinceEpoch,
+          timestampMs: shieldNow,
         ));
       } else if (actionType == 'bone_ward') {
         // Bone Ward: 30% max HP ossuary shields to all living allies
         final shieldAmt = (sculptor.maxHp * 0.30).round();
+        final int shieldNow = DateTime.now().millisecondsSinceEpoch;
         for (final ally in playerUnits.where((u) => u.isAlive)) {
           ally.aegisShield += shieldAmt;
+          ally.shieldAppliedMs = shieldNow;
         }
         addLog('MIRE SCULPTOR: Bone Ward enchants retinue with +$shieldAmt Ossuary Shields!');
         dispatchAction(SpatialActionEvent(
@@ -3652,14 +3772,17 @@ class SpatialCombatEngine extends ChangeNotifier {
           damage: 0,
           isPlayerAttacker: true,
           pattern: TargetPattern.singleTarget,
-          timestampMs: DateTime.now().millisecondsSinceEpoch,
+          timestampMs: shieldNow,
         ));
       } else {
         // Obsidian Bastion (Default Ash): 25% max HP Aegis to Sculptor, 65% to retinue
         final shieldAmt = (sculptor.maxHp * 0.25).round();
+        final int shieldNow = DateTime.now().millisecondsSinceEpoch;
         sculptor.aegisShield += shieldAmt;
+        sculptor.shieldAppliedMs = shieldNow;
         for (final ally in playerUnits.where((u) => u.isAlive && u.id != sculptor.id)) {
           ally.aegisShield += (shieldAmt * 0.65).round();
+          ally.shieldAppliedMs = shieldNow;
         }
         addLog('ASH SCULPTOR: Obsidian Bastion projects +$shieldAmt Aegis barrier across the commander retinue!');
         dispatchAction(SpatialActionEvent(
@@ -3672,7 +3795,7 @@ class SpatialCombatEngine extends ChangeNotifier {
           damage: 0,
           isPlayerAttacker: true,
           pattern: TargetPattern.singleTarget,
-          timestampMs: DateTime.now().millisecondsSinceEpoch,
+          timestampMs: shieldNow,
         ));
       }
 
@@ -4039,7 +4162,8 @@ class SpatialCombatEngine extends ChangeNotifier {
           sculptor.hp = min(sculptor.maxHp, sculptor.hp + (sculptor.maxHp * 0.08).round());
         }
         final int totalLeeched = primaryDmg + secHits.values.fold<int>(0, (s, v) => s + v);
-        final squadHeal = (sculptor.maxHp * 0.20).round();
+        final double healPct = (vortexNode?.rank ?? 1) >= 2 ? 0.14 : 0.10;
+        final squadHeal = (sculptor.maxHp * healPct).round();
         for (final ally in playerUnits.where((u) => u.isAlive)) {
           ally.hp = min(ally.maxHp, ally.hp + squadHeal);
         }
@@ -4080,8 +4204,10 @@ class SpatialCombatEngine extends ChangeNotifier {
             secHits[enemy.id] = d;
           }
         }
+        final int shieldNow = DateTime.now().millisecondsSinceEpoch;
         for (final ally in playerUnits.where((u) => u.isAlive)) {
           ally.aegisShield += 40;
+          ally.shieldAppliedMs = shieldNow;
         }
         final int totalDmg = primaryDmg + secHits.values.fold<int>(0, (s, v) => s + v);
         addLog('MIRE SCULPTOR: Ossuary Catacomb impales Column ${targetCol + 1} ($totalDmg DMG, Stunned, +40 Squad Barrier)!');
@@ -4176,19 +4302,43 @@ class SpatialCombatEngine extends ChangeNotifier {
       ));
 
     } else {
-      // --- DEFAULT INTERVAL BASIC ATTACK (+4 CINDERS) ---
+      // --- DEFAULT INTERVAL BASIC ATTACK (+4 CINDERS, CLASS-THEMED) ---
       sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 4);
-      final dmg = applyDamageToTarget(validTarget, sculptor.effectiveAttack, attacker: sculptor, isPhysical: true);
+      final activeCls = skillTreeState.activeClass;
+      final String autoSkillName = skillTreeState.activeAutoStrikeName;
+      final bool isAlchemist = activeCls == SculptorClassArchetype.bloodAlchemist;
+      final bool isWarden = activeCls == SculptorClassArchetype.ironcladWarden;
 
-      addLog('${sculptor.name}: Cinder Strike cleaves ${validTarget.name} for $dmg DMG (+4 Cinders -> ${sculptor.crucibleCinders}/100)!');
+      final dmg = applyDamageToTarget(
+        validTarget,
+        sculptor.effectiveAttack,
+        attacker: sculptor,
+        trajectory: isAlchemist ? AttackTrajectory.lobbedMagic : AttackTrajectory.directPhysical,
+        isPhysical: !isAlchemist,
+      );
+
+      int leechHeal = 0;
+      if (isWarden) {
+        sculptor.aegisShield += 12;
+        sculptor.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+      } else if (isAlchemist) {
+        leechHeal = max(4, (dmg * 0.12).round());
+        sculptor.hp = min(sculptor.maxHp, sculptor.hp + leechHeal);
+      }
+
+      addLog('${sculptor.name}: $autoSkillName strikes ${validTarget.name} for $dmg DMG (+4 Cinders -> ${sculptor.crucibleCinders}/100)!');
       dispatchAction(SpatialActionEvent(
         id: 'strike_${currentTick}_${sculptor.id}',
         attackerId: sculptor.id,
         attackerName: sculptor.name,
-        skillName: 'Cinder Strike',
+        skillName: autoSkillName,
         targetId: validTarget.id,
         targetName: validTarget.name,
         damage: dmg,
+        isHeal: leechHeal > 0,
+        healAmount: leechHeal,
+        healTargetId: leechHeal > 0 ? sculptor.id : null,
+        isHolyOrMagic: isAlchemist,
         isPlayerAttacker: true,
         pattern: TargetPattern.singleTarget,
         timestampMs: DateTime.now().millisecondsSinceEpoch,
@@ -4249,6 +4399,21 @@ class SpatialCombatEngine extends ChangeNotifier {
       );
       target.bleedStacks += 2;
       addLog('  ⚡ [RETINUE FOLLOW-UP] ${striker.name} strikes ${target.name} for $followUpDmg DMG (+2 Bleed)!');
+      dispatchAction(SpatialActionEvent(
+        id: 'followup_${currentTick}_${totalActionsCount}_${striker.id}_${target.id}',
+        attackerId: striker.id,
+        attackerName: striker.name,
+        skillName: 'Retinue Follow-Up',
+        targetId: target.id,
+        targetName: target.name,
+        damage: followUpDmg,
+        bleedStacks: 2,
+        isPlayerAttacker: true,
+        isAssistStrike: true,
+        assistAttackerId: striker.id,
+        assistAttackerName: striker.name,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ));
     }
   }
 
@@ -4506,6 +4671,10 @@ class SpatialCombatEngine extends ChangeNotifier {
         }
       }
     }
+
+    // Remove any undeployed reserve/bench units above maxDeployableUnits so they
+    // cannot enter the Timeline, grant passive auras, or cast Signature Skills.
+    playerUnits.removeWhere((u) => u.occupiedNodes.isEmpty);
 
     isPreBattlePhase = false;
     isRunning = true;
@@ -4888,6 +5057,40 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (isDebugInfiniteCinders) {
       final sculptor = playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;
       if (sculptor != null) sculptor.crucibleCinders = 100;
+    }
+
+    // Quality of Life: Auto-cast highest-priority ready Commander skill when enabled
+    if (autoCastCommanderSkills &&
+        isRunning &&
+        !isPreBattlePhase &&
+        !isVictory &&
+        !isDefeat &&
+        activeActionEvent == null &&
+        currentTick % 10 == 0 &&
+        enemyUnits.any((e) => e.isAlive)) {
+      final sculptor = playerUnits
+          .where((u) => (u.isAshSculptor || u.id == 'ash_sculptor') && u.isAlive && !u.isStunned && !u.isFrozen)
+          .firstOrNull;
+      if (sculptor != null) {
+        CrucibleSkillNode? bestSkill;
+        for (int i = 0; i < 5; i++) {
+          final candidate = skillTreeState.getSkillInSlot(i);
+          if (candidate == null || !candidate.isUnlocked) continue;
+          if (skillTreeState.getCooldownRemaining(candidate.id) > 0.0) continue;
+          if (candidate.cinderCost > 0 && sculptor.crucibleCinders < candidate.cinderCost) continue;
+          if (bestSkill == null || candidate.cinderCost > bestSkill.cinderCost) {
+            bestSkill = candidate;
+          }
+        }
+        if (bestSkill != null) {
+          executeUnitAction(
+            sculptor,
+            isReposition: false,
+            actionType: bestSkill.actionType,
+          );
+          return;
+        }
+      }
     }
     lastBannerMessage = isDebugInfiniteCinders
         ? '🔥 DEV INFINITE CINDERS: ON (LOCKED AT 100)'

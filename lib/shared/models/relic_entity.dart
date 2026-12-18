@@ -68,6 +68,7 @@ enum RelicSubStatType {
   attack,          // +15 to +30 ATK
   defense,         // +15 to +30 DEF
   hp,              // +60 to +120 HP
+  cinderPerAttack, // +1 to +3 Cinder per Basic Attack
 }
 
 @immutable
@@ -104,6 +105,8 @@ class RelicSubStat {
         return '+${value.toInt()} DEF';
       case RelicSubStatType.hp:
         return '+${value.toInt()} HP';
+      case RelicSubStatType.cinderPerAttack:
+        return '+${value.toInt()} Cinder/Atk';
     }
   }
 
@@ -131,6 +134,8 @@ class RelicSubStat {
         return const Color(0xFF90CAF9);
       case RelicSubStatType.hp:
         return const Color(0xFFA5D6A7);
+      case RelicSubStatType.cinderPerAttack:
+        return const Color(0xFFFF6D00);
     }
   }
 
@@ -162,6 +167,7 @@ enum RelicSetType {
   blightweaver,  // 4-pc: Attacks inflict Blight; +30% DMG vs Blighted foes
   dreadnought,   // 4-pc: +30% Max HP; reflects 20% damage back to attackers
   cataclysm,     // 4-pc: +40% Ultimate Ability Damage
+  cinderforged,  // 2/4-pc: +4/+10 Cinder per Attack, +15 ATK, +15 Starting Cinders (Dungeon/Quest)
 }
 
 enum RelicRarity {
@@ -293,6 +299,17 @@ class RelicEntity {
       }
     }
     return acc;
+  }
+
+  /// Total bonus Cinder per basic attack provided by sub-stats
+  int get totalCinderPerAttack {
+    int cinders = 0;
+    for (final s in subStats) {
+      if (s.type == RelicSubStatType.cinderPerAttack) {
+        cinders += s.value.round();
+      }
+    }
+    return cinders;
   }
 
   /// Total Attack including sub-stats and +10 Masterwork resonance
@@ -490,6 +507,8 @@ class RelicEntity {
         return '4-Piece: +30% Maximum HP (+150 Flat); reflects 20% incoming damage back to attacker';
       case RelicSetType.cataclysm:
         return '4-Piece: +40% Ultimate Ability / Limit Burst strike damage';
+      case RelicSetType.cinderforged:
+        return '2-Piece: +4 Cinder per Basic Attack & +15 ATK | 4-Piece: +10 Cinder/Atk & +15 Starting Cinders (Dungeon/Quest Set)';
     }
   }
 
@@ -517,6 +536,8 @@ class RelicEntity {
         return 'Dreadnought Bastion (4-Piece)';
       case RelicSetType.cataclysm:
         return 'Cataclysm (4-Piece)';
+      case RelicSetType.cinderforged:
+        return 'Cinderforged (2/4-Piece)';
     }
   }
 
@@ -529,6 +550,7 @@ class RelicEntity {
       case RelicSetType.bonepiercer:
       case RelicSetType.soulbinder:
       case RelicSetType.hexseeker:
+      case RelicSetType.cinderforged:
         return 2;
       case RelicSetType.executioner:
       case RelicSetType.blightweaver:
@@ -562,6 +584,8 @@ class RelicEntity {
         return 'Thorns & Mega Tanking (ideal for pure High-HP Juggernauts)';
       case RelicSetType.cataclysm:
         return 'Ultimate Decimation (ideal for devastating Limit Burst finish)';
+      case RelicSetType.cinderforged:
+        return 'Dungeon & Quest Exclusive — Rapid Cinder Generation & Skill Cycling';
     }
   }
 
@@ -589,6 +613,8 @@ class RelicEntity {
         return const Color(0xFF7E57C2);
       case RelicSetType.cataclysm:
         return const Color(0xFFFF5252);
+      case RelicSetType.cinderforged:
+        return const Color(0xFFFF6D00);
     }
   }
 
@@ -616,6 +642,8 @@ class RelicEntity {
         return Icons.security;
       case RelicSetType.cataclysm:
         return Icons.whatshot;
+      case RelicSetType.cinderforged:
+        return Icons.local_fire_department;
     }
   }
 

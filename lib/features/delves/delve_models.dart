@@ -55,6 +55,20 @@ class EliteAffix {
       color: Color(0xFFFFD54F),
       icon: Icons.electric_bolt,
     ),
+    EliteAffix(
+      id: 'ashen_frenzy',
+      name: 'Ashen Frenzy',
+      description: 'Gains +20% attack speed below 50% HP and ignites attackers.',
+      color: Color(0xFFFF7043),
+      icon: Icons.whatshot,
+    ),
+    EliteAffix(
+      id: 'plague_bearer',
+      name: 'Plague Bearer',
+      description: 'On death, ruptures in a corrosive spore cloud afflicting 2 stacks of Poison.',
+      color: Color(0xFF69F0AE),
+      icon: Icons.coronavirus,
+    ),
   ];
 }
 
@@ -109,6 +123,20 @@ class DelveBoon {
       description: 'The first ultimate command card used in battle is free.',
       icon: Icons.auto_awesome,
       color: Color(0xFFE040FB),
+    ),
+    DelveBoon(
+      id: 'sanguine_chalice',
+      name: 'Sanguine Chalice',
+      description: 'Squad gains +12% Lifesteal and +15% Bleed potency inside the delve.',
+      icon: Icons.opacity,
+      color: Color(0xFFFF1744),
+    ),
+    DelveBoon(
+      id: 'ember_catalyst',
+      name: 'Ember Catalyst',
+      description: 'Begin every catacomb encounter with +20 Crucible Cinders and +15% Crit DMG.',
+      icon: Icons.flare,
+      color: Color(0xFFFF9100),
     ),
   ];
 }

@@ -15,4 +15,10 @@ class PlatformFullscreen {
       return true;
     }
   }
+
+  /// Purges browser caches/service workers and forces a cache-busted reload on Web.
+  static bool hardReloadApp() {
+    if (!kIsWeb) return false;
+    return platform_impl.hardReloadApp();
+  }
 }

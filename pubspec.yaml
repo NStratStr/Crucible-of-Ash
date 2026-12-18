@@ -64,8 +64,10 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/sanctuary/
     - assets/images/sculptors/
     - assets/images/icons/skills/
+    - assets/images/icons/ui/
     - assets/images/Ash sculpter/
     - assets/images/Ash Legion/lady_valeria_g1.png
     - assets/images/Ash Legion/lady_valeria_g3.png

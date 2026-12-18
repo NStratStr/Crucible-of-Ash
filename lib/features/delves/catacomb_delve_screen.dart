@@ -786,6 +786,30 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                   title: 'ASHEN TOWER',
                   categoryTag: '5-FLOOR BOSS CLIMB',
                   actions: [
+                    // Best Clear & Extractions Pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF131B26),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: const Color(0xFF80D8FF).withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.emoji_events, size: 13, color: Color(0xFF80D8FF)),
+                          const SizedBox(width: 4),
+                          Text(
+                            'BEST FL ${_service.bestFloorCleared} • ${_service.totalExtractions} EXT',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFB3E5FC),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     // Crypt Keys Pill
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

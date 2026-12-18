@@ -37,7 +37,9 @@ class CrucibleSkillNode {
   final CrucibleSkillBranch branch;
   final int tier; // 1 = Starter, 2 = Core Specialization, 3 = Heavy Devastation, 4 = Apex Finisher
   final int requiredBranchPoints; // Points required in this branch (0 for T1, 1 for T2, 2 for T3, 3 for Apex)
-  final String? prerequisiteSkillId; // Specific preceding skill required to be at least Rank 2
+  final Map<CrucibleSkillBranch, int> requiredCrossBranchPoints; // Optional hybrid multi-branch SP gates
+  final String? prerequisiteSkillId; // Specific preceding skill required to be at least Rank 1 (T2) or Rank 2 (T3+)
+  final String? exclusiveGroupId; // Mutual-exclusion fork group; leveling one locks others in the same group
   final int defaultSlot; // 1 to 5
   final int cinderCost;
   final IconData icon;
@@ -61,7 +63,9 @@ class CrucibleSkillNode {
     this.branch = CrucibleSkillBranch.wrath,
     this.tier = 1,
     this.requiredBranchPoints = 0,
+    this.requiredCrossBranchPoints = const {},
     this.prerequisiteSkillId,
+    this.exclusiveGroupId,
     required this.defaultSlot,
     required this.cinderCost,
     required this.icon,
@@ -103,10 +107,15 @@ class CrucibleSkillTreeState {
   final Map<String, CrucibleSkillNode> allSkills = {};
   final List<String> equippedSkillIds = List.filled(5, '');
   static const int maxSculptorLevel = 30;
+  static const int statPointsPerLevel = 3;
   int availableSkillPoints = 0;
   int sculptorLevel = 1;
   int sculptorXp = 0;
   int castleCrucibleTier = 1;
+  int statVitality = 0; // +35 Max HP per point
+  int statMight = 0;    // +8 ATK per point
+  int statBulwark = 0;  // +6 DEF per point
+  int statAgility = 0;  // +3 SPD & +1% Crit Rate per point
   SculptorClassArchetype activeClass = SculptorClassArchetype.forgeBerserker;
   SculptorGender activeGender = SculptorGender.male;
 
@@ -135,17 +144,61 @@ class CrucibleSkillTreeState {
   String get activeIdleSheet => 'assets/animations/sculptors/${activeHeroKey}_idle_sheet.png';
   String get activeAttackSheet => 'assets/animations/sculptors/${activeHeroKey}_attack_sheet.png';
   String get activeSkillSheet => 'assets/animations/sculptors/${activeHeroKey}_skill_sheet.png';
+  String get activeBuffSheet {
+    if (activeHeroKey == 'forge_berserker_male') {
+      return 'assets/animations/sculptors/forge_berserker_male_buff_sheet.png';
+    }
+    if (activeHeroKey == 'ironclad_warden_male') {
+      return 'assets/animations/sculptors/ironclad_warden_male_buff_sheet.png';
+    }
+    return activeSkillSheet;
+  }
+
+  String get activeClassDisplayName {
+    switch (activeClass) {
+      case SculptorClassArchetype.forgeBerserker:
+        return 'FORGE BERSERKER';
+      case SculptorClassArchetype.ironcladWarden:
+        return 'IRONCLAD WARDEN';
+      case SculptorClassArchetype.bloodAlchemist:
+        return 'BLOOD ALCHEMIST';
+    }
+  }
+
+  Color get activeClassPrimaryColor {
+    switch (activeClass) {
+      case SculptorClassArchetype.forgeBerserker:
+        return const Color(0xFFFF6D00);
+      case SculptorClassArchetype.ironcladWarden:
+        return const Color(0xFF00E5FF);
+      case SculptorClassArchetype.bloodAlchemist:
+        return const Color(0xFFFF1744);
+    }
+  }
+
+  String get activeAutoStrikeName {
+    switch (activeClass) {
+      case SculptorClassArchetype.forgeBerserker:
+        return 'Cinder Strike';
+      case SculptorClassArchetype.ironcladWarden:
+        return 'Bastion Strike';
+      case SculptorClassArchetype.bloodAlchemist:
+        return 'Sanguine Bolt';
+    }
+  }
 
   static const List<String> allSculptorSheets = [
     'assets/animations/sculptors/forge_berserker_male_idle_sheet.png',
     'assets/animations/sculptors/forge_berserker_male_attack_sheet.png',
     'assets/animations/sculptors/forge_berserker_male_skill_sheet.png',
+    'assets/animations/sculptors/forge_berserker_male_buff_sheet.png',
     'assets/animations/sculptors/forge_berserker_female_idle_sheet.png',
     'assets/animations/sculptors/forge_berserker_female_attack_sheet.png',
     'assets/animations/sculptors/forge_berserker_female_skill_sheet.png',
     'assets/animations/sculptors/ironclad_warden_male_idle_sheet.png',
     'assets/animations/sculptors/ironclad_warden_male_attack_sheet.png',
     'assets/animations/sculptors/ironclad_warden_male_skill_sheet.png',
+    'assets/animations/sculptors/ironclad_warden_male_buff_sheet.png',
     'assets/animations/sculptors/ironclad_warden_female_idle_sheet.png',
     'assets/animations/sculptors/ironclad_warden_female_attack_sheet.png',
     'assets/animations/sculptors/ironclad_warden_female_skill_sheet.png',
@@ -187,6 +240,21 @@ class CrucibleSkillTreeState {
     return levelsGained;
   }
 
+  /// Ensures the skill tree's Sculptor level and Skill Points never lag behind
+  /// The Ash Sculptor's brigade UnitEntity level (e.g. from battle XP or +100 XP training).
+  /// Awards +1★ Skill Point for each level synced.
+  int syncSculptorLevelWithUnit(int unitLevel) {
+    final int targetLevel = unitLevel.clamp(1, maxSculptorLevel);
+    if (targetLevel <= sculptorLevel) return 0;
+    final int levelsGained = targetLevel - sculptorLevel;
+    sculptorLevel = targetLevel;
+    availableSkillPoints += levelsGained;
+    if (sculptorLevel >= maxSculptorLevel) {
+      sculptorXp = 0;
+    }
+    return levelsGained;
+  }
+
   List<CrucibleSkillBranch> get visibleBranchesForActiveClass {
     switch (activeClass) {
       case SculptorClassArchetype.forgeBerserker:
@@ -216,7 +284,7 @@ class CrucibleSkillTreeState {
       discipline: CrucibleSkillDiscipline.ash,
       defaultSlot: 1,
       cinderCost: 0,
-      cooldownSeconds: 6.0,
+      cooldownSeconds: 3.5,
       icon: Icons.sports_mma,
       iconAsset: 'assets/images/icons/skills/icon_skill_forge_cleave.png',
       primaryColor: const Color(0xFFB3261E),
@@ -225,9 +293,9 @@ class CrucibleSkillTreeState {
       summary: 'Main cinder generator consuming 0 Cinders. Generates +18 Cinders, inflicts Bleed, and restores 6% Max HP on hit.',
       baseMultiplier: 1.40,
       rankDescriptions: [
-        'Rank 1: 140% ATK cleave + 1 Bleed stack + 6% Max HP self-heal. Generates +18 Cinders (6.0s CD).',
-        'Rank 2: 175% ATK cleave + 2 Bleeds + 6% Max HP self-heal + 10% armor pierce. Generates +22 Cinders (5.4s CD).',
-        'Rank 3: 210% ATK cleave + 3 Bleeds + 6% Max HP self-heal + row splash. Generates +26 Cinders (4.8s CD).',
+        'Rank 1: 140% ATK cleave + 1 Bleed stack + 6% Max HP self-heal. Generates +18 Cinders (3.5s CD).',
+        'Rank 2: 175% ATK cleave + 2 Bleeds + 6% Max HP self-heal + 10% armor pierce. Generates +22 Cinders (3.2s CD).',
+        'Rank 3: 210% ATK cleave + 3 Bleeds + 6% Max HP self-heal + row splash. Generates +26 Cinders (2.8s CD).',
       ],
     );
 
@@ -292,6 +360,7 @@ class CrucibleSkillTreeState {
       cinderCost: 45,
       cooldownSeconds: 12.0,
       icon: Icons.cyclone,
+      iconAsset: 'assets/images/icons/skills/icon_skill_ember_whirlwind.png',
       primaryColor: const Color(0xFFE65100),
       borderColor: const Color(0xFFFFAB40),
       actionType: 'ember_whirlwind',
@@ -316,6 +385,7 @@ class CrucibleSkillTreeState {
       cinderCost: 35,
       cooldownSeconds: 9.0,
       icon: Icons.local_fire_department,
+      iconAsset: 'assets/images/icons/skills/icon_skill_cinder_barrage.png',
       primaryColor: const Color(0xFFFF5722),
       borderColor: const Color(0xFFFFD54F),
       actionType: 'fire_barrage',
@@ -333,6 +403,7 @@ class CrucibleSkillTreeState {
       requiredBranchPoints: 3,
       id: 'ash_pyre',
       branch: CrucibleSkillBranch.apex,
+      exclusiveGroupId: 'apex_crown_choice',
       name: 'Cataclysmic Pyre',
       discipline: CrucibleSkillDiscipline.ash,
       defaultSlot: 5,
@@ -364,7 +435,7 @@ class CrucibleSkillTreeState {
       branch: CrucibleSkillBranch.bastion,
       defaultSlot: 1,
       cinderCost: 0,
-      cooldownSeconds: 6.0,
+      cooldownSeconds: 3.5,
       icon: Icons.shield,
       iconAsset: 'assets/images/icons/skills/icon_skill_iron_bastion.png',
       primaryColor: const Color(0xFF5D4037),
@@ -412,6 +483,7 @@ class CrucibleSkillTreeState {
       name: 'Iron Bulwark',
       discipline: CrucibleSkillDiscipline.iron,
       branch: CrucibleSkillBranch.bastion,
+      exclusiveGroupId: 'warden_mastery_fork',
       defaultSlot: 3,
       cinderCost: 25,
       cooldownSeconds: 9.0,
@@ -461,10 +533,12 @@ class CrucibleSkillTreeState {
       name: 'Wrath of Dawnbound',
       discipline: CrucibleSkillDiscipline.iron,
       branch: CrucibleSkillBranch.apex,
+      exclusiveGroupId: 'apex_crown_choice',
       defaultSlot: 5,
       cinderCost: 80,
       cooldownSeconds: 20.0,
       icon: Icons.flash_on,
+      iconAsset: 'assets/images/icons/skills/icon_skill_wrath_dawnbound.png',
       primaryColor: const Color(0xFFFFB300),
       borderColor: const Color(0xFFFFF176),
       actionType: 'wrath_of_the_dawnbound',
@@ -489,7 +563,7 @@ class CrucibleSkillTreeState {
       discipline: CrucibleSkillDiscipline.sanguine,
       defaultSlot: 1,
       cinderCost: 0,
-      cooldownSeconds: 6.0,
+      cooldownSeconds: 3.5,
       icon: Icons.bloodtype,
       iconAsset: 'assets/images/icons/skills/icon_skill_siphon_rend.png',
       primaryColor: const Color(0xFF880E4F),
@@ -562,6 +636,7 @@ class CrucibleSkillTreeState {
       name: 'Exsanguinating Lance',
       discipline: CrucibleSkillDiscipline.sanguine,
       branch: CrucibleSkillBranch.resonance,
+      exclusiveGroupId: 'alchemist_mastery_fork',
       defaultSlot: 4,
       cinderCost: 40,
       cooldownSeconds: 9.0,
@@ -580,9 +655,13 @@ class CrucibleSkillTreeState {
     );
 
     allSkills['sanguine_vortex'] = CrucibleSkillNode(
-      tier: 2,
-      requiredBranchPoints: 1,
-      prerequisiteSkillId: 'miasma_plague_nova',
+      tier: 3,
+      requiredBranchPoints: 2,
+      requiredCrossBranchPoints: const {
+        CrucibleSkillBranch.resonance: 2,
+        CrucibleSkillBranch.miasma: 2,
+      },
+      prerequisiteSkillId: null,
       id: 'sanguine_vortex',
       name: 'Blood Vortex',
       discipline: CrucibleSkillDiscipline.sanguine,
@@ -611,10 +690,12 @@ class CrucibleSkillTreeState {
       name: 'Exsanguination Apex',
       discipline: CrucibleSkillDiscipline.sanguine,
       branch: CrucibleSkillBranch.apex,
+      exclusiveGroupId: 'apex_crown_choice',
       defaultSlot: 5,
       cinderCost: 80,
       cooldownSeconds: 20.0,
       icon: Icons.storm,
+      iconAsset: 'assets/images/icons/skills/icon_skill_exsanguination_apex.png',
       primaryColor: const Color(0xFFB71C1C),
       borderColor: const Color(0xFFFF1744),
       actionType: 'exsanguination_apex',
@@ -639,8 +720,9 @@ class CrucibleSkillTreeState {
       branch: CrucibleSkillBranch.miasma,
       defaultSlot: 1,
       cinderCost: 0,
-      cooldownSeconds: 6.0,
+      cooldownSeconds: 3.5,
       icon: Icons.coronavirus,
+      iconAsset: 'assets/images/icons/skills/icon_skill_corrosive_touch.png',
       primaryColor: const Color(0xFF1B5E20),
       borderColor: const Color(0xFF69F0AE),
       actionType: 'corrosive_touch',
@@ -664,6 +746,7 @@ class CrucibleSkillTreeState {
       cinderCost: 30,
       cooldownSeconds: 7.0,
       icon: Icons.grain,
+      iconAsset: 'assets/images/icons/skills/icon_skill_plague_nova.png',
       primaryColor: const Color(0xFF00695C),
       borderColor: const Color(0xFF69F0AE),
       actionType: 'miasma_plague_nova',
@@ -688,6 +771,7 @@ class CrucibleSkillTreeState {
       cinderCost: 30,
       cooldownSeconds: 6.0,
       icon: Icons.bubble_chart,
+      iconAsset: 'assets/images/icons/skills/icon_skill_miasmic_brand.png',
       primaryColor: const Color(0xFF2E7D32),
       borderColor: const Color(0xFF00E676),
       actionType: 'miasmic_brand',
@@ -712,6 +796,7 @@ class CrucibleSkillTreeState {
       cinderCost: 25,
       cooldownSeconds: 9.0,
       icon: Icons.healing,
+      iconAsset: 'assets/images/icons/skills/icon_skill_bone_ward.png',
       primaryColor: const Color(0xFF004D40),
       borderColor: const Color(0xFF64FFDA),
       actionType: 'bone_ward',
@@ -732,10 +817,12 @@ class CrucibleSkillTreeState {
       name: 'Ossuary Catacomb',
       discipline: CrucibleSkillDiscipline.mire,
       branch: CrucibleSkillBranch.miasma,
+      exclusiveGroupId: 'alchemist_mastery_fork',
       defaultSlot: 4,
       cinderCost: 45,
       cooldownSeconds: 12.0,
       icon: Icons.grass,
+      iconAsset: 'assets/images/icons/skills/icon_skill_ossuary_catacomb.png',
       primaryColor: const Color(0xFF00796B),
       borderColor: const Color(0xFF80CBC4),
       actionType: 'ossuary_catacomb',
@@ -755,10 +842,12 @@ class CrucibleSkillTreeState {
       name: 'Cataclysmic Spore',
       discipline: CrucibleSkillDiscipline.mire,
       branch: CrucibleSkillBranch.apex,
+      exclusiveGroupId: 'apex_crown_choice',
       defaultSlot: 5,
       cinderCost: 80,
       cooldownSeconds: 20.0,
       icon: Icons.eco,
+      iconAsset: 'assets/images/icons/skills/icon_skill_cataclysmic_spore.png',
       primaryColor: const Color(0xFF00C853),
       borderColor: const Color(0xFFB9F6CA),
       actionType: 'cataclysmic_spore',
@@ -785,6 +874,7 @@ class CrucibleSkillTreeState {
       cinderCost: 30,
       cooldownSeconds: 6.0,
       icon: Icons.wb_sunny,
+      iconAsset: 'assets/images/icons/skills/icon_skill_sunburst_nova.png',
       primaryColor: const Color(0xFFFF9100),
       borderColor: const Color(0xFFFFD54F),
       actionType: 'calamity_nova',
@@ -809,7 +899,7 @@ class CrucibleSkillTreeState {
       branch: CrucibleSkillBranch.vitae,
       defaultSlot: 1,
       cinderCost: 0,
-      cooldownSeconds: 6.0,
+      cooldownSeconds: 3.5,
       icon: Icons.healing,
       iconAsset: 'assets/images/icons/skills/icon_skill_mending_ash.png',
       primaryColor: const Color(0xFF00E676),
@@ -882,6 +972,7 @@ class CrucibleSkillTreeState {
       name: 'Grace of the Martyr',
       discipline: CrucibleSkillDiscipline.mire,
       branch: CrucibleSkillBranch.vitae,
+      exclusiveGroupId: 'warden_mastery_fork',
       defaultSlot: 4,
       cinderCost: 50,
       cooldownSeconds: 12.0,
@@ -914,6 +1005,7 @@ class CrucibleSkillTreeState {
       maxRank: 5,
       isPassive: true,
       icon: Icons.flash_on,
+      iconAsset: 'assets/images/icons/skills/icon_skill_pyre_tempered_edge.png',
       primaryColor: const Color(0xFFB71C1C),
       borderColor: const Color(0xFFFF8A80),
       actionType: 'passive',
@@ -934,12 +1026,15 @@ class CrucibleSkillTreeState {
       discipline: CrucibleSkillDiscipline.ash,
       branch: CrucibleSkillBranch.wrath,
       tier: 2,
+      prerequisiteSkillId: 'passive_wrath_atk',
+      exclusiveGroupId: 'berserker_spec_fork',
       defaultSlot: 1,
       cinderCost: 0,
       cooldownSeconds: 0.0,
       maxRank: 5,
       isPassive: true,
       icon: Icons.bolt,
+      iconAsset: 'assets/images/icons/skills/icon_skill_relentless_cinders.png',
       primaryColor: const Color(0xFFD84315),
       borderColor: const Color(0xFFFFAB40),
       actionType: 'passive',
@@ -966,6 +1061,7 @@ class CrucibleSkillTreeState {
       maxRank: 5,
       isPassive: true,
       icon: Icons.whatshot,
+      iconAsset: 'assets/images/icons/skills/icon_skill_stoked_furnace.png',
       primaryColor: const Color(0xFFE65100),
       borderColor: const Color(0xFFFFD54F),
       actionType: 'passive',
@@ -986,12 +1082,15 @@ class CrucibleSkillTreeState {
       discipline: CrucibleSkillDiscipline.ash,
       branch: CrucibleSkillBranch.calamity,
       tier: 2,
+      prerequisiteSkillId: 'passive_calamity_cinders',
+      exclusiveGroupId: 'berserker_spec_fork',
       defaultSlot: 1,
       cinderCost: 0,
       cooldownSeconds: 0.0,
       maxRank: 5,
       isPassive: true,
       icon: Icons.local_fire_department,
+      iconAsset: 'assets/images/icons/skills/icon_skill_wildfire_intensity.png',
       primaryColor: const Color(0xFFFF6D00),
       borderColor: const Color(0xFFFFAB40),
       actionType: 'passive',
@@ -1018,6 +1117,7 @@ class CrucibleSkillTreeState {
       maxRank: 5,
       isPassive: true,
       icon: Icons.security,
+      iconAsset: 'assets/images/icons/skills/icon_skill_granite_plating.png',
       primaryColor: const Color(0xFF006064),
       borderColor: const Color(0xFF00E5FF),
       actionType: 'passive',
@@ -1038,12 +1138,14 @@ class CrucibleSkillTreeState {
       discipline: CrucibleSkillDiscipline.iron,
       branch: CrucibleSkillBranch.bastion,
       tier: 2,
+      prerequisiteSkillId: 'passive_bastion_armor',
       defaultSlot: 1,
       cinderCost: 0,
       cooldownSeconds: 0.0,
       maxRank: 5,
       isPassive: true,
       icon: Icons.shield,
+      iconAsset: 'assets/images/icons/skills/icon_skill_aegis_resonance.png',
       primaryColor: const Color(0xFF0277BD),
       borderColor: const Color(0xFF80D8FF),
       actionType: 'passive',
@@ -1070,6 +1172,7 @@ class CrucibleSkillTreeState {
       maxRank: 5,
       isPassive: true,
       icon: Icons.favorite,
+      iconAsset: 'assets/images/icons/skills/icon_skill_living_mineral_sap.png',
       primaryColor: const Color(0xFF1B5E20),
       borderColor: const Color(0xFF69F0AE),
       actionType: 'passive',
@@ -1096,6 +1199,7 @@ class CrucibleSkillTreeState {
       maxRank: 5,
       isPassive: true,
       icon: Icons.bloodtype,
+      iconAsset: 'assets/images/icons/skills/icon_skill_crimson_vein.png',
       primaryColor: const Color(0xFF6A1B9A),
       borderColor: const Color(0xFFEA80FC),
       actionType: 'passive',
@@ -1116,12 +1220,15 @@ class CrucibleSkillTreeState {
       discipline: CrucibleSkillDiscipline.mire,
       branch: CrucibleSkillBranch.resonance,
       tier: 2,
+      prerequisiteSkillId: 'passive_res_leech',
+      exclusiveGroupId: 'alchemist_spec_fork',
       defaultSlot: 1,
       cinderCost: 0,
       cooldownSeconds: 0.0,
       maxRank: 5,
       isPassive: true,
       icon: Icons.coronavirus,
+      iconAsset: 'assets/images/icons/skills/icon_skill_virulent_hemorrhage.png',
       primaryColor: const Color(0xFF4A148C),
       borderColor: const Color(0xFFCE93D8),
       actionType: 'passive',
@@ -1148,6 +1255,7 @@ class CrucibleSkillTreeState {
       maxRank: 5,
       isPassive: true,
       icon: Icons.science,
+      iconAsset: 'assets/images/icons/skills/icon_skill_alchemical_crucible.png',
       primaryColor: const Color(0xFF00695C),
       borderColor: const Color(0xFF69F0AE),
       actionType: 'passive',
@@ -1168,12 +1276,15 @@ class CrucibleSkillTreeState {
       discipline: CrucibleSkillDiscipline.mire,
       branch: CrucibleSkillBranch.miasma,
       tier: 2,
+      prerequisiteSkillId: 'passive_miasma_potency',
+      exclusiveGroupId: 'alchemist_spec_fork',
       defaultSlot: 1,
       cinderCost: 0,
       cooldownSeconds: 0.0,
       maxRank: 5,
       isPassive: true,
       icon: Icons.air,
+      iconAsset: 'assets/images/icons/skills/icon_skill_necrotic_vapors.png',
       primaryColor: const Color(0xFF1B5E20),
       borderColor: const Color(0xFFA5D6A7),
       actionType: 'passive',
@@ -1200,6 +1311,7 @@ class CrucibleSkillTreeState {
       maxRank: 5,
       isPassive: true,
       icon: Icons.auto_awesome,
+      iconAsset: 'assets/images/icons/skills/icon_skill_eternal_crucible_mastery.png',
       primaryColor: const Color(0xFFFF8F00),
       borderColor: const Color(0xFFFFD54F),
       actionType: 'passive',
@@ -1211,6 +1323,122 @@ class CrucibleSkillTreeState {
         'Rank 3: +24% ATK & HP, +75 Armor, +15 Speed.',
         'Rank 4: +32% ATK & HP, +100 Armor, +20 Speed.',
         'Rank 5: +40% ATK & HP, +125 Armor, +25 Speed.',
+      ],
+    );
+
+    allSkills['passive_wrath_frenzy'] = CrucibleSkillNode(
+      id: 'passive_wrath_frenzy',
+      name: 'Cinder Frenzy',
+      discipline: CrucibleSkillDiscipline.ash,
+      branch: CrucibleSkillBranch.wrath,
+      tier: 3,
+      requiredBranchPoints: 2,
+      prerequisiteSkillId: 'ash_brand',
+      defaultSlot: 1,
+      cinderCost: 0,
+      cooldownSeconds: 0.0,
+      maxRank: 5,
+      isPassive: true,
+      icon: Icons.flash_on,
+      iconAsset: 'assets/images/icons/skills/icon_skill_cinder_frenzy.png',
+      primaryColor: const Color(0xFFD84315),
+      borderColor: const Color(0xFFFF8A65),
+      actionType: 'passive',
+      summary: 'PASSIVE: Permanently grants +5% ATK & +8% Crit Damage per rank.',
+      baseMultiplier: 0.05,
+      rankDescriptions: [
+        'Rank 1: +5% ATK, +8% Crit DMG.',
+        'Rank 2: +10% ATK, +16% Crit DMG.',
+        'Rank 3: +15% ATK, +24% Crit DMG.',
+        'Rank 4: +20% ATK, +32% Crit DMG.',
+        'Rank 5: +25% ATK, +40% Crit DMG.',
+      ],
+    );
+
+    allSkills['passive_calamity_inferno'] = CrucibleSkillNode(
+      id: 'passive_calamity_inferno',
+      name: 'Ashen Conflagration',
+      discipline: CrucibleSkillDiscipline.ash,
+      branch: CrucibleSkillBranch.calamity,
+      tier: 3,
+      requiredBranchPoints: 2,
+      prerequisiteSkillId: 'calamity_fire_barrage',
+      defaultSlot: 1,
+      cinderCost: 0,
+      cooldownSeconds: 0.0,
+      maxRank: 5,
+      isPassive: true,
+      icon: Icons.whatshot,
+      iconAsset: 'assets/images/icons/skills/icon_skill_ashen_conflagration.png',
+      primaryColor: const Color(0xFFFF6D00),
+      borderColor: const Color(0xFFFFD54F),
+      actionType: 'passive',
+      summary: 'PASSIVE: Permanently grants +6% ATK & +4 Starting Cinders per rank.',
+      baseMultiplier: 0.06,
+      rankDescriptions: [
+        'Rank 1: +6% ATK, +4 Starting Cinders.',
+        'Rank 2: +12% ATK, +8 Starting Cinders.',
+        'Rank 3: +18% ATK, +12 Starting Cinders.',
+        'Rank 4: +24% ATK, +16 Starting Cinders.',
+        'Rank 5: +30% ATK, +20 Starting Cinders.',
+      ],
+    );
+
+    allSkills['passive_vitae_sanctuary'] = CrucibleSkillNode(
+      id: 'passive_vitae_sanctuary',
+      name: 'Sacred Conduit',
+      discipline: CrucibleSkillDiscipline.sanguine,
+      branch: CrucibleSkillBranch.vitae,
+      tier: 2,
+      requiredBranchPoints: 0,
+      prerequisiteSkillId: 'vitae_mending',
+      defaultSlot: 1,
+      cinderCost: 0,
+      cooldownSeconds: 0.0,
+      maxRank: 5,
+      isPassive: true,
+      icon: Icons.shield,
+      iconAsset: 'assets/images/icons/skills/icon_skill_sacred_conduit.png',
+      primaryColor: const Color(0xFF00796B),
+      borderColor: const Color(0xFF69F0AE),
+      actionType: 'passive',
+      summary: 'PASSIVE: Permanently grants +6% Max HP & +15 Armor per rank.',
+      baseMultiplier: 0.06,
+      rankDescriptions: [
+        'Rank 1: +6% Max HP, +15 Armor.',
+        'Rank 2: +12% Max HP, +30 Armor.',
+        'Rank 3: +18% Max HP, +45 Armor.',
+        'Rank 4: +24% Max HP, +60 Armor.',
+        'Rank 5: +30% Max HP, +75 Armor.',
+      ],
+    );
+
+    allSkills['passive_res_siphon'] = CrucibleSkillNode(
+      id: 'passive_res_siphon',
+      name: 'Crimson Overflow',
+      discipline: CrucibleSkillDiscipline.sanguine,
+      branch: CrucibleSkillBranch.resonance,
+      tier: 3,
+      requiredBranchPoints: 2,
+      prerequisiteSkillId: 'sanguine_tether',
+      defaultSlot: 1,
+      cinderCost: 0,
+      cooldownSeconds: 0.0,
+      maxRank: 5,
+      isPassive: true,
+      icon: Icons.bloodtype,
+      iconAsset: 'assets/images/icons/skills/icon_skill_crimson_overflow.png',
+      primaryColor: const Color(0xFF880E4F),
+      borderColor: const Color(0xFFFF80AB),
+      actionType: 'passive',
+      summary: 'PASSIVE: Permanently grants +4% Lifesteal & +5% Crit Chance per rank.',
+      baseMultiplier: 0.04,
+      rankDescriptions: [
+        'Rank 1: +4% Lifesteal, +5% Crit Chance.',
+        'Rank 2: +8% Lifesteal, +10% Crit Chance.',
+        'Rank 3: +12% Lifesteal, +15% Crit Chance.',
+        'Rank 4: +16% Lifesteal, +20% Crit Chance.',
+        'Rank 5: +20% Lifesteal, +25% Crit Chance.',
       ],
     );
   }
@@ -1386,12 +1614,34 @@ class CrucibleSkillTreeState {
     return wrathPointsSpent + bastionPointsSpent + resonancePointsSpent + miasmaPointsSpent + vitaePointsSpent + calamityPointsSpent + apexPointsSpent;
   }
 
+  int get activeClassTotalTreeRanks {
+    final visible = visibleBranchesForActiveClass;
+    int total = 0;
+    for (final skill in allSkills.values) {
+      final bool inLane = skill.branch == visible[0] || skill.branch == visible[1];
+      final bool inApex = skill.branch == CrucibleSkillBranch.apex &&
+          (skill.id == 'passive_apex_mastery' ||
+              (activeClass == SculptorClassArchetype.forgeBerserker && skill.discipline == CrucibleSkillDiscipline.ash) ||
+              (activeClass == SculptorClassArchetype.ironcladWarden && skill.discipline == CrucibleSkillDiscipline.iron) ||
+              (activeClass == SculptorClassArchetype.bloodAlchemist &&
+                  (skill.discipline == CrucibleSkillDiscipline.sanguine ||
+                      skill.discipline == CrucibleSkillDiscipline.mire)));
+      if (inLane || inApex) {
+        final int freeBase = isFreeStarterSkill(skill.id) ? 1 : 0;
+        total += (skill.maxRank - freeBase).clamp(0, skill.maxRank);
+      }
+    }
+    return total;
+  }
+
   int _r(String id) => allSkills[id]?.rank ?? 0;
 
   double get passiveAtkMultiplier =>
       1.0 +
       (_r('passive_wrath_atk') * 0.06) +
+      (_r('passive_wrath_frenzy') * 0.05) +
       (_r('passive_calamity_burn') * 0.05) +
+      (_r('passive_calamity_inferno') * 0.06) +
       (_r('passive_bastion_aegis') * 0.04) +
       (_r('passive_res_leech') * 0.05) +
       (_r('passive_miasma_potency') * 0.05) +
@@ -1401,12 +1651,14 @@ class CrucibleSkillTreeState {
       1.0 +
       (_r('passive_bastion_armor') * 0.06) +
       (_r('passive_vitae_heal') * 0.07) +
+      (_r('passive_vitae_sanctuary') * 0.06) +
       (_r('passive_miasma_haste') * 0.06) +
       (_r('passive_apex_mastery') * 0.08);
 
   int get passiveBonusArmor =>
       (_r('passive_bastion_armor') * 20) +
       (_r('passive_bastion_aegis') * 25) +
+      (_r('passive_vitae_sanctuary') * 15) +
       (_r('passive_apex_mastery') * 25);
 
   int get passiveBonusSpeed =>
@@ -1417,14 +1669,29 @@ class CrucibleSkillTreeState {
       (_r('passive_apex_mastery') * 5);
 
   int get passiveStartingCinders =>
-      (_r('passive_calamity_cinders') * 5) + (_r('passive_miasma_potency') * 5);
+      (_r('passive_calamity_cinders') * 5) +
+      (_r('passive_calamity_inferno') * 4) +
+      (_r('passive_miasma_potency') * 5);
 
   double get passiveCritRateBonus =>
-      (_r('passive_wrath_crit') * 0.05) + (_r('passive_res_dot') * 0.05);
+      (_r('passive_wrath_crit') * 0.05) +
+      (_r('passive_res_dot') * 0.05) +
+      (_r('passive_res_siphon') * 0.05);
 
-  double get passiveCritDamageBonus => _r('passive_wrath_crit') * 0.10;
+  double get passiveCritDamageBonus =>
+      (_r('passive_wrath_crit') * 0.10) + (_r('passive_wrath_frenzy') * 0.08);
 
-  double get passiveLifestealBonus => _r('passive_res_leech') * 0.04;
+  double get passiveLifestealBonus =>
+      (_r('passive_res_leech') * 0.04) + (_r('passive_res_siphon') * 0.04);
+
+  int get totalEarnedStatPoints => max(0, (sculptorLevel - 1) * statPointsPerLevel);
+  int get totalAllocatedStatPoints => statVitality + statMight + statBulwark + statAgility;
+  int get availableStatPoints => max(0, totalEarnedStatPoints - totalAllocatedStatPoints);
+  int get allocatedBonusHp => statVitality * 35;
+  int get allocatedBonusAtk => statMight * 8;
+  int get allocatedBonusDef => statBulwark * 6;
+  int get allocatedBonusSpeed => statAgility * 3;
+  double get allocatedBonusCritRate => statAgility * 0.01;
 
   int requiredSculptorLevelForTier(int tier) {
     if (tier <= 1) return 1;
@@ -1439,9 +1706,22 @@ class CrucibleSkillTreeState {
     return 3;
   }
 
+  CrucibleSkillNode? getConflictingExclusiveSkill(String skillId) {
+    final skill = allSkills[skillId];
+    final groupId = skill?.exclusiveGroupId;
+    if (skill == null || groupId == null) return null;
+    for (final other in allSkills.values) {
+      if (other.id != skill.id && other.exclusiveGroupId == groupId && other.rank > 0) {
+        return other;
+      }
+    }
+    return null;
+  }
+
   bool isSkillPrerequisiteMet(String skillId) {
     final skill = allSkills[skillId];
     if (skill == null) return false;
+    if (getConflictingExclusiveSkill(skillId) != null) return false;
 
     final reqLv = requiredSculptorLevelForTier(skill.tier);
     final reqCastle = requiredCastleTierForSkillTier(skill.tier);
@@ -1459,6 +1739,13 @@ class CrucibleSkillTreeState {
       return false;
     }
 
+    // Hybrid cross-branch point requirements (e.g., Blood Vortex requiring 2+ Blood & 2+ Plague)
+    for (final entry in skill.requiredCrossBranchPoints.entries) {
+      if (getPointsSpentInBranch(entry.key) < entry.value) {
+        return false;
+      }
+    }
+
     // Specific predecessor skill must be unlocked (Rank 1+ for Tier 2, Rank 2+ for Tier 3+)
     if (skill.prerequisiteSkillId != null) {
       final prereq = allSkills[skill.prerequisiteSkillId];
@@ -1474,6 +1761,11 @@ class CrucibleSkillTreeState {
   String getPrerequisiteRequirementText(String skillId) {
     final skill = allSkills[skillId];
     if (skill == null) return '';
+
+    final conflict = getConflictingExclusiveSkill(skillId);
+    if (conflict != null) {
+      return 'Locked by Path Choice: ${conflict.name} (Respec to switch)';
+    }
 
     final List<String> missing = [];
     final reqLv = requiredSculptorLevelForTier(skill.tier);
@@ -1494,8 +1786,15 @@ class CrucibleSkillTreeState {
 
     final branchName = skill.branch.name.toUpperCase();
     final ptsSpent = getPointsSpentInBranch(skill.branch);
-    if (skill.tier > 2 && ptsSpent < skill.requiredBranchPoints) {
+    if (skill.tier > 2 && ptsSpent < skill.requiredBranchPoints && !skill.requiredCrossBranchPoints.containsKey(skill.branch)) {
       missing.add('${skill.requiredBranchPoints} pts in $branchName ($ptsSpent/${skill.requiredBranchPoints})');
+    }
+
+    for (final entry in skill.requiredCrossBranchPoints.entries) {
+      final spent = getPointsSpentInBranch(entry.key);
+      if (spent < entry.value) {
+        missing.add('${entry.value}+ pts in ${entry.key.name.toUpperCase()} ($spent/${entry.value})');
+      }
     }
 
     if (skill.prerequisiteSkillId != null) {
@@ -1556,6 +1855,33 @@ class CrucibleSkillTreeState {
     remainingCooldowns.clear();
   }
 
+  bool allocateStatPoint(String statKey) {
+    if (availableStatPoints <= 0) return false;
+    switch (statKey) {
+      case 'vitality':
+        statVitality++;
+        return true;
+      case 'might':
+        statMight++;
+        return true;
+      case 'bulwark':
+        statBulwark++;
+        return true;
+      case 'agility':
+        statAgility++;
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  void resetStatPoints() {
+    statVitality = 0;
+    statMight = 0;
+    statBulwark = 0;
+    statAgility = 0;
+  }
+
   void respecAllPoints() {
     int refunded = 0;
     for (final skill in allSkills.values) {
@@ -1566,6 +1892,7 @@ class CrucibleSkillTreeState {
       }
     }
     availableSkillPoints += refunded;
+    resetStatPoints();
     remainingCooldowns.clear();
   }
 
@@ -1705,6 +2032,10 @@ class CrucibleSkillTreeState {
       'sculptorXp': sculptorXp,
       'availableSkillPoints': availableSkillPoints,
       'castleCrucibleTier': castleCrucibleTier,
+      'statVitality': statVitality,
+      'statMight': statMight,
+      'statBulwark': statBulwark,
+      'statAgility': statAgility,
       'equippedSkillIds': List<String>.from(equippedSkillIds),
       'skillRanks': ranks,
     };
@@ -1730,6 +2061,10 @@ class CrucibleSkillTreeState {
     sculptorXp = (json['sculptorXp'] as num?)?.toInt() ?? 0;
     availableSkillPoints = (json['availableSkillPoints'] as num?)?.toInt() ?? 0;
     castleCrucibleTier = (json['castleCrucibleTier'] as num?)?.toInt() ?? 1;
+    statVitality = (json['statVitality'] as num?)?.toInt() ?? 0;
+    statMight = (json['statMight'] as num?)?.toInt() ?? 0;
+    statBulwark = (json['statBulwark'] as num?)?.toInt() ?? 0;
+    statAgility = (json['statAgility'] as num?)?.toInt() ?? 0;
 
     final rawEquipped = json['equippedSkillIds'] as List<dynamic>?;
     if (rawEquipped != null) {

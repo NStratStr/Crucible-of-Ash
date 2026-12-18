@@ -15,6 +15,8 @@ class UnitRelicBonuses {
   final double bonusUltimateCharge;
   final double bonusUltimateDamage;
   final double bonusDebuffAccuracy;
+  final int bonusCinderPerAttack;
+  final int bonusStartingCinders;
   final List<RelicSetType> activeSetBonuses;
 
   const UnitRelicBonuses({
@@ -29,6 +31,8 @@ class UnitRelicBonuses {
     this.bonusUltimateCharge = 0.0,
     this.bonusUltimateDamage = 0.0,
     this.bonusDebuffAccuracy = 0.0,
+    this.bonusCinderPerAttack = 0,
+    this.bonusStartingCinders = 0,
     this.activeSetBonuses = const [],
   });
 }
@@ -216,6 +220,9 @@ class RelicService extends ChangeNotifier {
       case RelicSubStatType.hp:
         // +60 to +120 HP
         return (60 + _rng.nextInt(61)).toDouble();
+      case RelicSubStatType.cinderPerAttack:
+        // +1 to +3 Cinder per Basic Attack
+        return (1 + _rng.nextInt(3)).toDouble();
     }
   }
 
@@ -239,6 +246,8 @@ class RelicService extends ChangeNotifier {
     double ultCharge = 0.0;
     double ultDmg = 0.0;
     double accuracy = 0.0;
+    int cinderPerAtk = 0;
+    int startingCinders = 0;
 
     final Map<RelicSetType, int> setCounts = {};
 
@@ -254,6 +263,7 @@ class RelicService extends ChangeNotifier {
       ultCharge += relic.totalUltimateCharge;
       ultDmg += relic.totalUltimateDamage;
       accuracy += relic.totalDebuffAccuracy;
+      cinderPerAtk += relic.totalCinderPerAttack;
 
       setCounts[relic.setType] = (setCounts[relic.setType] ?? 0) + 1;
     }
@@ -308,6 +318,15 @@ class RelicService extends ChangeNotifier {
       ultDmg += 0.40;
       activeSets.add(RelicSetType.cataclysm);
     }
+    if ((setCounts[RelicSetType.cinderforged] ?? 0) >= 2) {
+      cinderPerAtk += 4;
+      atk += 15;
+      activeSets.add(RelicSetType.cinderforged);
+    }
+    if ((setCounts[RelicSetType.cinderforged] ?? 0) >= 4) {
+      cinderPerAtk += 6;
+      startingCinders += 15;
+    }
 
     return UnitRelicBonuses(
       bonusAttack: atk,
@@ -321,6 +340,8 @@ class RelicService extends ChangeNotifier {
       bonusUltimateCharge: ultCharge,
       bonusUltimateDamage: ultDmg,
       bonusDebuffAccuracy: accuracy,
+      bonusCinderPerAttack: cinderPerAtk,
+      bonusStartingCinders: startingCinders,
       activeSetBonuses: activeSets,
     );
   }
@@ -330,13 +351,14 @@ class RelicService extends ChangeNotifier {
     RelicRarity? rarity,
     int chapter = 1,
     int stageDepth = 1,
+    RelicSetType? forcedSetType,
   }) {
     const slots = RelicSlotArmature.activeSlots;
     // Mission-specific equipment sets: each chapter features distinct thematic gear
     final allowedSets = RelicEntity.setsForChapter(chapter);
 
     final slot = slots[_rng.nextInt(slots.length)];
-    final setType = allowedSets[_rng.nextInt(allowedSets.length)];
+    final setType = forcedSetType ?? allowedSets[_rng.nextInt(allowedSets.length)];
 
     RelicRarity rollRarity;
     if (rarity != null) {

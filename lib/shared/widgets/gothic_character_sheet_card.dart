@@ -1,10 +1,10 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../core/combat_math.dart';
 import '../../features/relics/relic_service.dart';
 import '../models/relic_entity.dart';
 import '../models/skill_entity.dart';
 import '../models/unit_entity.dart';
-import 'hexagonal_affinity_wheel_widget.dart';
 
 /// Detailed inspection target selected on the back of the card
 enum SelectedDetailType {
@@ -237,6 +237,63 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
     );
   }
 
+  String _fallbackAvatarAssetForUnit(UnitEntity unit) {
+    switch (unit.archetype) {
+      case Archetype.marksman:
+        return 'assets/images/marksman_base.png';
+      case Archetype.juggernaut:
+        return 'assets/images/iron_footman_idle.png';
+      case Archetype.assassin:
+      case Archetype.skirmisher:
+        return 'assets/images/grave_duelist.png';
+      case Archetype.occultist:
+      case Archetype.support:
+        return 'assets/images/occultist_base.png';
+    }
+  }
+
+  String _formatTraitLabel(String traitId) {
+    if (traitId.isEmpty || traitId == 'none') return 'Vanguard Readiness';
+    return traitId
+        .split('_')
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
+  String _formationLineLabel(UnitEntity unit) {
+    switch (unit.archetype) {
+      case Archetype.juggernaut:
+        return 'FRONTLINE TANK';
+      case Archetype.assassin:
+      case Archetype.skirmisher:
+        return 'FLANK STRIKER';
+      case Archetype.marksman:
+        return 'BACKLINE MARKSMAN';
+      case Archetype.occultist:
+        return 'BACKLINE CASTER';
+      case Archetype.support:
+        return 'BACKLINE SUPPORT';
+    }
+  }
+
+  String _doctrineSummary(UnitEntity unit) {
+    switch (unit.archetype) {
+      case Archetype.juggernaut:
+        return 'Frontline armored bastion. Absorbs direct melee pressure, shreds enemy armor, and projects protective Aegis barriers onto allies.';
+      case Archetype.assassin:
+        return 'High-tempo precision striker. Punishes bleeding and exposed foes, accelerates Timeline initiative, and channels Cinders on hits.';
+      case Archetype.skirmisher:
+        return 'Agile flank bruiser. Inflicts stacking Bleed & executes wounded targets while dodging heavy frontline assaults.';
+      case Archetype.marksman:
+        return 'Siege ranged specialist. Fires armor-piercing bolts down entire enemy rows, inflicts Vulnerable, and shatters Break Bars.';
+      case Archetype.occultist:
+        return 'Miasmic arcane caster. Spreads lethal Plague & Poison blights across columns to melt heavily armored foes over time.';
+      case Archetype.support:
+        return 'Sanctuary lifeline. Restores squad vitality, grants steady Aegis wards, and bolsters Cinder & Focus regeneration.';
+    }
+  }
+
   // ==========================================
   // FRONT OF CARD: VITALS, DIORAMA, PROGRESS, STATS
   // ==========================================
@@ -272,22 +329,47 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
         child: Stack(
           alignment: Alignment.topCenter,
           children: [
-            // 1. High-fidelity Iron/Slag Gothic Border Frame
+            // 1. High-fidelity Iron/Obsidian Gothic Border Frame (with crisp styled fallback)
             Positioned.fill(
               child: Image.asset(
                 'assets/images/UI/character_sheet_front_${_getFactionKey()}.png',
                 fit: BoxFit.fill,
                 errorBuilder: (context, error, stackTrace) => Container(
-                  color: const Color(0xFF14141E),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xFF1E1A28),
+                        Color(0xFF11121C),
+                        Color(0xFF0A0B10),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                      width: 2.0,
+                    ),
+                  ),
+                  child: Container(
+                    margin: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: factionColor.withValues(alpha: 0.30),
+                        width: 1.0,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
 
-            // 2. Top Header Seal & Name Plate (Nested directly inside top engraved plaque)
+            // 2. Top Header Seal & Name Plate
             Positioned(
-              top: cardHeight * 0.065,
-              left: cardWidth * 0.05,
-              right: cardWidth * 0.05,
+              top: cardHeight * 0.045,
+              left: cardWidth * 0.06,
+              right: cardWidth * 0.06,
               height: cardHeight * 0.082,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -371,30 +453,78 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
               ),
             ),
 
-            // 3. Mini-Diorama Arch Chamber (Unit Figure on Pedestal)
-            // Perfectly contained inside the stone arch chamber (y: 15.5% to 44.5%)
+            // 3. Framed Gothic Diorama Arch Chamber (Unit Figure on Grounded Pedestal)
             Positioned(
-              top: cardHeight * 0.155,
-              left: cardWidth * 0.22,
-              right: cardWidth * 0.22,
-              height: cardHeight * 0.29,
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: SizedBox(
-                  width: cardWidth * 0.46,
-                  height: cardHeight * 0.28,
-                  child: Image.asset(
-                    unit.effectiveAvatarAsset,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white38, size: 64),
+              top: cardHeight * 0.138,
+              left: cardWidth * 0.10,
+              right: cardWidth * 0.10,
+              height: cardHeight * 0.305,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: factionColor.withValues(alpha: 0.32),
+                    width: 1.1,
                   ),
+                  gradient: RadialGradient(
+                    center: const Alignment(0, 0.15),
+                    radius: 0.85,
+                    colors: [
+                      factionColor.withValues(alpha: 0.22),
+                      const Color(0xFF141522).withValues(alpha: 0.72),
+                      const Color(0xFF090A10).withValues(alpha: 0.90),
+                    ],
+                  ),
+                ),
+                child: Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    // Grounded plinth shadow below boots
+                    Positioned(
+                      bottom: cardHeight * 0.018,
+                      child: Container(
+                        width: cardWidth * 0.36,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.elliptical(cardWidth * 0.36, 16)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.88),
+                              blurRadius: 14,
+                              spreadRadius: 3,
+                            ),
+                            BoxShadow(
+                              color: factionColor.withValues(alpha: 0.30),
+                              blurRadius: 16,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: cardWidth * 0.06,
+                        vertical: cardHeight * 0.015,
+                      ),
+                      child: Image.asset(
+                        unit.effectiveAvatarAsset,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.bottomCenter,
+                        errorBuilder: (_, _, _) => Image.asset(
+                          _fallbackAvatarAssetForUnit(unit),
+                          fit: BoxFit.contain,
+                          alignment: Alignment.bottomCenter,
+                          errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white38, size: 64),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
 
             // 4. Middle Tier: Level Progression & Bloodline Infusion Bar
-            // Sits directly across the stone tier bar (y: 45.5% to 51.5%)
             Positioned(
               top: cardHeight * 0.455,
               left: cardWidth * 0.08,
@@ -420,18 +550,18 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
                           ),
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                             decoration: BoxDecoration(
-                              color: factionColor.withValues(alpha: 0.2),
+                              color: factionColor.withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(3),
-                              border: Border.all(color: factionColor, width: 0.6),
+                              border: Border.all(color: factionColor.withValues(alpha: 0.7), width: 0.7),
                             ),
                             child: Text(
-                              unit.isVanguard ? 'VANGUARD' : 'ARCANUM',
+                              _formationLineLabel(unit),
                               style: TextStyle(
                                 color: factionColor,
-                                fontSize: cardWidth * 0.020,
-                                fontWeight: FontWeight.bold,
+                                fontSize: cardWidth * 0.019,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
@@ -535,28 +665,80 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
               ),
             ),
 
-            // 5. Center Socket: Hexagonal Affinity Wheel
-            // Centered directly within the circular stone socket (y: 52.5% to 70.5%)
+            // 5. Center Panel: Structured Tactical Role, Native Trait & Retinue Kit
             Positioned(
               top: cardHeight * 0.525,
-              left: cardWidth * 0.20,
-              right: cardWidth * 0.20,
-              height: cardHeight * 0.18,
-              child: Center(
-                child: HexagonalAffinityWheelWidget(
-                  activeArchetype: unit.archetype,
-                  size: cardHeight * 0.175,
+              left: cardWidth * 0.08,
+              right: cardWidth * 0.08,
+              height: cardHeight * 0.175,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: cardWidth * 0.032, vertical: cardHeight * 0.012),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF141622).withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: factionColor.withValues(alpha: 0.45),
+                    width: 1.0,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.auto_stories, color: factionColor, size: cardWidth * 0.034),
+                        const SizedBox(width: 5),
+                        Text(
+                          'COMBAT DOCTRINE & TRAIT',
+                          style: TextStyle(
+                            color: factionColor,
+                            fontSize: cardWidth * 0.023,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: Colors.white24, width: 0.6),
+                          ),
+                          child: Text(
+                            'NATIVE: ${_formatTraitLabel(unit.nativeTraitId).toUpperCase()}',
+                            style: TextStyle(
+                              color: const Color(0xFF80D8FF),
+                              fontSize: cardWidth * 0.019,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(color: Colors.white12, height: 6),
+                    Text(
+                      _doctrineSummary(unit),
+                      style: TextStyle(
+                        color: const Color(0xFFD6D8E4),
+                        fontSize: cardWidth * 0.023,
+                        height: 1.28,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
             ),
 
             // 6. Bottom Tier: Core Combat Attributes (Left) & Tactical Formation Trait (Right)
-            // Perfectly inset in the lower two framed boxes (y: 72.5% to 92.5%)
             Positioned(
-              top: cardHeight * 0.725,
+              top: cardHeight * 0.712,
               left: cardWidth * 0.08,
               right: cardWidth * 0.08,
-              height: cardHeight * 0.20,
+              height: cardHeight * 0.205,
               child: Row(
                 children: [
                   // Left Stat Table (HP, ATK, ARMOR, CRIT)
@@ -717,7 +899,22 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
                 'assets/images/UI/character_sheet_back_${_getFactionKey()}.png',
                 fit: BoxFit.fill,
                 errorBuilder: (context, error, stackTrace) => Container(
-                  color: const Color(0xFF14141E),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xFF1E1A28),
+                        Color(0xFF11121C),
+                        Color(0xFF0A0B10),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                      width: 2.0,
+                    ),
+                  ),
                 ),
               ),
             ),

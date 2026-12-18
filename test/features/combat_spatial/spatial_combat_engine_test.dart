@@ -296,12 +296,11 @@ void main() {
 
     test('Stage 1-1 spawns varied new-style enemy patrol and Chapter 1 Boss uses dedicated Gorgoroth sprite', () {
       final stage1Enemies = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 1);
-      expect(stage1Enemies.length, equals(3));
+      expect(stage1Enemies.length, equals(2));
       expect(
         stage1Enemies.map((e) => e.customAvatarAsset),
         containsAll([
           'assets/images/ashen_huskarl.png',
-          'assets/images/ashfire_skirmisher.png',
           'assets/images/pyre_sentry_arbalest.png',
         ]),
       );
@@ -464,6 +463,188 @@ void main() {
       expect(restored.activeClass, equals(SculptorClassArchetype.bloodAlchemist));
       expect(restored.activeGender, equals(SculptorGender.female));
       expect(restored.activeAttackSheet, equals('assets/animations/sculptors/blood_alchemist_female_attack_sheet.png'));
+    });
+
+    test('Act I Stage 1-4 through 1-10 enemy difficulty ramp boosts HP, ATK, DEF, and Speed over Stage 1-1', () {
+      final rawStage8 = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 8);
+      final rampedWaves8 = StarterBrigades.createWavesForStage(chapter: 1, stageNumber: 8);
+      expect(rampedWaves8.length, equals(2));
+      final rampedMain8 = rampedWaves8.last;
+      expect(rampedMain8.first.maxHp, greaterThan(rawStage8.first.maxHp));
+      expect(rampedMain8.first.attack, greaterThan(rawStage8.first.attack));
+      expect(rampedMain8.first.speed, greaterThan(rawStage8.first.speed));
+
+      // Stage 1-2 has a modest early ramp (+12% HP, +15% ATK) over raw baseline
+      final rawStage2 = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 2);
+      final waves2 = StarterBrigades.createWavesForStage(chapter: 1, stageNumber: 2);
+      expect(waves2.single.first.maxHp, greaterThan(rawStage2.first.maxHp));
+      expect(waves2.single.first.attack, greaterThan(rawStage2.first.attack));
+    });
+
+    test('Skill Gold and Ore costs scale progressively across Tier and Rank', () {
+      final engine = SpatialCombatEngine();
+      // Unlock a second skill so we move past the 1st-skill 25G tutorial discount
+      engine.skillTreeState.allSkills['ash_whirlwind']!.rank = 1;
+
+      final t1Node = engine.skillTreeState.allSkills['calamity_nova']!;
+      final t2Node = engine.skillTreeState.allSkills['ash_brand']!;
+      final t3Node = engine.skillTreeState.allSkills['iron_judgment']!;
+      final apexNode = engine.skillTreeState.allSkills['ash_pyre']!;
+
+      // Unlock costs increase strictly: T1 < T2 < T3 < Apex
+      expect(engine.getSkillGoldCost(t1Node), equals(45));
+      expect(engine.getSkillGoldCost(t2Node), equals(95));
+      expect(engine.getSkillGoldCost(t3Node), equals(175));
+      expect(engine.getSkillGoldCost(apexNode), equals(280));
+
+      expect(engine.getSkillOreCost(t1Node), equals(6));
+      expect(engine.getSkillOreCost(t2Node), equals(14));
+      expect(engine.getSkillOreCost(t3Node), equals(28));
+      expect(engine.getSkillOreCost(apexNode), equals(45));
+
+      // Rank-up costs on a 5-rank passive increase strictly across Ranks 2..5
+      final passiveT1 = engine.skillTreeState.allSkills['passive_wrath_atk']!;
+      final goldByRank = <int>[];
+      final oreByRank = <int>[];
+      for (int r = 1; r <= 4; r++) {
+        passiveT1.rank = r;
+        goldByRank.add(engine.getSkillGoldCost(passiveT1));
+        oreByRank.add(engine.getSkillOreCost(passiveT1));
+      }
+      expect(goldByRank, equals([65, 120, 185, 260]));
+      expect(oreByRank, equals([10, 18, 28, 40]));
+    });
+
+    test('Boss triggers Enrage once below 50% HP (+15% ATK, +10% Speed)', () {
+      final engine = SpatialCombatEngine();
+      final bossEntities = StarterBrigades.createGorgorothBossEnemies();
+      engine.setupCampaignEncounter(
+        playerEntities: StarterBrigades.createSculptorStarterSquad(),
+        enemyEntities: bossEntities,
+        isBoss: true,
+      );
+      final boss = engine.enemyUnits.first;
+      final baseAtk = boss.attack;
+      final baseSpd = boss.speed;
+
+      // Drop boss below 50% HP (accounting for 50% Slag Carapace damage reduction)
+      final dropDmg = (boss.maxHp * 1.25).round();
+      engine.applyDamageToTarget(boss, dropDmg, ignoreArmor: true);
+
+      expect(boss.hp, lessThan((boss.maxHp * 0.50).round()));
+      expect(boss.attack, equals((baseAtk * 1.15).round()));
+      expect(boss.speed, equals((baseSpd * 1.10).round()));
+
+      // Second hit below 50% HP does NOT stack Enrage again
+      engine.applyDamageToTarget(boss, 25, ignoreArmor: true);
+      expect(boss.attack, equals((baseAtk * 1.15).round()));
+      expect(boss.speed, equals((baseSpd * 1.10).round()));
+    });
+
+    test('New Act I enemy archetypes spawn with dedicated sprites across stages 1-3, 1-4, and 1-6', () {
+      final s3 = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 3);
+      final witch = s3.firstWhere((u) => u.speciesId == 'cinder_witch');
+      expect(witch.effectiveAvatarAsset, equals('assets/images/cinder_witch.png'));
+
+      final s4 = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 4);
+      final bomber = s4.firstWhere((u) => u.speciesId == 'slag_bomber');
+      expect(bomber.effectiveAvatarAsset, equals('assets/images/slag_bomber.png'));
+
+      final s6 = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 6);
+      final colossus = s6.firstWhere((u) => u.speciesId == 'ash_colossus');
+      final reaper = s6.firstWhere((u) => u.speciesId == 'bone_reaper');
+      expect(colossus.effectiveAvatarAsset, equals('assets/images/ash_colossus.png'));
+      expect(reaper.effectiveAvatarAsset, equals('assets/images/bone_reaper.png'));
+
+      // Verify CombatUnitState fallback sprite lookup matches even when customAssetPath is omitted
+      final engine = SpatialCombatEngine();
+      engine.setupCampaignEncounter(
+        playerEntities: StarterBrigades.createSculptorStarterSquad(),
+        enemyEntities: [
+          witch.copyWith(customAvatarAsset: ''),
+          bomber.copyWith(customAvatarAsset: ''),
+          colossus.copyWith(customAvatarAsset: ''),
+          reaper.copyWith(customAvatarAsset: ''),
+        ],
+      );
+      final paths = engine.enemyUnits.map((u) => u.assetPath).toList();
+      expect(
+        paths,
+        containsAll([
+          'assets/images/cinder_witch.png',
+          'assets/images/slag_bomber.png',
+          'assets/images/ash_colossus.png',
+          'assets/images/bone_reaper.png',
+        ]),
+      );
+    });
+
+    test('startBattle strips undeployed bench units above maxDeployableUnits so they cannot act or cast skills', () {
+      final engine = SpatialCombatEngine(maxDeployableUnits: 2);
+      final squad = StarterBrigades.createSculptorStarterSquad();
+      final arbalestEntity = StarterBrigades.createAshLegionPlayerSquad().firstWhere(
+        (u) => u.speciesId == 'iron_arbalest',
+      );
+      engine.setupCampaignEncounter(
+        playerEntities: [...squad, arbalestEntity],
+        enemyEntities: StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 1),
+      );
+      // Pre-battle bench holds all 3 entities (2 placed + 1 unplaced reserve)
+      expect(engine.playerUnits.length, equals(3));
+      expect(engine.playerUnits.where((u) => u.occupiedNodes.isNotEmpty).length, equals(2));
+
+      engine.startBattle();
+
+      // Once battle begins, the undeployed 3rd unit must be stripped from active combat
+      expect(engine.playerUnits.length, equals(2));
+      expect(engine.playerUnits.every((u) => u.occupiedNodes.isNotEmpty), isTrue);
+      expect(engine.playerUnits.any((u) => u.templateId == 'iron_arbalest'), isFalse);
+    });
+
+    test('Hybrid skill Blood Vortex requires 2+ pts in both Blood (resonance) and Plague (miasma)', () {
+      final tree = CrucibleSkillTreeState()
+        ..switchSculptorClass(SculptorClassArchetype.bloodAlchemist)
+        ..sculptorLevel = 15
+        ..castleCrucibleTier = 3
+        ..availableSkillPoints = 10;
+
+      // Locked initially with 0 pts in both branches
+      expect(tree.isSkillPrerequisiteMet('sanguine_vortex'), isFalse);
+      expect(tree.canUpgradeSkill('sanguine_vortex'), isFalse);
+
+      // Invest 2 pts in Miasma (Plague) only -> still locked!
+      expect(tree.upgradeSkill('miasma_plague_nova'), isTrue);
+      expect(tree.upgradeSkill('passive_miasma_potency'), isTrue);
+      expect(tree.miasmaPointsSpent, equals(2));
+      expect(tree.resonancePointsSpent, equals(0));
+      expect(tree.isSkillPrerequisiteMet('sanguine_vortex'), isFalse);
+
+      // Invest 2 pts in Resonance (Blood) -> now both thresholds (2+ Blood & 2+ Plague) are met!
+      expect(tree.upgradeSkill('passive_res_leech'), isTrue);
+      expect(tree.upgradeSkill('passive_res_leech'), isTrue);
+      expect(tree.resonancePointsSpent, equals(2));
+      expect(tree.isSkillPrerequisiteMet('sanguine_vortex'), isTrue);
+      expect(tree.canUpgradeSkill('sanguine_vortex'), isTrue);
+      expect(tree.upgradeSkill('sanguine_vortex'), isTrue);
+    });
+
+    test('cycleCombatSpeed cycles 1.0 -> 1.5 -> 2.0 -> 3.0 -> 1.0 and toggleAutoCastCommanderSkills flips flag', () {
+      final speedEngine = SpatialCombatEngine();
+      expect(speedEngine.combatPacingSpeed, equals(1.0));
+      speedEngine.cycleCombatSpeed();
+      expect(speedEngine.combatPacingSpeed, equals(1.5));
+      speedEngine.cycleCombatSpeed();
+      expect(speedEngine.combatPacingSpeed, equals(2.0));
+      speedEngine.cycleCombatSpeed();
+      expect(speedEngine.combatPacingSpeed, equals(3.0));
+      speedEngine.cycleCombatSpeed();
+      expect(speedEngine.combatPacingSpeed, equals(1.0));
+
+      expect(speedEngine.autoCastCommanderSkills, isFalse);
+      speedEngine.toggleAutoCastCommanderSkills();
+      expect(speedEngine.autoCastCommanderSkills, isTrue);
+      speedEngine.toggleAutoCastCommanderSkills();
+      expect(speedEngine.autoCastCommanderSkills, isFalse);
     });
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import '../../shared/models/unit_entity.dart';
 import 'models/spatial_combat_models.dart';
@@ -85,8 +86,29 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
     );
   }
 
+  void _showSlot3LockedNotice() {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      const SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Color(0xFF1F1612),
+        duration: Duration(seconds: 4),
+        content: Text(
+          '🔒 Slot 3 Locked (2/2 Cap)! Upgrade The Hospice to Tier II in Sanctuary Town (or clear Chapter 1) to deploy a 3rd companion — or tap Slot 2 to SWAP.',
+          style: TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w700, fontSize: 12),
+        ),
+      ),
+    );
+  }
+
   void _deployMinionIntoTargetSlot(UnitEntity incomingMinion) {
     if (_selectedCompanionSlot < 1) return;
+    if (_selectedCompanionSlot >= widget.engine.maxDeployableUnits) {
+      _showSlot3LockedNotice();
+      return;
+    }
 
     // Check if minion is already deployed in this slot
     if (_selectedCompanionSlot < _squad.length && _squad[_selectedCompanionSlot].id == incomingMinion.id) {
@@ -212,7 +234,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
               border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.6), width: 0.8),
             ),
             child: Text(
-              'DEPLOYED: ${widget.engine.playerUnits.length}/3 UNITS',
+              'SQUAD CAP: ${min(_squad.length, widget.engine.maxDeployableUnits)}/${widget.engine.maxDeployableUnits} UNITS',
               style: const TextStyle(fontSize: 9.5, color: Color(0xFF80D8FF), fontWeight: FontWeight.bold),
             ),
           ),
@@ -282,10 +304,24 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
           ),
           const SizedBox(width: 8),
 
-          // Slot 2: Companion B
+          // Slot 2: Companion B (Locked until Hospice Tier II or Chapter 2)
           Expanded(
             child: Builder(
               builder: (_) {
+                final bool isSlot3Locked = widget.engine.maxDeployableUnits < 3;
+                if (isSlot3Locked) {
+                  return _buildSlotCard(
+                    title: '🔒 SLOT 3 LOCKED (HOSPICE T2)',
+                    unitName: 'LOCKED (2/2 CAP)',
+                    roleText: 'LOCKED',
+                    assetPath: companion2?.customAvatarAsset ?? 'assets/images/iron_arbalest.png',
+                    passiveText: 'Upgrade The Hospice to Tier II in Sanctuary Town (or clear Ch. 1) to unlock.',
+                    isSelectedSlot: false,
+                    isCommander: false,
+                    isLocked: true,
+                    onTap: _showSlot3LockedNotice,
+                  );
+                }
                 final p2 = companion2 != null ? _previewUnitState(companion2) : null;
                 return _buildSlotCard(
                   title: 'SLOT 3 • RETINUE COMPANION B',
@@ -319,6 +355,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
     required String passiveText,
     required bool isSelectedSlot,
     required bool isCommander,
+    bool isLocked = false,
     required VoidCallback? onTap,
   }) {
     return InkWell(
@@ -327,14 +364,18 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelectedSlot
-              ? const Color(0xFF1A2838)
-              : (isCommander ? const Color(0xFF1E1814) : const Color(0xFF141720)),
+          color: isLocked
+              ? const Color(0xFF171316)
+              : (isSelectedSlot
+                  ? const Color(0xFF1A2838)
+                  : (isCommander ? const Color(0xFF1E1814) : const Color(0xFF141720))),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isSelectedSlot
-                ? const Color(0xFF00E5FF)
-                : (isCommander ? const Color(0xFFFFD54F).withValues(alpha: 0.6) : Colors.white24),
+            color: isLocked
+                ? const Color(0xFFE5A93C).withValues(alpha: 0.45)
+                : (isSelectedSlot
+                    ? const Color(0xFF00E5FF)
+                    : (isCommander ? const Color(0xFFFFD54F).withValues(alpha: 0.6) : Colors.white24)),
             width: isSelectedSlot ? 1.8 : 1.0,
           ),
           boxShadow: isSelectedSlot
@@ -359,11 +400,13 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
-                child: Image.asset(
-                  assetPath,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Colors.white38, size: 16),
-                ),
+                child: isLocked
+                    ? const Center(child: Icon(Icons.lock_outline, color: Color(0xFFFFD54F), size: 18))
+                    : Image.asset(
+                        assetPath,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Colors.white38, size: 16),
+                      ),
               ),
             ),
             const SizedBox(width: 8),
@@ -380,7 +423,9 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
                           style: TextStyle(
                             fontSize: 7.0,
                             fontWeight: FontWeight.bold,
-                            color: isSelectedSlot ? const Color(0xFF00E5FF) : Colors.white54,
+                            color: isLocked
+                                ? const Color(0xFFFFD54F)
+                                : (isSelectedSlot ? const Color(0xFF00E5FF) : Colors.white54),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -401,12 +446,20 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
                   ),
                   Text(
                     unitName.toUpperCase(),
-                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white),
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      color: isLocked ? const Color(0xFFFFAB91) : Colors.white,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     passiveText,
-                    style: const TextStyle(fontSize: 7.5, color: Color(0xFFFFD54F)),
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      color: isLocked ? Colors.white60 : const Color(0xFFFFD54F),
+                    ),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

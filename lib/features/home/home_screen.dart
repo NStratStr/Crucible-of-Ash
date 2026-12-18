@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../generals/general_command_service.dart';
 import '../persistence/cloud_account_dialog.dart';
@@ -88,10 +89,56 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   HomeViewMode _viewMode = HomeViewMode.sanctuaryTown;
   String? _hoveredBuilding;
   bool _dismissedSkillTutorial = false;
+  late final AnimationController _emberController;
+
+  @override
+  void initState() {
+    super.initState();
+    _emberController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 9),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _emberController.dispose();
+    super.dispose();
+  }
+
+  bool _canUpgradeDistrict(String id) {
+    bool canAfford(int tier, int maxTier, Map<int, int> g, Map<int, int> o, Map<int, int> c, int catCount) {
+      if (tier >= maxTier) return false;
+      final next = tier + 1;
+      return widget.totalIchor >= (g[next] ?? 999999) &&
+          widget.cursedOre >= (o[next] ?? 999999) &&
+          catCount >= (c[next] ?? 999999);
+    }
+
+    switch (id) {
+      case 'crucible':
+        return canAfford(widget.crucibleTier, 4, const {2: 250, 3: 550, 4: 1200}, const {2: 40, 3: 90, 4: 200}, const {2: 1, 3: 3, 4: 5}, widget.brimSlagCores);
+      case 'forge':
+        return canAfford(widget.forgeTier, 3, const {2: 200, 3: 500}, const {2: 120, 3: 300}, const {2: 1, 3: 3}, widget.solarIron);
+      case 'hospice':
+        return canAfford(widget.hospiceTier, 4, const {2: 200, 3: 500, 4: 1000}, const {2: 30, 3: 80, 4: 180}, const {2: 1, 3: 2, 4: 4}, widget.bloodlineSigils);
+      case 'beacon':
+      case 'spindle':
+        return canAfford(widget.spindleTier, 3, const {2: 250, 3: 600}, const {2: 50, 3: 120}, const {2: 1, 3: 3}, widget.quicksilver);
+      default:
+        return false;
+    }
+  }
+
+  bool get _hasAnyAffordableDistrictUpgrade =>
+      _canUpgradeDistrict('crucible') ||
+      _canUpgradeDistrict('forge') ||
+      _canUpgradeDistrict('hospice') ||
+      _canUpgradeDistrict('beacon');
 
   String _toRoman(int num) {
     switch (num) {
@@ -155,19 +202,20 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Background Hero Base: Frontier Outpost Haven or Classic Art
-          Image.asset(
-            _viewMode == HomeViewMode.sanctuaryTown
-                ? 'assets/images/UI/frontier_outpost_haven.jpg'
-                : 'assets/images/UI/Main Page HUD background with less people.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            errorBuilder: (_, __, ___) => Image.asset(
-              'assets/images/UI/Main page HUD background.png',
+          // Background Hero Base: War Room Classic Art (Sanctuary Town draws its own synced ground inside LayoutBuilder)
+          if (_viewMode == HomeViewMode.sanctuaryTown)
+            Container(color: const Color(0xFF0A0B10))
+          else
+            Image.asset(
+              'assets/images/UI/Main Page HUD background with less people.png',
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF101018)),
+              alignment: Alignment.center,
+              errorBuilder: (_, __, ___) => Image.asset(
+                'assets/images/UI/Main page HUD background.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: const Color(0xFF101018)),
+              ),
             ),
-          ),
 
           // Vignette & Gothic Gradient Overlays
           Container(
@@ -504,222 +552,321 @@ class _HomeScreenState extends State<HomeScreen> {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
 
-        // Scale factors for responsive desktop vs tablet/phone
-        final buildingScale = (w / 1200.0).clamp(0.70, 1.35);
+        const double bgAspect = 16.0 / 9.0; // 1344x756 citadel courtyard
+        final bool widerThanBg = (w / math.max(1.0, h)) > bgAspect;
+        final double rw = widerThanBg ? w : h * bgAspect;
+        final double rh = widerThanBg ? w / bgAspect : h;
+        final double dx = (w - rw) / 2.0;
+        final double dy = (h - rh) / 2.0;
+        final double scale = math.min(w / 1280.0, h / 660.0).clamp(0.54, 1.12);
 
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Floating Status Pill in Top-Left (Commander & Location)
-            Positioned(
-              top: 12,
-              left: 16,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xDD0A0A12),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
-                  boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 10)],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(profile.icon, color: profile.themeColor, size: 20),
-                    const SizedBox(width: 8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${profile.name.toUpperCase()} • CH. ${widget.currentChapter}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        Text(
-                          'FRONTIER SANCTUARY BASIN (A${widget.currentAscension})',
-                          style: const TextStyle(
-                            color: Color(0xFFFFD54F),
-                            fontSize: 8.5,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 10),
-                    InkWell(
-                      onTap: widget.onOpenBrigadeRoster,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF222234),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: const Text(
-                          'ROSTER',
-                          style: TextStyle(
-                            color: Color(0xFFFFD54F),
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        Positioned placeOnPad({
+          required double nx,
+          required double baseNy,
+          required double nodeWidth,
+          required double imgHeight,
+          required Widget child,
+        }) {
+          final double halfW = nodeWidth / 2.0;
+          final double padPx = (dx + nx * rw).clamp(halfW + 8.0, math.max(halfW + 8.0, w - halfW - 8.0));
+          final double padPy = (dy + baseNy * rh).clamp(imgHeight + 52.0, math.max(imgHeight + 52.0, h - 108.0));
+          return Positioned(
+            left: padPx - halfW,
+            top: padPy - imgHeight,
+            child: child,
+          );
+        }
 
-            // Top-Right Prompt Ribbon
-            Positioned(
-              top: 12,
-              right: 16,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xDD0B0B14),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.4)),
-                  boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8)],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.touch_app_outlined, color: Color(0xFFFFD54F), size: 14),
-                    const SizedBox(width: 6),
-                    Text(
-                      _hoveredBuilding != null
-                          ? 'SELECTING: $_hoveredBuilding'
-                          : 'CLICK ANY STRUCTURE TO ENTER',
-                      style: const TextStyle(
-                        color: Color(0xFFFFD54F),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9.5,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        final double forgeW = 148 * scale;
+        final double forgeH = 124 * scale;
+        final double crucibleW = 144 * scale;
+        final double crucibleH = 120 * scale;
+        final double barracksW = 152 * scale;
+        final double barracksH = 132 * scale;
+        final double hospiceW = 150 * scale;
+        final double hospiceH = 130 * scale;
+        final double gateW = 154 * scale;
+        final double gateH = 130 * scale;
+        final double towerW = 136 * scale;
+        final double towerH = 148 * scale;
 
-            // 1. BRIGADE BARRACKS & ROSTER (High Cliff Top-Center Overlook)
-            // Sits right on the raised bluff overlooking the entire volcanic crater
-            Positioned(
-              top: h * 0.16,
-              left: w * 0.44 - (85 * buildingScale),
-              child: _buildSanctuaryBuildingNode(
-                id: 'beacon',
-                title: 'BRIGADE BARRACKS',
-                subtitle: 'Lineage Roster & Formations',
-                imageAsset: 'assets/images/UI/building_resonance_beacon.png',
-                glowColor: const Color(0xFFAB47BC),
-                width: 140 * buildingScale,
-                height: 230 * buildingScale,
-                shadowWidth: 100 * buildingScale,
-                badgeOffsetY: -4,
-                tierLabel: 'TIER ${_toRoman(widget.spindleTier)}',
-                onUpgradeTap: () => _openSanctuaryArchitecture('spindle'),
-                onTap: widget.onOpenBrigadeRoster,
-              ),
-            ),
-
-            // 2. THE CRUCIBLE ALTAR (Bottom-Left Magma River Bank)
-            // Sits right along the fiery lava channel to channel raw thermal ash
-            Positioned(
-              bottom: h * 0.13,
-              left: w * 0.05,
-              child: _buildSanctuaryBuildingNode(
-                id: 'crucible',
-                title: 'CRUCIBLE FURNACE',
-                subtitle: 'Commander Skills & Unit Upgrades',
-                imageAsset: 'assets/images/UI/building_crucible_furnace.png',
-                glowColor: const Color(0xFFFF7043),
-                width: 230 * buildingScale,
-                height: 200 * buildingScale,
-                shadowWidth: 190 * buildingScale,
-                badgeOffsetY: 8,
-                tierLabel: 'TIER ${_toRoman(widget.crucibleTier)}',
-                onUpgradeTap: () => _openSanctuaryArchitecture('crucible'),
-                onTap: widget.onOpenCrucible,
-              ),
-            ),
-
-            // 3. THE RELIC FORGE (Mid-Left Plateau Terrace)
-            // Sits directly on the stone shelf overlooking the lava flow
-            Positioned(
-              top: h * 0.28,
-              left: w * 0.14,
-              child: _buildSanctuaryBuildingNode(
-                id: 'forge',
-                title: 'THE RELIC FORGE',
-                subtitle: 'Enchanted Armory & Runic Sockets',
-                imageAsset: 'assets/images/UI/building_relic_forge.png',
-                glowColor: const Color(0xFF42A5F5),
-                width: 250 * buildingScale,
-                height: 240 * buildingScale,
-                shadowWidth: 210 * buildingScale,
-                badgeOffsetY: 4,
-                tierLabel: 'TIER ${_toRoman(widget.forgeTier)}',
-                onUpgradeTap: () => _openSanctuaryArchitecture('forge'),
-                onTap: widget.onOpenRelicForge,
-              ),
-            ),
-
-            // 4. SANCTUARY HOSPICE & SUMMONING ALTAR (Central Basin Ground Level)
-            // Sits squarely in the center gathering ground of the settlement
-            Positioned(
-              top: h * 0.50,
-              left: w * 0.44 - 60,
-              child: _buildInteractiveWaypointNode(
-                id: 'hospice',
-                title: 'SUMMONING ALTAR',
-                subtitle: 'Thrall Convocation & Rites',
-                icon: Icons.person_add_alt_1,
-                badgeColor: const Color(0xFFFFD54F),
-                shieldAsset: 'assets/images/UI/Flame Shield icon Transparent.png',
-                scale: buildingScale,
-                onTap: widget.onOpenSummoning,
-              ),
-            ),
-
-            // 5. CAMPAIGN EXPEDITION GATE (Right Mountain Gorge Trail)
-            // Points to the road leading out of the haven towards the continent & gauntlets
-            Positioned(
-              top: h * 0.38,
-              right: w * 0.10,
-              child: _buildInteractiveWaypointNode(
-                id: 'expeditions',
-                title: 'CAMPAIGN EXPEDITION',
-                subtitle: 'Overworld & Titan Gauntlet',
-                icon: Icons.explore_outlined,
-                badgeColor: const Color(0xFFE5A93C),
-                shieldAsset: 'assets/images/UI/Campaign Map Shield Icon Transpartent.png',
-                scale: buildingScale,
-                onTap: widget.onOpenCampaign,
-              ),
-            ),
-
-            // 6. ASHEN TOWER (Lower-Right Spire Approach)
-            if (widget.onOpenCatacombDelves != null)
+        return ClipRect(
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              // Matching Elevated 3/4 Dark-Fantasy Citadel Courtyard Background
               Positioned(
-                bottom: h * 0.16,
-                right: w * 0.12,
-                child: _buildInteractiveWaypointNode(
-                  id: 'ashen_tower',
-                  title: 'ASHEN TOWER',
-                  subtitle: '5-Floor Boss Climb',
-                  icon: Icons.castle_outlined,
-                  badgeColor: const Color(0xFF00E5FF),
-                  shieldAsset: 'assets/images/UI/Skull Shield Icon Transparent.png',
-                  scale: buildingScale,
-                  onTap: widget.onOpenCatacombDelves!,
+                left: dx,
+                top: dy,
+                width: rw,
+                height: rh,
+                child: Image.asset(
+                  'assets/images/sanctuary/sanctuary_citadel_ground.jpg',
+                  fit: BoxFit.fill,
+                  errorBuilder: (_, __, ___) => Image.asset(
+                    'assets/images/UI/frontier_outpost_haven.jpg',
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
+
+              // Subtle edge atmospheric vignette so buildings & HUD pop cleanly
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment.center,
+                        radius: 1.05,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.42),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Living rising sanctuary embers
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _emberController,
+                    builder: (context, _) => CustomPaint(
+                      painter: _SanctuaryEmberPainter(_emberController.value),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Floating Status Pill in Top-Left (Commander & Location)
+              Positioned(
+                top: 10,
+                left: 14,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xDD0A0A12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
+                    boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 10)],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(profile.icon, color: profile.themeColor, size: 18),
+                      const SizedBox(width: 7),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${profile.name.toUpperCase()} • CH. ${widget.currentChapter}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.0,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          Text(
+                            'FRONTIER SANCTUARY BASIN (A${widget.currentAscension})',
+                            style: const TextStyle(
+                              color: Color(0xFFFFD54F),
+                              fontSize: 8.0,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: widget.onOpenBrigadeRoster,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF222234),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: const Text(
+                            'ROSTER',
+                            style: TextStyle(
+                              color: Color(0xFFFFD54F),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Top-Right Prompt Ribbon (never clips off the right edge)
+              if (!isCompact)
+                Positioned(
+                  top: 10,
+                  right: 14,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.max(180.0, w * 0.30)),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xDD0B0B14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.4)),
+                        boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8)],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.touch_app_outlined, color: Color(0xFFFFD54F), size: 14),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              _hoveredBuilding != null
+                                  ? 'ENTER: $_hoveredBuilding'
+                                  : 'SELECT A STRUCTURE TO ENTER',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFFFFD54F),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 9.0,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+              // 1. BRIGADE BARRACKS (Upper-Center Raised Overlook Terrace)
+              placeOnPad(
+                nx: 0.495,
+                baseNy: 0.28,
+                nodeWidth: math.max(barracksW, 174.0),
+                imgHeight: barracksH,
+                child: _buildSanctuaryBuildingNode(
+                  id: 'beacon',
+                  title: 'BRIGADE BARRACKS',
+                  subtitle: 'Lineage Roster & Formations',
+                  imageAsset: 'assets/images/sanctuary/sanctuary_brigade_barracks.png',
+                  glowColor: const Color(0xFFAB47BC),
+                  width: barracksW,
+                  height: barracksH,
+                  shadowWidth: barracksW * 0.82,
+                  tierLabel: 'TIER ${_toRoman(widget.spindleTier)}',
+                  onUpgradeTap: () => _openSanctuaryArchitecture('spindle'),
+                  onTap: widget.onOpenBrigadeRoster,
+                ),
+              ),
+
+              // 2. THE RELIC FORGE (Upper-Left Terrace Stone Pad)
+              placeOnPad(
+                nx: 0.165,
+                baseNy: 0.34,
+                nodeWidth: math.max(forgeW, 174.0),
+                imgHeight: forgeH,
+                child: _buildSanctuaryBuildingNode(
+                  id: 'forge',
+                  title: 'THE RELIC FORGE',
+                  subtitle: 'Enchanted Armory & Sockets',
+                  imageAsset: 'assets/images/sanctuary/sanctuary_relic_forge.png',
+                  glowColor: const Color(0xFF42A5F5),
+                  width: forgeW,
+                  height: forgeH,
+                  shadowWidth: forgeW * 0.84,
+                  tierLabel: 'TIER ${_toRoman(widget.forgeTier)}',
+                  onUpgradeTap: () => _openSanctuaryArchitecture('forge'),
+                  onTap: widget.onOpenRelicForge,
+                ),
+              ),
+
+              // 3. CRUCIBLE FURNACE (Lower-Left Magma Bank Stone Pad)
+              placeOnPad(
+                nx: 0.180,
+                baseNy: 0.78,
+                nodeWidth: math.max(crucibleW, 174.0),
+                imgHeight: crucibleH,
+                child: _buildSanctuaryBuildingNode(
+                  id: 'crucible',
+                  title: 'CRUCIBLE FURNACE',
+                  subtitle: 'Skills & Unit Upgrades',
+                  imageAsset: 'assets/images/sanctuary/sanctuary_crucible_furnace.png',
+                  glowColor: const Color(0xFFFF7043),
+                  width: crucibleW,
+                  height: crucibleH,
+                  shadowWidth: crucibleW * 0.84,
+                  tierLabel: 'TIER ${_toRoman(widget.crucibleTier)}',
+                  onUpgradeTap: () => _openSanctuaryArchitecture('crucible'),
+                  onTap: widget.onOpenCrucible,
+                ),
+              ),
+
+              // 4. HOSPICE & SUMMONING ALTAR (Center Main Rune Plaza)
+              placeOnPad(
+                nx: 0.495,
+                baseNy: 0.61,
+                nodeWidth: math.max(hospiceW, 176.0),
+                imgHeight: hospiceH,
+                child: _buildSanctuaryBuildingNode(
+                  id: 'hospice',
+                  title: 'HOSPICE & ALTAR',
+                  subtitle: 'Summoning & Squad Slot 3',
+                  imageAsset: 'assets/images/sanctuary/sanctuary_summoning_altar.png',
+                  glowColor: const Color(0xFFFFD54F),
+                  width: hospiceW,
+                  height: hospiceH,
+                  shadowWidth: hospiceW * 0.84,
+                  tierLabel: 'TIER ${_toRoman(widget.hospiceTier)}',
+                  onUpgradeTap: () => _openSanctuaryArchitecture('hospice'),
+                  onTap: widget.onOpenSummoning,
+                ),
+              ),
+
+              // 5. CAMPAIGN EXPEDITION GATE (Upper-Right Fortified Terrace)
+              placeOnPad(
+                nx: 0.805,
+                baseNy: 0.39,
+                nodeWidth: math.max(gateW, 180.0),
+                imgHeight: gateH,
+                child: _buildSanctuaryBuildingNode(
+                  id: 'expeditions',
+                  title: 'CAMPAIGN GATE',
+                  subtitle: 'Overworld & Titan Gauntlet',
+                  imageAsset: 'assets/images/sanctuary/sanctuary_campaign_gate.png',
+                  glowColor: const Color(0xFFE5A93C),
+                  width: gateW,
+                  height: gateH,
+                  shadowWidth: gateW * 0.86,
+                  onTap: widget.onOpenCampaign,
+                ),
+              ),
+
+              // 6. ASHEN TOWER (Lower-Right Dark Basalt Spur)
+              if (widget.onOpenCatacombDelves != null)
+                placeOnPad(
+                  nx: 0.825,
+                  baseNy: 0.78,
+                  nodeWidth: math.max(towerW, 170.0),
+                  imgHeight: towerH,
+                  child: _buildSanctuaryBuildingNode(
+                    id: 'ashen_tower',
+                    title: 'ASHEN TOWER',
+                    subtitle: '5-Floor Boss Climb',
+                    imageAsset: 'assets/images/sanctuary/sanctuary_ashen_tower.png',
+                    glowColor: const Color(0xFF00E5FF),
+                    width: towerW,
+                    height: towerH,
+                    shadowWidth: towerW * 0.82,
+                    onTap: widget.onOpenCatacombDelves!,
+                  ),
+                ),
 
             if (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial)
               Positioned.fill(
@@ -785,14 +932,25 @@ class _HomeScreenState extends State<HomeScreen> {
               bottom: 12,
               child: Center(
                 child: Container(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xEB12121A),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF282836), width: 1.2),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black87, blurRadius: 16, spreadRadius: 2),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xF01C1826),
+                        Color(0xF2101018),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.55), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.14),
+                        blurRadius: 14,
+                      ),
+                      const BoxShadow(color: Colors.black87, blurRadius: 18, spreadRadius: 2),
                     ],
                   ),
                   child: Row(
@@ -821,10 +979,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               )
                             : null,
                         child: _buildQuickActionBtn(
-                          widget.unspentSkillPoints > 0 ? 'SKILLS (${widget.unspentSkillPoints}★)' : 'SKILLS',
+                          'SKILLS',
                           Icons.auto_fix_high,
                           (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
                           widget.onOpenSkillTree ?? widget.onOpenBrigadeRoster,
+                          badgeText: widget.unspentSkillPoints > 0 ? '${widget.unspentSkillPoints}★' : null,
+                          badgeColor: const Color(0xFF69F0AE),
                         ),
                       ),
                       IgnorePointer(
@@ -857,7 +1017,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
                         child: Opacity(
                           opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn('UPGRADE', Icons.account_balance, const Color(0xFFFFD54F), () => _openSanctuaryArchitecture(null)),
+                          child: _buildQuickActionBtn(
+                            'BUILDINGS',
+                            Icons.castle_rounded,
+                            _hasAnyAffordableDistrictUpgrade ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                            () => _openSanctuaryArchitecture(null),
+                            badgeText: _hasAnyAffordableDistrictUpgrade ? 'UP' : null,
+                            badgeColor: const Color(0xFF00E676),
+                          ),
                         ),
                       ),
                     ],
@@ -866,31 +1033,71 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
+        ),
         );
       },
     );
   }
 
-  Widget _buildQuickActionBtn(String label, IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildQuickActionBtn(
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap, {
+    String? badgeText,
+    Color badgeColor = const Color(0xFF69F0AE),
+  }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(7),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            Icon(icon, color: color, size: 16),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 8.5,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.6,
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 32,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: color.withValues(alpha: 0.38), width: 0.9),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(icon, color: color, size: 16),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 8.2,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ],
             ),
+            if (badgeText != null)
+              Positioned(
+                top: -5,
+                right: -6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Colors.black, width: 0.8),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: const TextStyle(fontSize: 7.0, color: Colors.black, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -906,276 +1113,190 @@ class _HomeScreenState extends State<HomeScreen> {
     required double width,
     required double height,
     required double shadowWidth,
-    required double badgeOffsetY,
     required VoidCallback onTap,
     String? tierLabel,
     VoidCallback? onUpgradeTap,
   }) {
     final isHovered = _hoveredBuilding == title;
+    final bool canUpgrade = _canUpgradeDistrict(id);
+    final double nodeWidth = math.max(width, 174.0);
+    final Color ringColor = isHovered ? const Color(0xFFFFD54F) : glowColor;
 
     return MouseRegion(
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hoveredBuilding = title),
       onExit: (_) => setState(() => _hoveredBuilding = null),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          width: width,
+          width: nodeWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Floating Name Badge (subtle, clean, with hover glow)
-              Transform.translate(
-                offset: Offset(0, badgeOffsetY),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xF012121A),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isHovered ? const Color(0xFFFFD54F) : const Color(0xFF282836),
-                      width: isHovered ? 1.5 : 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: glowColor.withValues(alpha: isHovered ? 0.65 : 0.25),
-                        blurRadius: isHovered ? 12 : 6,
-                        spreadRadius: isHovered ? 1 : 0,
-                      ),
-                      const BoxShadow(
-                        color: Colors.black87,
-                        blurRadius: 8,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 4,
-                        runSpacing: 2,
-                        children: [
-                          Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'serif',
-                              color: isHovered ? const Color(0xFFFFD54F) : Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 10.0,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          if (tierLabel != null) ...[
-                            const SizedBox(width: 5),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: glowColor.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(3),
-                                border: Border.all(color: glowColor, width: 0.8),
-                              ),
-                              child: Text(
-                                tierLabel,
-                                style: TextStyle(
-                                  color: glowColor,
-                                  fontSize: 7.5,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (onUpgradeTap != null) ...[
-                            const SizedBox(width: 4),
-                            InkWell(
-                              onTap: onUpgradeTap,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE5A93C).withValues(alpha: 0.3),
-                                  borderRadius: BorderRadius.circular(3),
-                                  border: Border.all(color: const Color(0xFFFFD54F), width: 0.8),
-                                ),
-                                child: const Icon(Icons.upgrade, size: 10, color: Color(0xFFFFD54F)),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      Text(
-                        subtitle,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isHovered ? const Color(0xFFFFE082) : Colors.white60,
-                          fontSize: 8.0,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Building Graphic with Ground Contact Shadow and Hover Bloom
-              AnimatedScale(
-                scale: isHovered ? 1.05 : 1.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
+              // Building Graphic with Ground Pad Ring & Hover Illumination
+              SizedBox(
+                width: nodeWidth,
+                height: height,
                 child: Stack(
+                  clipBehavior: Clip.none,
                   alignment: Alignment.bottomCenter,
                   children: [
-                    // Ground Contact Shadow to root the structure directly into the volcanic soil
+                    // Elliptical Ground Contact Shadow + Interactive Selection Ring
                     Positioned(
-                      bottom: 0,
-                      child: Container(
-                        width: shadowWidth,
+                      bottom: -4,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: shadowWidth * (isHovered ? 1.08 : 1.0),
                         height: 24,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.all(Radius.elliptical(shadowWidth, 24)),
+                          border: Border.all(
+                            color: ringColor.withValues(alpha: isHovered ? 0.90 : (canUpgrade ? 0.55 : 0.24)),
+                            width: isHovered ? 2.0 : 1.1,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.85),
-                              blurRadius: 20,
-                              spreadRadius: 6,
+                              blurRadius: 16,
+                              spreadRadius: 4,
                             ),
                             BoxShadow(
-                              color: glowColor.withValues(alpha: isHovered ? 0.45 : 0.20),
-                              blurRadius: 18,
-                              spreadRadius: 2,
+                              color: ringColor.withValues(alpha: isHovered ? 0.55 : (canUpgrade ? 0.30 : 0.12)),
+                              blurRadius: isHovered ? 22 : 12,
+                              spreadRadius: isHovered ? 3 : 0,
                             ),
                           ],
                         ),
                       ),
                     ),
 
-                    // Building Isometric Graphic
-                    Image.asset(
-                      imageAsset,
-                      width: width,
-                      height: height,
-                      fit: BoxFit.contain,
+                    // Building Isometric Graphic with Hover Lift & Subtle Highlight
+                    AnimatedScale(
+                      scale: isHovered ? 1.07 : 1.0,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       alignment: Alignment.bottomCenter,
+                      child: ColorFiltered(
+                        colorFilter: isHovered
+                            ? ColorFilter.mode(
+                                glowColor.withValues(alpha: 0.18),
+                                BlendMode.srcATop,
+                              )
+                            : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                        child: Image.asset(
+                          imageAsset,
+                          width: width,
+                          height: height,
+                          fit: BoxFit.contain,
+                          alignment: Alignment.bottomCenter,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
-  Widget _buildInteractiveWaypointNode({
-    required String id,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color badgeColor,
-    required String shieldAsset,
-    required double scale,
-    required VoidCallback onTap,
-  }) {
-    final isHovered = _hoveredBuilding == title;
+              const SizedBox(height: 2),
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hoveredBuilding = title),
-      onExit: (_) => setState(() => _hoveredBuilding = null),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedScale(
-          scale: isHovered ? 1.06 : 1.0,
-          duration: const Duration(milliseconds: 180),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              // Compact Nameplate Anchored Neatly Below Building Base
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                 decoration: BoxDecoration(
-                  color: const Color(0xF00D0D16),
-                  borderRadius: BorderRadius.circular(6),
+                  color: canUpgrade ? const Color(0xF2111E18) : const Color(0xF210111A),
+                  borderRadius: BorderRadius.circular(7),
                   border: Border.all(
-                    color: isHovered ? const Color(0xFFFFD54F) : badgeColor.withValues(alpha: 0.7),
-                    width: isHovered ? 1.5 : 1.0,
+                    color: isHovered
+                        ? const Color(0xFFFFD54F)
+                        : (canUpgrade ? const Color(0xFF69F0AE) : glowColor.withValues(alpha: 0.45)),
+                    width: (isHovered || canUpgrade) ? 1.5 : 1.0,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: badgeColor.withValues(alpha: isHovered ? 0.6 : 0.25),
-                      blurRadius: 8,
+                      color: (canUpgrade ? const Color(0xFF69F0AE) : ringColor)
+                          .withValues(alpha: isHovered ? 0.65 : (canUpgrade ? 0.40 : 0.18)),
+                      blurRadius: isHovered ? 12 : 6,
                     ),
-                    const BoxShadow(color: Colors.black87, blurRadius: 6),
+                    const BoxShadow(color: Colors.black87, blurRadius: 6, offset: Offset(0, 2)),
                   ],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontFamily: 'serif',
-                        color: isHovered ? const Color(0xFFFFD54F) : Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 9.5,
-                        letterSpacing: 0.8,
-                      ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            color: isHovered ? const Color(0xFFFFD54F) : Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 9.2,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        if (tierLabel != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: glowColor.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(3),
+                              border: Border.all(color: glowColor.withValues(alpha: 0.85), width: 0.7),
+                            ),
+                            child: Text(
+                              tierLabel,
+                              style: TextStyle(
+                                color: glowColor,
+                                fontSize: 7.0,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        if (onUpgradeTap != null)
+                          InkWell(
+                            onTap: onUpgradeTap,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: canUpgrade
+                                    ? const Color(0xFF00E676)
+                                    : const Color(0xFFE5A93C).withValues(alpha: 0.24),
+                                borderRadius: BorderRadius.circular(3),
+                                border: Border.all(
+                                  color: canUpgrade ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: canUpgrade
+                                  ? const Text(
+                                      '▲ UP',
+                                      style: TextStyle(fontSize: 6.8, color: Colors.black, fontWeight: FontWeight.w900),
+                                    )
+                                  : const Icon(Icons.upgrade, size: 9.5, color: Color(0xFFFFD54F)),
+                            ),
+                          ),
+                      ],
                     ),
                     Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Colors.white60,
+                      isHovered ? '$subtitle • ENTER ▸' : subtitle,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isHovered ? const Color(0xFFFFE082) : Colors.white60,
                         fontSize: 7.5,
+                        fontWeight: isHovered ? FontWeight.bold : FontWeight.normal,
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 4),
-
-              // Isometric Pin Crest with Ground Contact Shadow
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 48 * scale,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.all(Radius.elliptical(48 * scale, 16)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.85),
-                          blurRadius: 14,
-                          spreadRadius: 4,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 54 * scale,
-                    height: 54 * scale,
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xEE12121E),
-                      border: Border.all(color: badgeColor, width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: badgeColor.withValues(alpha: isHovered ? 0.65 : 0.40),
-                          blurRadius: 12,
-                        ),
-                      ],
-                    ),
-                    child: Image.asset(
-                      shieldAsset,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Icon(icon, color: badgeColor, size: 24),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
@@ -1685,5 +1806,37 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+}
+
+class _SanctuaryEmberPainter extends CustomPainter {
+  final double progress;
+
+  const _SanctuaryEmberPainter(this.progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..style = PaintingStyle.fill;
+    const int count = 22;
+    for (int i = 0; i < count; i++) {
+      final double seedX = ((i * 73 + 19) % 100) / 100.0;
+      final double seedPhase = ((i * 37) % 100) / 100.0;
+      final double speed = 0.65 + ((i % 4) * 0.18);
+      final double t = (progress * speed + seedPhase) % 1.0;
+
+      final double dx = size.width * seedX + math.sin((t * 2 + i) * math.pi) * 14.0;
+      final double dy = size.height * (1.05 - t * 1.10);
+      final double alpha = math.sin(t * math.pi).clamp(0.0, 1.0) * 0.55;
+      final double radius = 1.4 + (i % 3) * 0.9;
+
+      paint.color = (i % 3 == 0 ? const Color(0xFFFFD54F) : const Color(0xFFFF8F00))
+          .withValues(alpha: alpha);
+      canvas.drawCircle(Offset(dx, dy), radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SanctuaryEmberPainter oldDelegate) {
+    return oldDelegate.progress != progress;
   }
 }

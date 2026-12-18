@@ -35,6 +35,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
   final VoidCallback? onDragEndUnit;
   final Widget Function(CombatUnitState unit, {required double tileWidth, required double tileHeight, required double colGap, bool isSelected}) buildUnitMiniature;
   final Set<String> visualAliveOverrideIds;
+  final double dashPhase;
   final Widget Function(Offset Function(CombatUnitState unit) resolveUnitCenter2D)? buildVfxOverlay;
 
   const RankAndRite2DBattlefield({
@@ -64,6 +65,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
     this.onDragEndUnit,
     required this.buildUnitMiniature,
     this.visualAliveOverrideIds = const {},
+    this.dashPhase = 0.0,
     this.buildVfxOverlay,
   });
 
@@ -143,6 +145,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                   hoveredTileCol: hoveredTileCol,
                   hoveredTileRow: hoveredTileRow,
                   isHoveredPlayerSide: isHoveredPlayerSide,
+                  dashPhase: dashPhase,
                 ),
               ),
             ),
@@ -160,96 +163,6 @@ class RankAndRite2DBattlefield extends StatelessWidget {
     );
   }
 
-  /// Perfectly aligned rank headers matching each column width exactly
-  Widget _buildRankHeaderLabels(double colWidth, double clashWidth) {
-    Widget buildRankBadge(String label, Color color) {
-      return SizedBox(
-        width: colWidth,
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: color.withValues(alpha: 0.40), width: 0.8),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(color: color, fontSize: 8.5, fontWeight: FontWeight.bold, letterSpacing: 0.4),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Player Ranks: Row 2 (Back), Row 1 (Mid), Row 0 (Front)
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              buildRankBadge('BACKLINE (R2)', const Color(0xFF64B5F6)),
-              buildRankBadge('MIDLINE (R1)', const Color(0xFF81D4FA)),
-              buildRankBadge('FRONTLINE (R0)', const Color(0xFFFFD54F)),
-            ],
-          ),
-        ),
-
-        // Neutral Clash Divider
-        SizedBox(
-          width: clashWidth,
-          child: const Center(
-            child: Icon(Icons.compare_arrows, color: Color(0xFFFFD54F), size: 14),
-          ),
-        ),
-
-        // Enemy Ranks: Row 0 (Front), Row 1 (Mid), Row 2 (Back)
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              buildRankBadge('FRONTLINE (R0)', const Color(0xFFFF8A80)),
-              buildRankBadge('MIDLINE (R1)', const Color(0xFFFFAB91)),
-              buildRankBadge('BACKLINE (R2)', const Color(0xFFE57373)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildClashBuffer(double width, {required double height}) {
-    return Container(
-      width: width,
-      height: height,
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF14131D).withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(4),
-        border: Border(
-          left: BorderSide(color: const Color(0xFFFFD54F).withValues(alpha: 0.25), width: 1.0),
-          right: BorderSide(color: const Color(0xFFFFD54F).withValues(alpha: 0.25), width: 1.0),
-        ),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: List.generate(
-          3,
-          (i) => Icon(
-            Icons.flash_on,
-            color: const Color(0xFFFFD54F).withValues(alpha: 0.35),
-            size: 13,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSquadTerritory({required bool isPlayer, required List<int> rankOrder}) {
     // Slight rank-to-rank horizontal overlap so formations look tight and compact and cohesive
     final double overlapStep = (tileWidth * 0.16).clamp(8.0, 24.0);
@@ -262,10 +175,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
-          children: rankOrder.asMap().entries.map((entry) {
-            final int index = entry.key;
-            final int row = entry.value;
-
+          children: rankOrder.map((row) {
             // Clean 2D Lane Alignment (Straight horizontal lanes, no fake diagonal offsets)
             const double rankDepthOffsetY = 0.0;
             const double rankDepthOffsetX = 0.0;
@@ -325,6 +235,8 @@ class RankAndRite2DBattlefield extends StatelessWidget {
 
           final bool isSelected = isPlayer ? (selectedUnitId == multiUnit.id) : (selectedEnemyUnitId == multiUnit.id);
           final bool isSecondaryCleave = !isPlayer && (secondaryTargetEnemyIds?.contains(multiUnit.id) ?? false);
+          final bool isBossStaggered = multiUnit.isStaggered;
+          final bool isBossEnraged = !isBossStaggered && multiUnit.maxHp > 0 && multiUnit.hp <= (multiUnit.maxHp * 0.50);
           final anchorNode = multiUnit.occupiedNodes.isNotEmpty ? multiUnit.occupiedNodes.first : const GridNode(column: 1, row: 0);
 
           return Positioned(
@@ -336,7 +248,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.bottomCenter,
               children: [
-                // 1. Unified Molten Magma Underglow (Natural ambient terrain heat, seamless blend with dark battlefield)
+                // 1. Unified Boss Underglow (Stagger Core Exposed Gold / Phase 2 Enraged Crimson / Standard Molten Magma)
                 Positioned(
                   bottom: 4,
                   child: IgnorePointer(
@@ -345,26 +257,41 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                       height: tileHeight * 0.44,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.all(Radius.elliptical(bossSpanWidth * 0.44, tileHeight * 0.22)),
+                        border: isBossStaggered
+                            ? Border.all(color: const Color(0xFFFFD600), width: 1.8)
+                            : (isBossEnraged ? Border.all(color: const Color(0x88FF3D00), width: 1.2) : null),
                         gradient: RadialGradient(
                           center: const Alignment(0, -0.1),
                           radius: 0.85,
-                          colors: isSelected
+                          colors: isBossStaggered
                               ? [
-                                  const Color(0x77FF1744),
-                                  const Color(0x33FF5252),
+                                  const Color(0x88FFD600),
+                                  const Color(0x44FFAB00),
                                   Colors.transparent,
                                 ]
-                              : (isSecondaryCleave
+                              : (isSelected
                                   ? [
-                                      const Color(0x66FF9100),
-                                      const Color(0x28FFB74D),
+                                      const Color(0x77FF1744),
+                                      const Color(0x33FF5252),
                                       Colors.transparent,
-                                  ]
-                                  : [
-                                      const Color(0x55E65100),
-                                      const Color(0x22BF360C),
-                                      Colors.transparent,
-                                  ]),
+                                    ]
+                                  : (isSecondaryCleave
+                                      ? [
+                                          const Color(0x66FF9100),
+                                          const Color(0x28FFB74D),
+                                          Colors.transparent,
+                                        ]
+                                      : (isBossEnraged
+                                          ? [
+                                              const Color(0x77FF3D00),
+                                              const Color(0x33D50000),
+                                              Colors.transparent,
+                                            ]
+                                          : [
+                                              const Color(0x55E65100),
+                                              const Color(0x22BF360C),
+                                              Colors.transparent,
+                                            ]))),
                         ),
                         boxShadow: [
                           BoxShadow(
@@ -372,7 +299,13 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
-                          if (isSelected)
+                          if (isBossStaggered)
+                            const BoxShadow(
+                              color: Color(0x99FFD600),
+                              blurRadius: 18,
+                              spreadRadius: 3,
+                            )
+                          else if (isSelected)
                             const BoxShadow(
                               color: Color(0x88FF1744),
                               blurRadius: 16,
@@ -382,6 +315,12 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                             const BoxShadow(
                               color: Color(0x77FF9100),
                               blurRadius: 14,
+                              spreadRadius: 2,
+                            )
+                          else if (isBossEnraged)
+                            const BoxShadow(
+                              color: Color(0x77FF3D00),
+                              blurRadius: 15,
                               spreadRadius: 2,
                             ),
                         ],
@@ -706,16 +645,60 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                   ),
                 ),
 
-              // 2b. Telegraphed Enemy Threat Danger Zone Countdown & Hazard Overlay
+              // 2b. Telegraphed Enemy Threat Danger Zone Countdown & Hazard Fill Overlay
               if (isTelegraphed)
                 Positioned.fill(
                   child: IgnorePointer(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0x33FF1744),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0x88FF1744), width: 1.2),
-                      ),
+                    child: Builder(
+                      builder: (context) {
+                        final intent = activeIntentOnCell;
+                        final int totalTicks = max(1, intent?.totalWindupTicks ?? 60);
+                        final int remTicks = intent != null
+                            ? (intent.triggerTick - engine.currentTick).clamp(0, totalTicks)
+                            : 30;
+                        final double windupProgress = (1.0 - (remTicks / totalTicks)).clamp(0.0, 1.0);
+                        final double pulse = 0.5 + 0.5 * sin(dashPhase * pi * 4);
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF1744).withValues(alpha: 0.14 + 0.14 * windupProgress + 0.06 * pulse),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: windupProgress > 0.72
+                                        ? const Color(0xFFFF8A80)
+                                        : const Color(0xCCFF1744),
+                                    width: windupProgress > 0.72 ? 1.8 : 1.2,
+                                  ),
+                                ),
+                              ),
+                              // Rising molten danger fill as strike countdown nears 0.0s
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: FractionallySizedBox(
+                                  heightFactor: windupProgress,
+                                  widthFactor: 1.0,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.bottomCenter,
+                                        end: Alignment.topCenter,
+                                        colors: [
+                                          const Color(0xFFFF1744).withValues(alpha: 0.36),
+                                          const Color(0xFFFF6D00).withValues(alpha: 0.12),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -727,27 +710,52 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                   child: Builder(
                     builder: (context) {
                       final intent = activeIntentOnCell!;
+                      final int totalTicks = max(1, intent.totalWindupTicks);
                       final remTicks = (intent.triggerTick - engine.currentTick).clamp(0, 9999);
+                      final double windupProgress = (1.0 - (remTicks / totalTicks)).clamp(0.0, 1.0);
                       final remSec = (remTicks / 30.0).toStringAsFixed(1);
                       return Center(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xEE4A0E17),
-                            borderRadius: BorderRadius.circular(3),
-                            border: Border.all(color: const Color(0xFFFF1744), width: 0.9),
+                            color: const Color(0xF23A0810),
+                            borderRadius: BorderRadius.circular(3.5),
+                            border: Border.all(
+                              color: windupProgress > 0.72 ? const Color(0xFFFFD54F) : const Color(0xFFFF1744),
+                              width: 1.0,
+                            ),
                             boxShadow: const [
-                              BoxShadow(color: Color(0x66FF1744), blurRadius: 4),
+                              BoxShadow(color: Color(0x88FF1744), blurRadius: 6),
                             ],
                           ),
-                          child: Text(
-                            '⚠️ ${remSec}s',
-                            style: const TextStyle(
-                              fontSize: 7.5,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFFFF8A80),
-                              fontFamily: 'monospace',
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '⚠️ ${remSec}s • ~${intent.rawDamage}',
+                                style: const TextStyle(
+                                  fontSize: 7.2,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFFFCDD2),
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              SizedBox(
+                                width: 48,
+                                height: 2.2,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(1),
+                                  child: LinearProgressIndicator(
+                                    value: windupProgress,
+                                    backgroundColor: Colors.black54,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      windupProgress > 0.72 ? const Color(0xFFFFD54F) : const Color(0xFFFF5252),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -1071,6 +1079,7 @@ class _2DTacticalIntentVectorPainter extends CustomPainter {
   final int? hoveredTileCol;
   final int? hoveredTileRow;
   final bool? isHoveredPlayerSide;
+  final double dashPhase;
 
   const _2DTacticalIntentVectorPainter({
     required this.engine,
@@ -1083,6 +1092,7 @@ class _2DTacticalIntentVectorPainter extends CustomPainter {
     this.hoveredTileCol,
     this.hoveredTileRow,
     this.isHoveredPlayerSide,
+    this.dashPhase = 0.0,
   });
 
   Offset _getGridNodeCenter(int col, int row, bool isPlayer) {
@@ -1102,32 +1112,62 @@ class _2DTacticalIntentVectorPainter extends CustomPainter {
     }
   }
 
+  static Offset _evalQuadBezier(Offset p0, Offset p1, Offset p2, double t) {
+    final double u = 1.0 - t;
+    return Offset(
+      u * u * p0.dx + 2 * u * t * p1.dx + t * t * p2.dx,
+      u * u * p0.dy + 2 * u * t * p1.dy + t * t * p2.dy,
+    );
+  }
+
   void _drawVector(
     Canvas canvas, {
     required Offset from,
     required Offset to,
     required Color color,
     String? label,
+    bool animatedFlow = false,
   }) {
     final glowPaint = Paint()
-      ..color = color.withValues(alpha: 0.35)
-      ..strokeWidth = 4.5
+      ..color = color.withValues(alpha: 0.32)
+      ..strokeWidth = animatedFlow ? 5.2 : 4.2
+      ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
     final linePaint = Paint()
       ..color = color
-      ..strokeWidth = 1.8
+      ..strokeWidth = animatedFlow ? 2.1 : 1.8
+      ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
-    final path = Path();
-    path.moveTo(from.dx, from.dy);
-    // Subtle graceful curve
     final double midX = (from.dx + to.dx) * 0.5;
     final double midY = min(from.dy, to.dy) - 18.0;
-    path.quadraticBezierTo(midX, midY, to.dx, to.dy);
+    final Offset ctrl = Offset(midX, midY);
 
-    canvas.drawPath(path, glowPaint);
-    canvas.drawPath(path, linePaint);
+    if (animatedFlow) {
+      const int segments = 20;
+      final corePaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..strokeWidth = 0.9
+        ..strokeCap = StrokeCap.round;
+      for (int i = 0; i < segments; i += 2) {
+        final double rawT1 = (i / segments + dashPhase) % 1.0;
+        final double t1 = rawT1.clamp(0.0, 1.0);
+        final double t2 = (rawT1 + 1.1 / segments).clamp(0.0, 1.0);
+        if (t2 <= t1) continue;
+        final Offset p1 = _evalQuadBezier(from, ctrl, to, t1);
+        final Offset p2 = _evalQuadBezier(from, ctrl, to, t2);
+        canvas.drawLine(p1, p2, glowPaint);
+        canvas.drawLine(p1, p2, linePaint);
+        canvas.drawLine(p1, p2, corePaint);
+      }
+    } else {
+      final path = Path()
+        ..moveTo(from.dx, from.dy)
+        ..quadraticBezierTo(midX, midY, to.dx, to.dy);
+      canvas.drawPath(path, glowPaint);
+      canvas.drawPath(path, linePaint);
+    }
 
     // Arrowhead towards target
     final angle = atan2(to.dy - midY, to.dx - midX);
@@ -1183,6 +1223,8 @@ class _2DTacticalIntentVectorPainter extends CustomPainter {
       if (enemy.occupiedNodes.isEmpty) continue;
       final intent = enemy.pendingIntent!;
       final from = _getGridNodeCenter(enemy.occupiedNodes.first.column, enemy.occupiedNodes.first.row, false);
+      final int remTicks = max(0, intent.triggerTick - engine.currentTick);
+      final String remSec = (remTicks / 30.0).toStringAsFixed(1);
       for (final entry in intent.targetNodes.asMap().entries) {
         final tNode = entry.value;
         final to = _getGridNodeCenter(tNode.column, tNode.row, true);
@@ -1191,7 +1233,8 @@ class _2DTacticalIntentVectorPainter extends CustomPainter {
           from: from,
           to: to,
           color: const Color(0xFFFF1744),
-          label: entry.key == 0 ? intent.skillName.toUpperCase() : null,
+          label: entry.key == 0 ? '⚠️ ${intent.skillName.toUpperCase()} (${remSec}s)' : null,
+          animatedFlow: true,
         );
       }
     }

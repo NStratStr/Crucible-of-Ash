@@ -142,25 +142,6 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     }
   }
 
-  IconData _getBranchIcon(CrucibleSkillBranch b) {
-    switch (b) {
-      case CrucibleSkillBranch.wrath:
-        return Icons.sports_mma;
-      case CrucibleSkillBranch.bastion:
-        return Icons.security;
-      case CrucibleSkillBranch.resonance:
-        return Icons.bloodtype;
-      case CrucibleSkillBranch.miasma:
-        return Icons.coronavirus;
-      case CrucibleSkillBranch.vitae:
-        return Icons.favorite;
-      case CrucibleSkillBranch.calamity:
-        return Icons.waves;
-      case CrucibleSkillBranch.apex:
-        return Icons.bolt;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = widget.engine.skillTreeState;
@@ -186,6 +167,9 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
           // 5 Equipped Slots Bar (compact & scrollable on mobile)
           if (mq.size.height >= 340)
             _buildEquippedSlotsRow(state, isPhone: isPhone),
+
+          // Level-Up Stat Point Allocation Bar
+          _buildStatAllocationBar(state, isPhone: isPhone),
 
           if (_isFirstSkillTutorial(state) && mq.size.height >= 500)
             Container(
@@ -527,6 +511,177 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     );
   }
 
+  Widget _buildStatAllocationBar(CrucibleSkillTreeState state, {bool isPhone = false}) {
+    final bool hasPoints = state.availableStatPoints > 0;
+    Widget buildStatChip({
+      required String label,
+      required String bonusText,
+      required Color color,
+      required String statKey,
+      required String tooltip,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: Container(
+          margin: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: hasPoints ? color.withValues(alpha: 0.7) : Colors.white12,
+              width: 1.0,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '$label ',
+                style: TextStyle(
+                  color: color,
+                  fontSize: isPhone ? 9.0 : 10.0,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Text(
+                bonusText,
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: isPhone ? 8.5 : 9.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (hasPoints) ...[
+                const SizedBox(width: 5),
+                InkWell(
+                  onTap: () {
+                    setState(() {
+                      if (state.allocateStatPoint(statKey)) {
+                        widget.onCommanderIdentityChanged?.call();
+                      }
+                    });
+                  },
+                  borderRadius: BorderRadius.circular(4),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: const Text(
+                      '+',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 10.0,
+                        fontWeight: FontWeight.w900,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF14131B),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: hasPoints ? const Color(0xFFFFD54F).withValues(alpha: 0.75) : Colors.white12,
+          width: hasPoints ? 1.2 : 1.0,
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: hasPoints
+                    ? const Color(0xFFFFD54F).withValues(alpha: 0.18)
+                    : Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                'ATTRIBUTES • ${state.availableStatPoints} PTS',
+                style: TextStyle(
+                  color: hasPoints ? const Color(0xFFFFD54F) : Colors.white54,
+                  fontSize: isPhone ? 8.5 : 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+            buildStatChip(
+              label: 'VIT',
+              bonusText: '+${state.allocatedBonusHp} HP',
+              color: const Color(0xFF69F0AE),
+              statKey: 'vitality',
+              tooltip: '+35 Max HP per point',
+            ),
+            buildStatChip(
+              label: 'MGT',
+              bonusText: '+${state.allocatedBonusAtk} ATK',
+              color: const Color(0xFFFF5252),
+              statKey: 'might',
+              tooltip: '+8 ATK per point',
+            ),
+            buildStatChip(
+              label: 'BLK',
+              bonusText: '+${state.allocatedBonusDef} DEF',
+              color: const Color(0xFF40C4FF),
+              statKey: 'bulwark',
+              tooltip: '+6 DEF per point',
+            ),
+            buildStatChip(
+              label: 'AGI',
+              bonusText: '+${state.allocatedBonusSpeed} SPD',
+              color: const Color(0xFFFFD54F),
+              statKey: 'agility',
+              tooltip: '+3 SPD & +1% Crit per point',
+            ),
+            if (state.totalAllocatedStatPoints > 0)
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    state.resetStatPoints();
+                    widget.onCommanderIdentityChanged?.call();
+                  });
+                },
+                borderRadius: BorderRadius.circular(4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.white10,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: const Text(
+                    'RESET',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildEquippedSlotsRow(CrucibleSkillTreeState state, {bool isPhone = false}) {
     Widget buildSlotBox(int slotIdx) {
       final skill = state.getSkillInSlot(slotIdx);
@@ -766,64 +921,46 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
               margin: const EdgeInsets.symmetric(horizontal: 8),
               color: Colors.white12,
             ),
-            ...state.visibleBranchesForActiveClass.map((branch) {
-            final isSelected = branch == _selectedBranch;
-            final color = _getBranchColor(branch);
-            final pointsSpent = state.getPointsSpentInBranch(branch);
-
-            return InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedBranch = branch;
-                  final skills = state.getSkillsForBranch(branch);
-                  _selectedSkillId = skills.firstOrNull?.id;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isSelected ? color : Colors.transparent,
-                      width: 2.5,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_getBranchIcon(branch), size: 14, color: isSelected ? color : Colors.white54),
-                    const SizedBox(width: 6),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _getBranchTitle(branch),
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                            color: isSelected ? color : Colors.white60,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                        if (branch != CrucibleSkillBranch.apex)
-                          Text(
-                            '$pointsSpent pts invested',
-                            style: TextStyle(
-                              fontSize: 7.5,
-                              color: pointsSpent >= 3 ? const Color(0xFFFFD54F) : Colors.white38,
-                              fontWeight: pointsSpent >= 3 ? FontWeight.bold : FontWeight.normal,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1710),
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: const Color(0xFFFFD54F).withValues(alpha: 0.45), width: 1.0),
               ),
-            );
-          }),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.account_tree_rounded, size: 14, color: Color(0xFFFFD54F)),
+                  const SizedBox(width: 6),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'LV. ${state.sculptorLevel}/${CrucibleSkillTreeState.maxSculptorLevel} • ${state.totalPointsSpent}/${state.activeClassTotalTreeRanks} TREE RANKS',
+                        style: const TextStyle(
+                          fontSize: 8.8,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFFFD54F),
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      Text(
+                        'LV.30 BUDGET ~35 SP • ${state.availableSkillPoints}★ AVAILABLE NOW',
+                        style: TextStyle(
+                          fontSize: 7.4,
+                          fontWeight: FontWeight.bold,
+                          color: state.availableSkillPoints > 0 ? const Color(0xFF69F0AE) : Colors.white54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
           ],
         ),
       ),
@@ -854,296 +991,780 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     );
   }
 
-  Widget _buildBranchSkillPathway(List<CrucibleSkillNode> skills, CrucibleSkillTreeState state) {
-    Widget? keystoneWidget;
+  String _tierShortHeader(int tier) {
+    switch (tier) {
+      case 1:
+        return 'T1 • FOUNDATION';
+      case 2:
+        return 'T2 • SPECIALIZE';
+      case 3:
+        return 'T3 • MASTERY';
+      default:
+        return 'T4 • APEX CROWN';
+    }
+  }
 
-    if (_selectedBranch == CrucibleSkillBranch.wrath) {
-      final bool isActive = state.isMoltenOverdriveActive;
-      keystoneWidget = _buildKeystoneCard(
-        title: 'MOLTEN OVERDRIVE (KEYSTONE)',
+  Widget? _buildKeystoneForBranch(
+    CrucibleSkillBranch branch,
+    CrucibleSkillTreeState state, {
+    bool compact = false,
+  }) {
+    if (branch == CrucibleSkillBranch.wrath) {
+      return _buildKeystoneCard(
+        title: compact ? 'MOLTEN OVERDRIVE' : 'MOLTEN OVERDRIVE (KEYSTONE)',
         summary: 'Slaying any enemy grants the Ash Sculptor +15 Cinders and refunds +2,500 AP tempo.',
         pointsRequired: 3,
         currentPoints: state.wrathPointsSpent,
-        isActive: isActive,
+        isActive: state.isMoltenOverdriveActive,
         color: const Color(0xFFFF5252),
         icon: Icons.local_fire_department,
         iconAsset: 'assets/images/icons/skills/icon_keystone_anvil_sunder.png',
+        compact: compact,
       );
-    } else if (_selectedBranch == CrucibleSkillBranch.bastion) {
-      final bool isActive = state.isSlagFortressActive;
-      keystoneWidget = _buildKeystoneCard(
-        title: 'SLAG FORTRESS (KEYSTONE)',
+    } else if (branch == CrucibleSkillBranch.bastion) {
+      return _buildKeystoneCard(
+        title: compact ? 'SLAG FORTRESS' : 'SLAG FORTRESS (KEYSTONE)',
         summary: 'While at least 1 minion is alive, all incoming squad damage is reduced by 20% and Aegis shields do not decay.',
         pointsRequired: 3,
         currentPoints: state.bastionPointsSpent,
-        isActive: isActive,
+        isActive: state.isSlagFortressActive,
         color: const Color(0xFF00E5FF),
         icon: Icons.shield,
         iconAsset: 'assets/images/icons/skills/icon_keystone_unyielding_strata.png',
+        compact: compact,
       );
-    } else if (_selectedBranch == CrucibleSkillBranch.resonance) {
-      final bool isActive = state.isCrucibleSymbiosisActive;
-      keystoneWidget = _buildKeystoneCard(
-        title: 'CRUCIBLE SYMBIOSIS (KEYSTONE)',
+    } else if (branch == CrucibleSkillBranch.resonance) {
+      return _buildKeystoneCard(
+        title: compact ? 'CRUCIBLE SYMBIOSIS' : 'CRUCIBLE SYMBIOSIS (KEYSTONE)',
         summary: 'Whenever a retinue companion attacks or uses a skill, they channel +3 bonus Cinders to the Sculptor.',
         pointsRequired: 3,
         currentPoints: state.resonancePointsSpent,
-        isActive: isActive,
+        isActive: state.isCrucibleSymbiosisActive,
         color: const Color(0xFFE040FB),
         icon: Icons.all_inclusive,
         iconAsset: 'assets/images/icons/skills/icon_keystone_resonant_crucible.png',
+        compact: compact,
       );
-    } else if (_selectedBranch == CrucibleSkillBranch.miasma) {
-      final bool isActive = state.isPlagueContagionActive;
-      keystoneWidget = _buildKeystoneCard(
-        title: 'PLAGUE CONTAGION (KEYSTONE)',
+    } else if (branch == CrucibleSkillBranch.miasma) {
+      return _buildKeystoneCard(
+        title: compact ? 'PLAGUE CONTAGION' : 'PLAGUE CONTAGION (KEYSTONE)',
         summary: 'AoE & Blight skills inflict +1 extra Bleed & Poison on every hit enemy. Hitting 2+ foes on a single cast refunds +15 Cinders & heals 8% Max HP.',
         pointsRequired: 3,
         currentPoints: state.miasmaPointsSpent,
-        isActive: isActive,
+        isActive: state.isPlagueContagionActive,
         color: const Color(0xFF69F0AE),
         icon: Icons.coronavirus,
+        iconAsset: 'assets/images/icons/skills/icon_keystone_plague_contagion.png',
+        compact: compact,
       );
-    } else if (_selectedBranch == CrucibleSkillBranch.vitae) {
-      final bool isActive = state.isFontOfRebirthActive;
-      keystoneWidget = _buildKeystoneCard(
-        title: 'FONT OF REBIRTH (KEYSTONE)',
+    } else if (branch == CrucibleSkillBranch.vitae) {
+      return _buildKeystoneCard(
+        title: compact ? 'FONT OF REBIRTH' : 'FONT OF REBIRTH (KEYSTONE)',
         summary: 'Spending Cinders radiates holy healing to squad (12% Max HP). All overhealing converts directly into Aegis Shield.',
         pointsRequired: 3,
         currentPoints: state.vitaePointsSpent,
-        isActive: isActive,
+        isActive: state.isFontOfRebirthActive,
         color: const Color(0xFF00E676),
         icon: Icons.favorite,
         iconAsset: 'assets/images/icons/skills/icon_keystone_font_rebirth.png',
+        compact: compact,
       );
-    } else if (_selectedBranch == CrucibleSkillBranch.calamity) {
-      final bool isActive = state.isSeismicCataclysmActive;
-      keystoneWidget = _buildKeystoneCard(
-        title: 'SEISMIC CATACLYSM (KEYSTONE)',
+    } else if (branch == CrucibleSkillBranch.calamity) {
+      return _buildKeystoneCard(
+        title: compact ? 'SEISMIC CATACLYSM' : 'SEISMIC CATACLYSM (KEYSTONE)',
         summary: 'All Commander skills hit +1 extra adjacent tile. Striking 3+ enemies on a single cast instantly refunds +20 Cinders & +2,000 AP tempo.',
         pointsRequired: 3,
         currentPoints: state.calamityPointsSpent,
-        isActive: isActive,
+        isActive: state.isSeismicCataclysmActive,
         color: const Color(0xFFFF9100),
         icon: Icons.filter_hdr,
+        iconAsset: 'assets/images/icons/skills/icon_keystone_seismic_cataclysm.png',
+        compact: compact,
+      );
+    }
+    return null;
+  }
+
+  List<CrucibleSkillNode> _apexSkillsForActiveClass(CrucibleSkillTreeState state) {
+    final allApex = state.getSkillsForBranch(CrucibleSkillBranch.apex);
+    return allApex.where((s) {
+      if (s.id == 'passive_apex_mastery') return true;
+      switch (state.activeClass) {
+        case SculptorClassArchetype.forgeBerserker:
+          return s.discipline == CrucibleSkillDiscipline.ash;
+        case SculptorClassArchetype.ironcladWarden:
+          return s.discipline == CrucibleSkillDiscipline.iron;
+        case SculptorClassArchetype.bloodAlchemist:
+          return s.discipline == CrucibleSkillDiscipline.sanguine ||
+              s.discipline == CrucibleSkillDiscipline.mire;
+      }
+    }).toList();
+  }
+
+  Widget _buildBranchSkillPathway(List<CrucibleSkillNode> skills, CrucibleSkillTreeState state) {
+    return _buildUnifiedClassTreeView(state);
+  }
+
+  Widget _buildUnifiedClassTreeView(CrucibleSkillTreeState state) {
+    final branches = state.visibleBranchesForActiveClass;
+    final topBranch = branches[0];
+    final botBranch = branches[1];
+    final topKeystone = _buildKeystoneForBranch(topBranch, state, compact: true);
+    final botKeystone = _buildKeystoneForBranch(botBranch, state, compact: true);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (topKeystone != null && botKeystone != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: topKeystone),
+                const SizedBox(width: 8),
+                Expanded(child: botKeystone),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          _buildUnifiedClassTreeCanvas(state, topBranch, botBranch),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              _buildTreeLegendChip(const Color(0xFF00E676), 'READY / PATH MET'),
+              _buildTreeLegendChip(const Color(0xFFFFD54F), 'ACTIVE / UNLOCKED'),
+              _buildTreeLegendChip(const Color(0xFFFF5252), 'OR EXCLUSIVE FORK (RESPEC TO SWITCH)'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnifiedClassTreeCanvas(
+    CrucibleSkillTreeState state,
+    CrucibleSkillBranch topBranch,
+    CrucibleSkillBranch botBranch,
+  ) {
+    return LayoutBuilder(
+      builder: (context, canvasConstraints) {
+        final double availW = canvasConstraints.maxWidth;
+        final bool isWideCanvas = availW > 560;
+        const double padX = 16.0;
+        final double nodeWidth = isWideCanvas ? (availW * 0.165).clamp(98.0, 146.0) : 94.0;
+        final double nodeHeight = isWideCanvas ? (availW * 0.115).clamp(96.0, 118.0) : 96.0;
+        final double colSpacing = isWideCanvas
+            ? ((availW - padX * 2 - nodeWidth) / 3.0).clamp(142.0, 265.0)
+            : 140.0;
+        final double rowSpacing = nodeHeight + 16.0;
+        const double headerHeight = 34.0;
+        const double laneGap = 32.0;
+
+    final topSkills = state.getSkillsForBranch(topBranch);
+    final botSkills = state.getSkillsForBranch(botBranch);
+    final apexSkills = _apexSkillsForActiveClass(state);
+    final allVisibleSkills = [...topSkills, ...botSkills, ...apexSkills];
+
+    Map<String, int> assignLaneRows(List<CrucibleSkillNode> laneSkills, Map<String, int> rowMap) {
+      final tiers = [1, 2, 3];
+      for (int t in tiers) {
+        final list = laneSkills.where((s) => s.tier == t).toList();
+        list.sort((a, b) {
+          final aParentRow = a.prerequisiteSkillId != null ? rowMap[a.prerequisiteSkillId!] : null;
+          final bParentRow = b.prerequisiteSkillId != null ? rowMap[b.prerequisiteSkillId!] : null;
+          final aAnchor = aParentRow ?? (a.isPassive ? -10 : 100);
+          final bAnchor = bParentRow ?? (b.isPassive ? -10 : 100);
+          final anchorCmp = aAnchor.compareTo(bAnchor);
+          if (anchorCmp != 0) return anchorCmp;
+          if (a.isPassive != b.isPassive) return a.isPassive ? -1 : 1;
+          return a.cinderCost.compareTo(b.cinderCost);
+        });
+        for (int r = 0; r < list.length; r++) {
+          rowMap[list[r].id] = r;
+        }
+      }
+      return rowMap;
+    }
+
+    final Map<String, int> rowMap = {};
+    assignLaneRows(topSkills, rowMap);
+    assignLaneRows(botSkills, rowMap);
+
+    final bool hasSkipEdge = allVisibleSkills.any((s) {
+      final pid = s.prerequisiteSkillId;
+      if (pid == null) return false;
+      final p = state.allSkills[pid];
+      return p != null && (s.tier - p.tier) >= 2;
+    });
+
+    final double topGutter = hasSkipEdge ? 24.0 : 8.0;
+    int topMaxRows = 1;
+    for (final s in topSkills) {
+      topMaxRows = topMaxRows > (rowMap[s.id]! + 1) ? topMaxRows : (rowMap[s.id]! + 1);
+    }
+    int botMaxRows = 1;
+    for (final s in botSkills) {
+      botMaxRows = botMaxRows > (rowMap[s.id]! + 1) ? botMaxRows : (rowMap[s.id]! + 1);
+    }
+
+    final double topLaneStartY = headerHeight + topGutter + 14.0;
+    final double dividerY = topLaneStartY + topMaxRows * rowSpacing - 4.0;
+    final double botLaneStartY = dividerY + laneGap;
+
+    final Map<String, Rect> nodeRects = {};
+    for (final s in topSkills) {
+      final left = padX + (s.tier - 1) * colSpacing;
+      final top = topLaneStartY + rowMap[s.id]! * rowSpacing;
+      nodeRects[s.id] = Rect.fromLTWH(left, top, nodeWidth, nodeHeight);
+    }
+    for (final s in botSkills) {
+      final left = padX + (s.tier - 1) * colSpacing;
+      final top = botLaneStartY + rowMap[s.id]! * rowSpacing;
+      nodeRects[s.id] = Rect.fromLTWH(left, top, nodeWidth, nodeHeight);
+    }
+    for (int i = 0; i < apexSkills.length; i++) {
+      final s = apexSkills[i];
+      final left = padX + 3 * colSpacing;
+      final top = topLaneStartY + i * rowSpacing;
+      nodeRects[s.id] = Rect.fromLTWH(left, top, nodeWidth, nodeHeight);
+    }
+
+    final double botEndY = botLaneStartY + botMaxRows * rowSpacing;
+    final double apexEndY = topLaneStartY + apexSkills.length * rowSpacing;
+    final double canvasHeight = (botEndY > apexEndY ? botEndY : apexEndY) + 8.0;
+    final double canvasWidth = padX * 2 + 3 * colSpacing + nodeWidth;
+
+    final List<_SkillTreeGraphEdge> edges = [];
+    for (final child in allVisibleSkills) {
+      final pid = child.prerequisiteSkillId;
+      if (pid == null) continue;
+      final fromRect = nodeRects[pid];
+      final toRect = nodeRects[child.id];
+      final parentNode = state.allSkills[pid];
+      if (fromRect == null || toRect == null || parentNode == null) continue;
+
+      final int minRank = child.tier <= 2 ? 1 : 2;
+      final bool isMet = parentNode.rank >= minRank;
+      final bool isSkip = (child.tier - parentNode.tier) >= 2;
+      final start = Offset(fromRect.right + 2, fromRect.top + 34);
+      final end = Offset(toRect.left - 2, toRect.top + 34);
+      final gutterY = topLaneStartY - 12.0;
+
+      final Offset badgePos = isSkip
+          ? Offset((start.dx + end.dx) / 2, gutterY)
+          : Offset((start.dx + end.dx) / 2, (start.dy + end.dy) / 2);
+
+      edges.add(
+        _SkillTreeGraphEdge(
+          start: start,
+          end: end,
+          badgePos: badgePos,
+          requiredRank: minRank,
+          isMet: isMet,
+          isSkipTier: isSkip,
+          gutterY: gutterY,
+        ),
       );
     }
 
-    int? lastTier;
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        if (keystoneWidget != null) ...[
-          keystoneWidget,
-          const SizedBox(height: 10),
-        ],
-        ...skills.map((skill) {
-          final isSelected = skill.id == _selectedSkillId;
-          final isEquipped = state.equippedSkillIds.contains(skill.id);
-          final slotNumber = state.equippedSkillIds.indexOf(skill.id) + 1;
-          final isPrereqMet = state.isSkillPrerequisiteMet(skill.id);
-          final isTutorialTarget = _isFirstSkillTutorial(state) && !skill.isUnlocked && state.canUpgradeSkill(skill.id);
-          final bool showTierHeader = lastTier != skill.tier;
-          lastTier = skill.tier;
-          final prereqNode = skill.prerequisiteSkillId != null ? state.allSkills[skill.prerequisiteSkillId] : null;
-          final int minPrereqRank = skill.tier <= 2 ? 1 : 2;
-          final bool prereqNodeMet = prereqNode != null && prereqNode.rank >= minPrereqRank;
+    // Group mutual-exclusion pairs visible on the canvas
+    final Map<String, List<CrucibleSkillNode>> exclGroups = {};
+    for (final s in allVisibleSkills) {
+      if (s.exclusiveGroupId != null && nodeRects.containsKey(s.id)) {
+        exclGroups.putIfAbsent(s.exclusiveGroupId!, () => []).add(s);
+      }
+    }
+    final List<_SkillTreeExclusiveLink> exclusiveLinks = [];
+    for (final entry in exclGroups.entries) {
+      final list = entry.value;
+      if (list.length < 2) continue;
+      list.sort((a, b) => nodeRects[a.id]!.top.compareTo(nodeRects[b.id]!.top));
+      for (int i = 0; i < list.length - 1; i++) {
+        final a = list[i];
+        final b = list[i + 1];
+        final ra = nodeRects[a.id]!;
+        final rb = nodeRects[b.id]!;
+        final bool sameColAdjacent = (ra.center.dx - rb.center.dx).abs() < 4 && (rb.top - ra.bottom) < 28;
+        final Offset p1 = sameColAdjacent ? Offset(ra.center.dx, ra.bottom) : Offset(ra.right, ra.center.dy);
+        final Offset p2 = sameColAdjacent ? Offset(rb.center.dx, rb.top) : Offset(rb.right, rb.center.dy);
+        final Offset ctrl = sameColAdjacent
+            ? Offset((p1.dx + p2.dx) / 2, (p1.dy + p2.dy) / 2)
+            : Offset(ra.right + 22, (p1.dy + p2.dy) / 2);
+        final Offset pillPos = sameColAdjacent
+            ? Offset((p1.dx + p2.dx) / 2, (p1.dy + p2.dy) / 2)
+            : Offset(ra.right + 12, dividerY + 12.0);
+        exclusiveLinks.add(
+          _SkillTreeExclusiveLink(
+            start: p1,
+            end: p2,
+            control: ctrl,
+            badgePos: pillPos,
+            hasConflict: a.rank > 0 || b.rank > 0,
+          ),
+        );
+      }
+    }
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final topColor = _getBranchColor(topBranch);
+    final botColor = _getBranchColor(botBranch);
+    final apexColor = _getBranchColor(CrucibleSkillBranch.apex);
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF0E1018),
+            Color(0xFF121420),
+            Color(0xFF0A0C12),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFFFD54F).withValues(alpha: 0.35), width: 1.2),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: canvasWidth,
+          height: canvasHeight,
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              if (showTierHeader)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 6),
-                  child: Row(
-                    children: [
-                      Text(
-                        skill.tier == 1
-                            ? 'TIER 1 • FOUNDATION & PASSIVES'
-                            : (skill.tier == 2
-                                ? 'TIER 2 • SPECIALIZATION'
-                                : (skill.tier == 3 ? 'TIER 3 • MASTERY' : 'TIER 4 • APEX CROWN')),
-                        style: TextStyle(
-                          color: Colors.white54,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(child: Divider(color: Colors.white12, height: 1)),
-                    ],
+              // Subtle Top & Bottom Lane Background Bands
+              Positioned(
+                left: 6,
+                right: colSpacing + nodeWidth + 8,
+                top: topLaneStartY - 12,
+                height: dividerY - (topLaneStartY - 12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: topColor.withValues(alpha: 0.045),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: topColor.withValues(alpha: 0.14), width: 0.8),
                   ),
                 ),
-              if (prereqNode != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 18, bottom: 4),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.subdirectory_arrow_right,
-                        size: 14,
-                        color: prereqNodeMet ? const Color(0xFF69F0AE) : const Color(0xFFFFB74D),
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          'Path from ${prereqNode.name} (Rank $minPrereqRank+)',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.bold,
-                            color: prereqNodeMet ? const Color(0xFF69F0AE) : const Color(0xFFFFB74D),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? skill.primaryColor.withValues(alpha: 0.20)
-                      : (isTutorialTarget
-                          ? const Color(0xFF13261E)
-                          : (isPrereqMet ? const Color(0xFF181B26) : const Color(0xFF11131A))),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: isSelected
-                        ? const Color(0xFFFFD54F)
-                        : (isTutorialTarget
-                        ? const Color(0xFF69F0AE)
-                        : (isEquipped ? skill.borderColor : (isPrereqMet ? Colors.white12 : Colors.white10))),
-                width: (isSelected || isTutorialTarget) ? 1.6 : 1.0,
               ),
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-              onTap: () {
-                setState(() {
-                  _selectedSkillId = skill.id;
-                });
-              },
-              leading: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: skill.iconAsset != null
-                          ? Colors.transparent
-                          : (isPrereqMet ? skill.primaryColor : const Color(0xFF263238)),
-                      borderRadius: BorderRadius.circular(6),
-                      border: skill.iconAsset != null
-                          ? null
-                          : Border.all(
-                              color: isPrereqMet ? skill.borderColor : Colors.white24,
-                              width: 1,
-                            ),
-                    ),
-                    alignment: Alignment.center,
-                    child: _buildSkillVisualIcon(skill, size: 38, isLocked: !isPrereqMet),
+              Positioned(
+                left: 6,
+                right: colSpacing + nodeWidth + 8,
+                top: botLaneStartY - 10,
+                height: canvasHeight - botLaneStartY + 2,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: botColor.withValues(alpha: 0.045),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: botColor.withValues(alpha: 0.14), width: 0.8),
                   ),
+                ),
+              ),
+              // Lane Headers
+              Positioned(
+                left: padX,
+                top: topLaneStartY - 10,
+                child: Text(
+                  '${_getBranchTitle(topBranch)} PATH',
+                  style: TextStyle(color: topColor.withValues(alpha: 0.85), fontSize: 7.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                ),
+              ),
+              Positioned(
+                left: padX,
+                top: dividerY + 6,
+                child: Text(
+                  '${_getBranchTitle(botBranch)} PATH',
+                  style: TextStyle(color: botColor.withValues(alpha: 0.85), fontSize: 7.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                ),
+              ),
+
+              // 4 Tier Column Headers
+              ...List.generate(4, (c) {
+                final tierNum = c + 1;
+                final reqLv = state.requiredSculptorLevelForTier(tierNum);
+                final reqCastle = state.requiredCastleTierForSkillTier(tierNum);
+                final bool tierUnlocked = state.sculptorLevel >= reqLv && state.castleCrucibleTier >= reqCastle;
+                final double colX = padX + c * colSpacing;
+                return Stack(
+                  children: [
+                    if (c > 0)
+                      Positioned(
+                        left: colX - 24,
+                        top: 8,
+                        bottom: 10,
+                        child: Container(width: 1, color: Colors.white.withValues(alpha: 0.06)),
+                      ),
+                    Positioned(
+                      left: colX - 4,
+                      top: 6,
+                      width: nodeWidth + 8,
+                      child: Column(
+                        children: [
+                          Text(
+                            _tierShortHeader(tierNum),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: tierNum == 4
+                                  ? apexColor
+                                  : (tierUnlocked ? const Color(0xFFFFD54F) : Colors.white38),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                          if (tierNum > 1)
+                            Text(
+                              tierNum == 4 ? 'Lv.$reqLv • T$reqCastle • 3+ SP' : 'Lv.$reqLv • T$reqCastle',
+                              style: TextStyle(
+                                color: tierUnlocked ? const Color(0xFF69F0AE) : const Color(0xFFFF8A80),
+                                fontSize: 7.3,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }),
+
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _SkillTreeConnectorPainter(
+                    edges: edges,
+                    exclusiveLinks: exclusiveLinks,
+                    branchColor: topColor,
+                  ),
+                ),
+              ),
+
+              for (final edge in edges)
+                Positioned(
+                  left: edge.badgePos.dx - 13,
+                  top: edge.badgePos.dy - 8,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 26,
+                      height: 16,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: edge.isMet ? const Color(0xFF15291E) : const Color(0xFF281718),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: edge.isMet ? const Color(0xFF69F0AE) : const Color(0xFFFFB74D),
+                          width: 1.0,
+                        ),
+                      ),
+                      child: Text(
+                        'R${edge.requiredRank}+',
+                        style: TextStyle(
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w900,
+                          color: edge.isMet ? const Color(0xFF69F0AE) : const Color(0xFFFFB74D),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              for (final ex in exclusiveLinks)
+                Positioned(
+                  left: ex.badgePos.dx - 12,
+                  top: ex.badgePos.dy - 8,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 24,
+                      height: 16,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: ex.hasConflict ? const Color(0xFF421414) : const Color(0xFF281316),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFFF5252), width: 1.1),
+                      ),
+                      child: const Text(
+                        'OR',
+                        style: TextStyle(
+                          fontSize: 7.2,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFFF8A80),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              for (final skill in allVisibleSkills)
+                if (nodeRects.containsKey(skill.id))
+                  Positioned.fromRect(
+                    rect: nodeRects[skill.id]!,
+                    child: _buildGraphSkillNode(
+                      skill,
+                      state,
+                      nodeWidth: nodeWidth,
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+      },
+    );
+  }
+
+  Widget _buildTreeLegendChip(Color dotColor, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 8.0, fontWeight: FontWeight.w800, letterSpacing: 0.4),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGraphSkillNode(
+    CrucibleSkillNode skill,
+    CrucibleSkillTreeState state, {
+    double nodeWidth = 94.0,
+  }) {
+    final bool isWideNode = nodeWidth >= 122.0;
+    final double visualIconSize = isWideNode ? 58.0 : 52.0;
+    final double titleFontSize = isWideNode ? 10.6 : 8.8;
+    final isSelected = skill.id == _selectedSkillId;
+    final isEquipped = state.equippedSkillIds.contains(skill.id);
+    final slotNumber = state.equippedSkillIds.indexOf(skill.id) + 1;
+    final conflict = state.getConflictingExclusiveSkill(skill.id);
+    final bool isPathLocked = conflict != null;
+    final isPrereqMet = state.isSkillPrerequisiteMet(skill.id);
+    final isReadyToUpgrade = widget.engine.canAffordSkillWithResources(skill.id);
+    final isTutorialTarget = _isFirstSkillTutorial(state) && !skill.isUnlocked && state.canUpgradeSkill(skill.id);
+    final bool isMaxed = skill.rank >= skill.maxRank;
+
+    final Color borderColor = isSelected
+        ? const Color(0xFFFFD54F)
+        : (isPathLocked
+            ? const Color(0xFF8E2424)
+            : (isTutorialTarget || isReadyToUpgrade
+                ? const Color(0xFF69F0AE)
+                : (skill.isUnlocked ? skill.borderColor.withValues(alpha: 0.75) : Colors.white12)));
+
+    final Color bgColor = isSelected
+        ? skill.primaryColor.withValues(alpha: 0.24)
+        : (isPathLocked
+            ? const Color(0xFF1B1012)
+            : (isReadyToUpgrade
+                ? const Color(0xFF13251D)
+                : (isPrereqMet ? const Color(0xFF181B26) : const Color(0xFF101218))));
+
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedSkillId = skill.id;
+        });
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(5, 6, 5, 4),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: borderColor,
+            width: (isSelected || isTutorialTarget || isReadyToUpgrade) ? 1.8 : 1.0,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFFFFD54F).withValues(alpha: 0.28),
+                    blurRadius: 10,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : (isReadyToUpgrade
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF69F0AE).withValues(alpha: 0.20),
+                        blurRadius: 8,
+                      ),
+                    ]
+                  : null),
+        ),
+        child: Column(
+          children: [
+            SizedBox(
+              width: visualIconSize + 4,
+              height: visualIconSize + 2,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  _buildSkillVisualIcon(skill, size: visualIconSize, isLocked: !isPrereqMet),
+                  if (!isPrereqMet)
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.78),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isPathLocked ? const Color(0xFFFF5252) : Colors.white24,
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Icon(
+                        isPathLocked ? Icons.block : Icons.lock,
+                        size: 12,
+                        color: isPathLocked ? const Color(0xFFFF5252) : const Color(0xFFFF8A80),
+                      ),
+                    ),
+                  if (skill.exclusiveGroupId != null && !isPathLocked && skill.rank == 0)
+                    Positioned(
+                      top: -5,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2D1215),
+                          borderRadius: BorderRadius.circular(3),
+                          border: Border.all(color: const Color(0xFFFF5252), width: 0.8),
+                        ),
+                        child: const Text(
+                          'OR',
+                          style: TextStyle(fontSize: 6.5, color: Color(0xFFFF8A80), fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    )
+                  else if (skill.requiredCrossBranchPoints.isNotEmpty)
+                    Positioned(
+                      top: -5,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2B122C),
+                          borderRadius: BorderRadius.circular(3),
+                          border: Border.all(color: const Color(0xFFE040FB), width: 0.8),
+                        ),
+                        child: const Text(
+                          'HYBRID',
+                          style: TextStyle(fontSize: 6.5, color: Color(0xFFEA80FC), fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
                   if (isEquipped)
                     Positioned(
-                      top: -4,
-                      right: -4,
+                      top: -3,
+                      left: -6,
                       child: Container(
-                        padding: const EdgeInsets.all(2.5),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFFD54F),
+                        width: 17,
+                        height: 17,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD54F),
                           shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black, width: 1.0),
                         ),
                         child: Text(
                           '$slotNumber',
-                          style: const TextStyle(fontSize: 8.0, color: Colors.black, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 8.5, color: Colors.black, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    )
+                  else if (skill.isPassive)
+                    Positioned(
+                      top: -3,
+                      left: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF3E1C4B),
+                          borderRadius: BorderRadius.circular(3),
+                          border: Border.all(color: const Color(0xFFCE93D8), width: 0.8),
+                        ),
+                        child: const Text(
+                          'P',
+                          style: TextStyle(fontSize: 7.5, color: Color(0xFFEA80FC), fontWeight: FontWeight.w900),
                         ),
                       ),
                     ),
-                ],
-              ),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      skill.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: isPrereqMet ? Colors.white : Colors.white54,
+                  if (isReadyToUpgrade)
+                    Positioned(
+                      top: -3,
+                      right: -6,
+                      child: Container(
+                        width: 17,
+                        height: 17,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF00E676),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black, width: 1.0),
+                        ),
+                        child: const Text(
+                          '+',
+                          style: TextStyle(fontSize: 10.5, color: Colors.black, fontWeight: FontWeight.w900, height: 1.0),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: isPrereqMet
-                          ? (skill.tier == 1 ? const Color(0xFF1B5E20) : const Color(0xFF0D47A1))
-                          : const Color(0xFFB71C1C),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: Text(
-                      isPrereqMet ? 'T${skill.tier}' : '🔒T${skill.tier}',
-                      style: const TextStyle(fontSize: 7.5, color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
+                  Positioned(
+                    bottom: -2,
+                    right: -6,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF263238),
+                        color: isMaxed
+                            ? const Color(0xFF00C853)
+                            : (skill.isUnlocked ? const Color(0xFF2B2314) : const Color(0xFF1F2430)),
                         borderRadius: BorderRadius.circular(3),
+                        border: Border.all(
+                          color: isMaxed
+                              ? const Color(0xFF69F0AE)
+                              : (skill.isUnlocked ? const Color(0xFFFFD54F) : Colors.white24),
+                          width: 0.8,
+                        ),
                       ),
                       child: Text(
-                        skill.isPassive
-                            ? 'PASSIVE'
-                            : '${skill.cinderCost}🔥•${skill.effectiveCooldownSeconds.toStringAsFixed(0)}s',
-                        overflow: TextOverflow.ellipsis,
+                        '${skill.rank}/${skill.maxRank}',
                         style: TextStyle(
-                          fontSize: 8.0,
-                          color: skill.isPassive ? const Color(0xFFCE93D8) : const Color(0xFFFFD54F),
-                          fontWeight: FontWeight.bold,
+                          fontSize: 7.8,
+                          color: isMaxed ? Colors.black : (skill.isUnlocked ? const Color(0xFFFFD54F) : Colors.white60),
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: skill.rank >= skill.maxRank ? const Color(0xFF00C853) : const Color(0xFF37474F),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: Text(
-                      'R${skill.rank}/${skill.maxRank}',
-                      style: const TextStyle(fontSize: 8.2, color: Colors.white, fontWeight: FontWeight.w900),
-                    ),
-                  ),
                 ],
               ),
-              subtitle: Text(
-                isPrereqMet ? skill.summary : '🔒 ${state.getPrerequisiteRequirementText(skill.id)}',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  color: isPrereqMet ? Colors.white60 : const Color(0xFFFF8A80),
-                  fontWeight: isPrereqMet ? FontWeight.normal : FontWeight.bold,
+            ),
+            const SizedBox(height: 4),
+            Expanded(
+              child: Center(
+                child: Text(
+                  skill.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: titleFontSize,
+                    height: 1.12,
+                    fontWeight: FontWeight.w800,
+                    color: isPrereqMet ? (skill.isUnlocked ? Colors.white : Colors.white70) : Colors.white38,
+                  ),
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
               ),
             ),
-            ),
-            ],
-          );
-        }),
-      ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1156,9 +1777,10 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     required Color color,
     required IconData icon,
     String? iconAsset,
+    bool compact = false,
   }) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(compact ? 7 : 10),
       decoration: BoxDecoration(
         color: isActive ? color.withValues(alpha: 0.15) : const Color(0xFF14121A),
         borderRadius: BorderRadius.circular(6),
@@ -1182,26 +1804,30 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
           if (iconAsset != null)
             Opacity(
               opacity: isActive ? 1.0 : 0.45,
-              child: Image.asset(iconAsset, width: 34, height: 34, fit: BoxFit.contain),
+              child: Image.asset(iconAsset, width: compact ? 26 : 34, height: compact ? 26 : 34, fit: BoxFit.contain),
             )
           else
-            Icon(icon, color: isActive ? color : Colors.white38, size: 22),
-          const SizedBox(width: 8),
+            Icon(icon, color: isActive ? color : Colors.white38, size: compact ? 18 : 22),
+          SizedBox(width: compact ? 6 : 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        color: isActive ? Colors.white : Colors.white70,
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: compact ? 9.0 : 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: isActive ? Colors.white : Colors.white70,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                       decoration: BoxDecoration(
@@ -1209,9 +1835,9 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                         borderRadius: BorderRadius.circular(3),
                       ),
                       child: Text(
-                        isActive ? '⚡ KEYSTONE UNLOCKED' : '🔒 REQUIRES $pointsRequired PTS ($currentPoints/$pointsRequired)',
+                        isActive ? '⚡ ACTIVE' : '$currentPoints/$pointsRequired PTS',
                         style: TextStyle(
-                          fontSize: 7.5,
+                          fontSize: 7.2,
                           fontWeight: FontWeight.w900,
                           color: isActive ? Colors.black : Colors.white70,
                         ),
@@ -1219,11 +1845,13 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   summary,
+                  maxLines: compact ? 2 : 3,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 8.5,
+                    fontSize: compact ? 7.8 : 8.5,
                     color: isActive ? Colors.white70 : Colors.white38,
                   ),
                 ),
@@ -1282,92 +1910,97 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                           children: [
                             Text(
                               skill.name,
-                              style: TextStyle(fontSize: isCompact ? 12.5 : 14, fontWeight: FontWeight.w900, color: Colors.white),
+                              style: TextStyle(fontSize: isCompact ? 13.0 : 16.5, fontWeight: FontWeight.w900, color: Colors.white),
                             ),
                             Text(
                               skill.isPassive
                                   ? 'PASSIVE • Max Rank ${skill.maxRank} • ${_getBranchTitle(skill.branch)}'
                                   : 'Cost: ${skill.cinderCost}🔥 • CD: ${skill.effectiveCooldownSeconds.toStringAsFixed(1)}s • ${_getBranchTitle(skill.branch)}',
-                              style: TextStyle(fontSize: 8.8, color: skill.borderColor, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontSize: isCompact ? 9.5 : 11.0, color: skill.borderColor, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(height: isCompact ? 6 : 12),
+                  SizedBox(height: isCompact ? 8 : 12),
                   Text(
                     skill.summary,
-                    style: TextStyle(fontSize: isCompact ? 9.5 : 10.5, color: Colors.white70, height: 1.28),
+                    style: TextStyle(fontSize: isCompact ? 10.5 : 12.2, color: Colors.white70, height: 1.32),
                   ),
-                  SizedBox(height: isCompact ? 8 : 14),
-                  const Text(
+                  SizedBox(height: isCompact ? 8 : 12),
+                  if (skill.rank < skill.maxRank) ...[
+                    _buildUpgradeRequirementsCard(skill, state, isCompact: isCompact),
+                    SizedBox(height: isCompact ? 8 : 12),
+                  ],
+                  Text(
                     'UPGRADE TIERS (RANK PROGRESSION):',
-                    style: TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, color: Color(0xFFFFD54F), letterSpacing: 0.6),
+                    style: TextStyle(fontSize: isCompact ? 9.5 : 10.8, fontWeight: FontWeight.w900, color: const Color(0xFFFFD54F), letterSpacing: 0.6),
                   ),
                   const SizedBox(height: 5),
                   ...List.generate(skill.rankDescriptions.length, (idx) {
                     final tierNum = idx + 1;
                     final isCurrent = skill.rank == tierNum;
+                    final isNext = skill.rank + 1 == tierNum;
                     final isUnlocked = skill.rank >= tierNum;
                     return Container(
                       margin: const EdgeInsets.only(bottom: 5),
                       padding: EdgeInsets.all(isCompact ? 6 : 8),
                       decoration: BoxDecoration(
                         color: isCurrent
-                            ? skill.primaryColor.withValues(alpha: 0.15)
-                            : (isUnlocked ? const Color(0xFF1A1D28) : const Color(0xFF12141A)),
+                            ? skill.primaryColor.withValues(alpha: 0.16)
+                            : (isNext
+                                ? const Color(0xFF1F1A10)
+                                : (isUnlocked ? const Color(0xFF1A1D28) : const Color(0xFF12141A))),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: isCurrent ? skill.borderColor : (isUnlocked ? Colors.white24 : Colors.white10),
-                          width: isCurrent ? 1.2 : 0.8,
+                          color: isCurrent
+                              ? skill.borderColor
+                              : (isNext ? const Color(0xFFFFD54F).withValues(alpha: 0.7) : (isUnlocked ? Colors.white24 : Colors.white10)),
+                          width: (isCurrent || isNext) ? 1.2 : 0.8,
                         ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
-                            isUnlocked ? Icons.check_circle : Icons.lock_outline,
+                            isUnlocked ? Icons.check_circle : (isNext ? Icons.arrow_circle_up : Icons.lock_outline),
                             size: 13,
-                            color: isUnlocked ? const Color(0xFF00E676) : Colors.white24,
+                            color: isUnlocked ? const Color(0xFF00E676) : (isNext ? const Color(0xFFFFD54F) : Colors.white24),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
-                              skill.rankDescriptions[idx],
-                              style: TextStyle(
-                                fontSize: 8.8,
-                                color: isUnlocked ? Colors.white : Colors.white38,
-                                fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (isCurrent || isNext)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 2),
+                                    child: Text(
+                                      isCurrent ? 'CURRENT RANK' : 'NEXT LEVEL',
+                                      style: TextStyle(
+                                        fontSize: 7.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: isCurrent ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                Text(
+                                  skill.rankDescriptions[idx],
+                                  style: TextStyle(
+                                    fontSize: isCompact ? 9.5 : 11.2,
+                                    color: isUnlocked ? Colors.white : (isNext ? Colors.white70 : Colors.white38),
+                                    fontWeight: (isCurrent || isNext) ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     );
                   }),
-                  if (!state.isSkillPrerequisiteMet(skill.id))
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      margin: const EdgeInsets.only(top: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF371717),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFFFF5252), width: 1),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.lock, size: 13, color: Color(0xFFFF5252)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              state.getPrerequisiteRequirementText(skill.id),
-                              style: const TextStyle(fontSize: 8.5, color: Color(0xFFFF8A80), fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -2091,21 +2724,354 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: Text(
-                            activeSlotIdx >= 1
-                                ? (isEquippedInSelected ? 'SLOT $activeSlotIdx' : 'MOVE TO $_selectedCompanionSlot')
-                                : 'EQUIP SLOT $_selectedCompanionSlot',
-                            style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900),
+                            child: Text(
+                              activeSlotIdx >= 1
+                                  ? (isEquippedInSelected ? 'SLOT $activeSlotIdx' : 'MOVE TO $_selectedCompanionSlot')
+                                  : 'EQUIP SLOT $_selectedCompanionSlot',
+                              style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-            ],
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
           ),
+        ],
+      );
+    }
+
+  Widget _buildUpgradeRequirementsCard(
+    CrucibleSkillNode skill,
+    CrucibleSkillTreeState state, {
+    bool isCompact = false,
+  }) {
+    final engine = widget.engine;
+    final int reqLv = state.requiredSculptorLevelForTier(skill.tier);
+    final int reqCastle = state.requiredCastleTierForSkillTier(skill.tier);
+    final bool lvMet = state.sculptorLevel >= reqLv;
+    final bool castleMet = state.castleCrucibleTier >= reqCastle;
+
+    final prereqNode = skill.prerequisiteSkillId != null ? state.allSkills[skill.prerequisiteSkillId] : null;
+    final int minPrereqRank = skill.tier <= 2 ? 1 : 2;
+    final bool prereqNodeMet = prereqNode == null || prereqNode.rank >= minPrereqRank;
+
+    final int branchPts = state.getPointsSpentInBranch(skill.branch);
+    final bool showApexGate = skill.branch == CrucibleSkillBranch.apex;
+    final bool apexMet = state.totalPointsSpent >= 3;
+    final bool branchPtsMet = skill.tier <= 2 || branchPts >= skill.requiredBranchPoints;
+
+    final int goldCost = engine.getSkillGoldCost(skill);
+    final int oreCost = engine.getSkillOreCost(skill);
+    final bool hasSp = state.availableSkillPoints > 0;
+    final bool hasGold = engine.unboundAshWallet >= goldCost;
+    final bool hasOre = engine.distilledVitaeWallet >= oreCost;
+    final conflict = state.getConflictingExclusiveSkill(skill.id);
+    final List<String> otherForkNames = skill.exclusiveGroupId == null
+        ? const []
+        : state.allSkills.values
+            .where((o) => o.id != skill.id && o.exclusiveGroupId == skill.exclusiveGroupId && state.visibleBranchesForActiveClass.contains(o.branch))
+            .map((o) => o.name)
+            .toList();
+    final bool allMet = state.isSkillPrerequisiteMet(skill.id) && hasSp && hasGold && hasOre;
+
+    return Container(
+      padding: EdgeInsets.all(isCompact ? 7 : 9),
+      decoration: BoxDecoration(
+        color: allMet ? const Color(0xFF111E17) : const Color(0xFF1A1416),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: allMet ? const Color(0xFF2E7D32) : const Color(0xFF5D2A2A),
+          width: 1.0,
         ),
-      ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'UPGRADE REQUIREMENTS',
+            style: TextStyle(
+              fontSize: isCompact ? 9.0 : 10.5,
+              fontWeight: FontWeight.w900,
+              color: allMet ? const Color(0xFF69F0AE) : const Color(0xFFFF8A80),
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (conflict != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Row(
+                children: [
+                  const Icon(Icons.block, size: 12, color: Color(0xFFFF5252)),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'Locked by ${conflict.name} — use RESPEC to switch paths',
+                      style: const TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFF5252),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (skill.rank == 0 && otherForkNames.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Row(
+                children: [
+                  const Icon(Icons.call_split, size: 12, color: Color(0xFFFFB74D)),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'Path Choice (OR): Investing here locks ${otherForkNames.join(' / ')}',
+                      style: const TextStyle(
+                        fontSize: 8.3,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFFFB74D),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (reqLv > 1 || !lvMet)
+            _buildReqRow(
+              met: lvMet,
+              label: 'Sculptor Level $reqLv (Current: Lv. ${state.sculptorLevel})',
+            ),
+          if (reqCastle > 1 || !castleMet)
+            _buildReqRow(
+              met: castleMet,
+              label: 'Crucible Tier T$reqCastle (Current: T${state.castleCrucibleTier})',
+            ),
+          if (showApexGate)
+            _buildReqRow(
+              met: apexMet,
+              label: '3 pts invested anywhere (${state.totalPointsSpent}/3)',
+            ),
+          if (!showApexGate && skill.tier > 2 && skill.requiredBranchPoints > 0 && !skill.requiredCrossBranchPoints.containsKey(skill.branch))
+            _buildReqRow(
+              met: branchPtsMet,
+              label: '${skill.requiredBranchPoints} pts in ${skill.branch.name.toUpperCase()} ($branchPts/${skill.requiredBranchPoints})',
+            ),
+          for (final entry in skill.requiredCrossBranchPoints.entries)
+            _buildReqRow(
+              met: state.getPointsSpentInBranch(entry.key) >= entry.value,
+              label: 'HYBRID: ${entry.value}+ pts in ${_getBranchTitle(entry.key)} (${state.getPointsSpentInBranch(entry.key)}/${entry.value})',
+            ),
+          if (prereqNode != null)
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedBranch = prereqNode.branch;
+                  _selectedSkillId = prereqNode.id;
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1.5),
+                child: Row(
+                  children: [
+                    Icon(
+                      prereqNodeMet ? Icons.check_circle : Icons.cancel,
+                      size: 12,
+                      color: prereqNodeMet ? const Color(0xFF00E676) : const Color(0xFFFF5252),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        '${prereqNode.name} Rank $minPrereqRank+ (Now: R${prereqNode.rank})',
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.bold,
+                          color: prereqNodeMet ? const Color(0xFF69F0AE) : const Color(0xFFFFB74D),
+                          decoration: prereqNodeMet ? null : TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                    if (!prereqNodeMet)
+                      const Text(
+                        'JUMP →',
+                        style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.w900, color: Color(0xFFFFD54F)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          _buildReqRow(
+            met: hasSp,
+            label: '1★ Skill Point (Available: ${state.availableSkillPoints}★)',
+          ),
+          _buildReqRow(
+            met: hasGold && hasOre,
+            label: oreCost > 0 ? '$goldCost Gold & $oreCost Ore' : '$goldCost Gold',
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget _buildReqRow({required bool met, required String label}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      child: Row(
+        children: [
+          Icon(
+            met ? Icons.check_circle : Icons.cancel,
+            size: 12,
+            color: met ? const Color(0xFF00E676) : const Color(0xFFFF5252),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.2,
+                fontWeight: met ? FontWeight.w600 : FontWeight.bold,
+                color: met ? Colors.white70 : const Color(0xFFFF8A80),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SkillTreeGraphEdge {
+  final Offset start;
+  final Offset end;
+  final Offset badgePos;
+  final int requiredRank;
+  final bool isMet;
+  final bool isSkipTier;
+  final double gutterY;
+
+  const _SkillTreeGraphEdge({
+    required this.start,
+    required this.end,
+    required this.badgePos,
+    required this.requiredRank,
+    required this.isMet,
+    required this.isSkipTier,
+    required this.gutterY,
+  });
+}
+
+class _SkillTreeExclusiveLink {
+  final Offset start;
+  final Offset end;
+  final Offset control;
+  final Offset badgePos;
+  final bool hasConflict;
+
+  const _SkillTreeExclusiveLink({
+    required this.start,
+    required this.end,
+    required this.control,
+    required this.badgePos,
+    required this.hasConflict,
+  });
+}
+
+class _SkillTreeConnectorPainter extends CustomPainter {
+  final List<_SkillTreeGraphEdge> edges;
+  final List<_SkillTreeExclusiveLink> exclusiveLinks;
+  final Color branchColor;
+
+  const _SkillTreeConnectorPainter({
+    required this.edges,
+    this.exclusiveLinks = const [],
+    required this.branchColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Draw OR mutual-exclusion dashed curves first
+    for (final ex in exclusiveLinks) {
+      final path = Path()
+        ..moveTo(ex.start.dx, ex.start.dy)
+        ..quadraticBezierTo(ex.control.dx, ex.control.dy, ex.end.dx, ex.end.dy);
+      final paint = Paint()
+        ..color = ex.hasConflict ? const Color(0xFFFF5252) : const Color(0xFFFF5252).withValues(alpha: 0.65)
+        ..strokeWidth = 1.6
+        ..style = PaintingStyle.stroke;
+
+      for (final metric in path.computeMetrics()) {
+        double dist = 0.0;
+        const double dash = 5.0;
+        const double gap = 4.0;
+        while (dist < metric.length) {
+          final double next = (dist + dash).clamp(0.0, metric.length);
+          canvas.drawPath(metric.extractPath(dist, next), paint);
+          dist += dash + gap;
+        }
+      }
+    }
+
+    for (final edge in edges) {
+      final Color lineColor = edge.isMet ? const Color(0xFFFFD54F) : Colors.white24;
+      final path = Path()..moveTo(edge.start.dx, edge.start.dy);
+
+      if (edge.isSkipTier) {
+        final double stepOutX = edge.start.dx + 12.0;
+        final double stepInX = edge.end.dx - 16.0;
+        path
+          ..lineTo(stepOutX, edge.start.dy)
+          ..lineTo(stepOutX, edge.gutterY)
+          ..lineTo(stepInX, edge.gutterY)
+          ..lineTo(stepInX, edge.end.dy)
+          ..lineTo(edge.end.dx - 6.0, edge.end.dy);
+      } else if ((edge.start.dy - edge.end.dy).abs() < 1.0) {
+        path.lineTo(edge.end.dx - 6.0, edge.end.dy);
+      } else {
+        final double midX = (edge.start.dx + edge.end.dx) / 2.0;
+        path
+          ..lineTo(midX, edge.start.dy)
+          ..lineTo(midX, edge.end.dy)
+          ..lineTo(edge.end.dx - 6.0, edge.end.dy);
+      }
+
+      if (edge.isMet) {
+        final glowPaint = Paint()
+          ..color = branchColor.withValues(alpha: 0.38)
+          ..strokeWidth = 5.0
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        canvas.drawPath(path, glowPaint);
+      }
+
+      final linePaint = Paint()
+        ..color = lineColor
+        ..strokeWidth = edge.isMet ? 2.4 : 1.6
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(path, linePaint);
+
+      final arrowPath = Path()
+        ..moveTo(edge.end.dx, edge.end.dy)
+        ..lineTo(edge.end.dx - 7.5, edge.end.dy - 4.5)
+        ..lineTo(edge.end.dx - 7.5, edge.end.dy + 4.5)
+        ..close();
+      canvas.drawPath(
+        arrowPath,
+        Paint()
+          ..color = lineColor
+          ..style = PaintingStyle.fill,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SkillTreeConnectorPainter oldDelegate) {
+    return oldDelegate.edges != edges ||
+        oldDelegate.exclusiveLinks != exclusiveLinks ||
+        oldDelegate.branchColor != branchColor;
   }
 }

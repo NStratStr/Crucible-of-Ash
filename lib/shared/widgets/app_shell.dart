@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/audio/global_audio_service.dart';
 import '../../core/combat_math.dart';
 import '../../features/campaign/ascension_tier_data.dart';
@@ -42,6 +43,7 @@ import '../../features/ftue/ftue_stage.dart';
 import '../../features/persistence/cloud_auth_service.dart';
 import '../data/starter_brigades.dart';
 import '../models/expedition_boon.dart';
+import '../utils/platform_fullscreen.dart';
 import '../models/relic_entity.dart';
 import '../models/unit_entity.dart';
 import 'hexagonal_affinity_wheel_widget.dart';
@@ -123,6 +125,7 @@ class _AppShellState extends State<AppShell> {
   Archetype _codexSelectedArchetype = Archetype.juggernaut;
   bool _isInitialized = false;
   bool _isAscensionDialogOpen = false;
+  final Set<String> _claimedBountyIds = {};
 
   // Dungeon / Catacomb Delve Run Loot Sack (Risk & Reward 100% Extract vs 50% Wipe)
   int _dungeonDelveIchor = 0;
@@ -148,6 +151,7 @@ class _AppShellState extends State<AppShell> {
     });
 
     _loadPersistedState().then((_) async {
+      await _loadClaimedBounties();
       // Ensure tester is automatically signed in and only restore cloud save if strictly newer than local save
       try {
         await CloudAuthService().ensureSignedIn();
@@ -401,6 +405,7 @@ class _AppShellState extends State<AppShell> {
 
   void _restoreSaveData(GameSaveData saved) {
     _isRestoringState = true;
+    int syncedLegacySp = 0;
     try {
       FtueStage? targetFtueStage;
       if (saved.ftueStageName != null) {
@@ -472,6 +477,7 @@ class _AppShellState extends State<AppShell> {
           tickInterval: const Duration(milliseconds: 140),
           onTick: () => _commandService.onSimulationTick(),
         );
+        syncedLegacySp = _syncSculptorLevelFromBrigade();
         _commandService = GeneralCommandService(
           tickManager: _tickManager,
           generalType: _activeGeneralType,
@@ -512,6 +518,9 @@ class _AppShellState extends State<AppShell> {
       _ftueService.setStage(targetFtueStage);
     } finally {
       _isRestoringState = false;
+    }
+    if (syncedLegacySp > 0) {
+      _saveCurrentState();
     }
   }
 
@@ -687,6 +696,58 @@ class _AppShellState extends State<AppShell> {
       battleModifier: battleModifier,
       activeBoons: _activeExpeditionBoons,
     );
+  }
+
+  bool get _hasAffordableBuildingUpgrade {
+    bool canAfford(int tier, int maxTier, Map<int, int> g, Map<int, int> o, Map<int, int> c, int catCount) {
+      if (tier >= maxTier) return false;
+      final next = tier + 1;
+      return _totalIchor >= (g[next] ?? 999999) &&
+          _cursedOre >= (o[next] ?? 999999) &&
+          catCount >= (c[next] ?? 999999);
+    }
+
+    return canAfford(_crucibleTier, 4, const {2: 250, 3: 550, 4: 1200}, const {2: 40, 3: 90, 4: 200}, const {2: 1, 3: 3, 4: 5}, _brimSlagCores) ||
+        canAfford(_forgeTier, 3, const {2: 200, 3: 500}, const {2: 120, 3: 300}, const {2: 1, 3: 3}, _solarIron) ||
+        canAfford(_hospiceTier, 4, const {2: 200, 3: 500, 4: 1000}, const {2: 30, 3: 80, 4: 180}, const {2: 1, 3: 2, 4: 4}, _bloodlineSigils) ||
+        canAfford(_spindleTier, 3, const {2: 250, 3: 600}, const {2: 50, 3: 120}, const {2: 1, 3: 3}, _quicksilver);
+  }
+
+  void _launchOreQuarryTrial() {
+    final int quarryDepth = max(5, min(9, _completedLinearStages + 1));
+    final waves = StarterBrigades.createWavesForStage(
+      chapter: _currentChapter,
+      stageNumber: quarryDepth,
+      type: CampaignNodeType.elite,
+      difficultyTier: _currentAscension,
+    );
+    final quarryNode = CampaignNode(
+      id: 'side_ore_quarry',
+      depth: quarryDepth,
+      verticalRatio: 0.5,
+      type: CampaignNodeType.skirmish,
+      name: 'Cursed Ore Quarry (Ch. $_currentChapter)',
+      description: 'Side Dungeon • Burst Gold & Cursed Ore mining expedition',
+      nextNodeIds: const [],
+      rewardIchor: 180 + (_currentChapter - 1) * 90,
+      rewardOre: 45 + (_currentChapter - 1) * 20,
+      rewardSigils: 0,
+      customBackgroundAsset: 'assets/images/backgrounds/battlefield_ashen_plains.png',
+      isCurrent: true,
+      isReachable: true,
+    );
+
+    final updatedAllies = _tickManager.allies.map((u) {
+      return u.currentHp <= 0 ? u.copyWith(currentHp: u.maxHp) : u;
+    }).toList();
+    _tickManager.updateSquads(allies: updatedAllies);
+
+    _activeNode = quarryNode;
+    _activeEnemyWaves = waves;
+    _resetEncounter(waves.first, BattleModifier.none, true, waves);
+    setState(() {
+      _currentIndex = 1;
+    });
   }
 
   void _launchGorgorothBossTrial() {
@@ -1077,6 +1138,18 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  int _syncSculptorLevelFromBrigade() {
+    UnitEntity? sculptor;
+    for (final unit in _tickManager.allies) {
+      if (unit.speciesId == 'ash_sculptor' || unit.id == 'ash_sculptor_01') {
+        sculptor = unit;
+        break;
+      }
+    }
+    if (sculptor == null) return 0;
+    return _crucibleSkillTreeState.syncSculptorLevelWithUnit(sculptor.level);
+  }
+
   List<String> _grantBrigadeXp(int amount) {
     final List<String> levelUps = [];
     final int cap = _castleUnitLevelCap;
@@ -1089,6 +1162,7 @@ class _AppShellState extends State<AppShell> {
       return updated;
     }).toList();
     _tickManager.updateSquads(allies: leveled);
+    _syncSculptorLevelFromBrigade();
 
     // Award 50% training XP to reserve thralls in inventory so they progress towards max level
     final reserveXp = (amount * 0.5).round();
@@ -1142,7 +1216,12 @@ class _AppShellState extends State<AppShell> {
 
       _tickManager.updateSquads(allies: sacrificedAllies);
 
-      final epicRelic = _relicService.forgeRandomRelic(rarity: RelicRarity.epic, chapter: _currentChapter, stageDepth: _completedLinearStages);
+      final epicRelic = _relicService.forgeRandomRelic(
+        rarity: RelicRarity.epic,
+        chapter: _currentChapter,
+        stageDepth: _completedLinearStages,
+        forcedSetType: RelicSetType.cinderforged,
+      );
       _markNodeCompleted(node.id);
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1276,7 +1355,74 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _onCombatVictory() {
+  void _handleInstantExtractStage(LinearCampaignStage stage) {
+    final int activeTier = _currentAscension.clamp(0, 2);
+    final diffData = CampaignDifficultyData.forTier(activeTier);
+    final int baseIchor = (stage.rewardIchor * diffData.rewardGoldOreMultiplier).round();
+    final int baseOre = (stage.rewardOre * diffData.rewardGoldOreMultiplier).round();
+    final int earnedIchor = max(15, (baseIchor * 0.25).round());
+    final int earnedOre = max(3, (baseOre * 0.20).round());
+    final double stageXpScale =
+        (1.0 + ((_currentChapter - 1) * 0.38) + (max(0, stage.stageNumber - 1) * 0.06)) *
+            diffData.rewardXpMultiplier;
+    final int baseXp = stage.isBoss ? 150 : (stage.type == CampaignNodeType.elite ? 80 : 42);
+    final int xpReward = (baseXp * stageXpScale).round();
+
+    final int preXpSculptorLevel = _crucibleSkillTreeState.sculptorLevel;
+    _grantBrigadeXp(xpReward);
+    _crucibleSkillTreeState.castleCrucibleTier = _crucibleTier;
+    _crucibleSkillTreeState.addSculptorXp(xpReward);
+    _syncSculptorLevelFromBrigade();
+    final int sculptorLevelsGained = _crucibleSkillTreeState.sculptorLevel - preXpSculptorLevel;
+
+    String? relicDrop;
+    final int roll = Random().nextInt(100);
+    if (stage.type == CampaignNodeType.elite && roll < 15) {
+      final dropRarity = (stage.stageNumber <= 5 && _currentChapter == 1)
+          ? RelicRarity.rare
+          : RelicRarity.epic;
+      relicDrop = _relicService
+          .forgeRandomRelic(rarity: dropRarity, chapter: _currentChapter, stageDepth: stage.stageNumber)
+          .displayName;
+    } else if (stage.isBoss && roll < 30) {
+      final dropRarity = (_currentChapter >= 2 || stage.stageNumber >= 9)
+          ? RelicRarity.legendary
+          : RelicRarity.epic;
+      relicDrop = _relicService
+          .forgeRandomRelic(rarity: dropRarity, chapter: _currentChapter, stageDepth: stage.stageNumber)
+          .displayName;
+    }
+
+    setState(() {
+      _totalIchor += earnedIchor;
+      _cursedOre += earnedOre;
+    });
+    _saveCurrentState();
+    GlobalAudioService().playSfx('sfx_forge', volumeMultiplier: 0.65);
+
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    final String lvSuffix = sculptorLevelsGained > 0 ? ' • +$sculptorLevelsGained★ Lv.Up!' : '';
+    final String relicSuffix = relicDrop != null ? ' • ✦ $relicDrop' : '';
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '⚡ EXTRACTED ${stage.stageCode}: +$earnedIchor Gold • +$earnedOre Ore • +$xpReward XP$lvSuffix$relicSuffix',
+          style: const TextStyle(color: Color(0xFF80CBC4), fontWeight: FontWeight.bold, fontSize: 11.5),
+        ),
+        backgroundColor: const Color(0xFF101D22),
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: Color(0xFF00E5FF), width: 1.0),
+        ),
+      ),
+    );
+  }
+
+  void _onCombatVictory({int? casualtiesOverride}) {
     final isLinearStage = _activeNode?.id.startsWith('linear_') == true;
     final String? stageCode = isLinearStage ? _activeNode!.id.replaceFirst('linear_', '') : null;
     final stageNum = _activeNode?.depth ?? 1;
@@ -1287,7 +1433,7 @@ class _AppShellState extends State<AppShell> {
         : (_activeNode == null || !_activeNode!.isVisited);
 
     // Compute star rating based on casualty count (0 casualties = 3 stars)
-    final casualties = _tickManager.allies.where((u) => !u.isAlive).length;
+    final casualties = casualtiesOverride ?? _tickManager.allies.where((u) => !u.isAlive).length;
     final int currentStarRating = casualties == 0 ? 3 : (casualties <= 1 ? 2 : 1);
 
     // 3-Star Mastery logic: Award 1 bonus Bloodline Sigil on the first time 3 stars are achieved (tracked per Difficulty Tier)!
@@ -1330,6 +1476,7 @@ class _AppShellState extends State<AppShell> {
             ? (isFirstClear ? 680 : 150)
             : (_activeNode!.type == CampaignNodeType.elite ? (isFirstClear ? 340 : 80) : (isFirstClear ? 185 : 42)));
     final int xpReward = (baseXpReward * stageXpScale).round();
+    final int preXpSculptorLevel = _crucibleSkillTreeState.sculptorLevel;
     final levelUps = _grantBrigadeXp(xpReward);
 
     final bool isDelveBattle = _activeDelveRoom != null;
@@ -1378,8 +1525,9 @@ class _AppShellState extends State<AppShell> {
       // Stage 1-1 first clear gives 250 XP to reach Lv. 2 (+1★) for the Skill Tree tutorial.
       _crucibleSkillTreeState.castleCrucibleTier = _crucibleTier;
       final int sculptorXpGain = (isStage1_1 && isFirstClear && activeTier == 0) ? max(250, xpReward) : xpReward;
-      final int oldSculptorLevel = _crucibleSkillTreeState.sculptorLevel;
-      final int sculptorLevelsGained = _crucibleSkillTreeState.addSculptorXp(sculptorXpGain);
+      _crucibleSkillTreeState.addSculptorXp(sculptorXpGain);
+      _syncSculptorLevelFromBrigade();
+      final int sculptorLevelsGained = _crucibleSkillTreeState.sculptorLevel - preXpSculptorLevel;
       final int bossMilestoneSp = (!isDelveBattle && isBossNode && isFirstClear) ? 1 : 0;
       if (bossMilestoneSp > 0) {
         _crucibleSkillTreeState.availableSkillPoints += bossMilestoneSp;
@@ -1388,7 +1536,7 @@ class _AppShellState extends State<AppShell> {
       if (sculptorLevelsGained > 0) {
         levelUps.insert(
           0,
-          'Ash Sculptor (Lv. $oldSculptorLevel➔${_crucibleSkillTreeState.sculptorLevel} • +$sculptorLevelsGained★ Skill Point${sculptorLevelsGained > 1 ? "s" : ""}!)',
+          'Ash Sculptor (Lv. $preXpSculptorLevel➔${_crucibleSkillTreeState.sculptorLevel} • +$sculptorLevelsGained★ Skill Point${sculptorLevelsGained > 1 ? "s" : ""}!)',
         );
       }
       if (bossMilestoneSp > 0) {
@@ -1461,6 +1609,7 @@ class _AppShellState extends State<AppShell> {
             rarity: dropRarity,
             chapter: _currentChapter,
             stageDepth: _completedLinearStages,
+            forcedSetType: isDelveBattle ? RelicSetType.cinderforged : null,
           );
           relicDrop = drop.displayName;
         } else if (_activeNode?.type == CampaignNodeType.boss) {
@@ -1470,6 +1619,7 @@ class _AppShellState extends State<AppShell> {
             rarity: dropRarity,
             chapter: _currentChapter,
             stageDepth: _completedLinearStages,
+            forcedSetType: isDelveBattle ? RelicSetType.cinderforged : null,
           );
           relicDrop = drop.displayName;
         }
@@ -1600,6 +1750,303 @@ class _AppShellState extends State<AppShell> {
       }
   }
 
+  Future<void> _loadClaimedBounties() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList('crucible_claimed_bounties_v1') ?? const [];
+      if (mounted) {
+        setState(() {
+          _claimedBountyIds
+            ..clear()
+            ..addAll(list);
+        });
+      }
+    } catch (_) {}
+  }
+
+  List<Map<String, dynamic>> _buildPathBounties() {
+    final int ch1Stages = _maxUnlockedChapter > 1 ? 10 : (_completedStagesByChapter[1] ?? 0);
+    final bool hasEquippedRelic = _tickManager.allies.any((u) => _relicService.getRelicsForUnit(u.id).isNotEmpty);
+    final bool hasUpgradedBuilding = _crucibleTier > 1 || _forgeTier > 1 || _hospiceTier > 1 || _spindleTier > 1;
+    final int spentSp = _crucibleSkillTreeState.totalPointsSpent;
+    return [
+      {
+        'id': 'bounty_clear_1_2',
+        'title': 'First Blood',
+        'desc': 'Clear Stage 1-2 in Ashen Perimeter',
+        'done': ch1Stages >= 2,
+        'gold': 120,
+        'ore': 20,
+        'sigils': 0,
+      },
+      {
+        'id': 'bounty_spend_sp',
+        'title': 'Crucible Awakening',
+        'desc': 'Invest 2+ SP in your Class Skill Tree ($spentSp/2)',
+        'done': spentSp >= 2,
+        'gold': 150,
+        'ore': 25,
+        'sigils': 0,
+      },
+      {
+        'id': 'bounty_equip_relic',
+        'title': 'Armed for Ash',
+        'desc': 'Equip at least 1 Relic on your Squad',
+        'done': hasEquippedRelic,
+        'gold': 180,
+        'ore': 30,
+        'sigils': 0,
+      },
+      {
+        'id': 'bounty_clear_1_5',
+        'title': 'Into the Quarry',
+        'desc': 'Clear Stage 1-5 to unlock Cursed Ore Quarry',
+        'done': ch1Stages >= 5,
+        'gold': 250,
+        'ore': 40,
+        'sigils': 0,
+      },
+      {
+        'id': 'bounty_upgrade_building',
+        'title': 'Sanctuary Architect',
+        'desc': 'Upgrade any Sanctuary Building to Tier 2+',
+        'done': hasUpgradedBuilding,
+        'gold': 300,
+        'ore': 0,
+        'sigils': 1,
+      },
+      {
+        'id': 'bounty_clear_1_10',
+        'title': 'Titan Slayer',
+        'desc': 'Defeat Chapter 1 Boss (Stage 1-10)',
+        'done': ch1Stages >= 10,
+        'gold': 500,
+        'ore': 60,
+        'sigils': 2,
+      },
+    ];
+  }
+
+  int get _claimableBountyCount {
+    int count = 0;
+    for (final b in _buildPathBounties()) {
+      if ((b['done'] as bool) && !_claimedBountyIds.contains(b['id'] as String)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  Future<void> _claimPathBounty(String id, int gold, int ore, int sigils) async {
+    if (_claimedBountyIds.contains(id)) return;
+    setState(() {
+      _claimedBountyIds.add(id);
+      _totalIchor += gold;
+      _cursedOre += ore;
+      _bloodlineSigils += sigils;
+    });
+    _saveCurrentState();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('crucible_claimed_bounties_v1', _claimedBountyIds.toList());
+    } catch (_) {}
+  }
+
+  void _showPathBountiesDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final bounties = _buildPathBounties();
+          return Dialog(
+            backgroundColor: const Color(0xFF12101A),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: Color(0xFFFFD54F), width: 1.4),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFFFFD54F), size: 22),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'PATH TO POWER BOUNTIES',
+                              style: TextStyle(color: Color(0xFFFFD54F), fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.0),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                            onPressed: () => Navigator.of(ctx).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ...bounties.map((b) {
+                        final id = b['id'] as String;
+                        final done = b['done'] as bool;
+                        final claimed = _claimedBountyIds.contains(id);
+                        final gold = b['gold'] as int;
+                        final ore = b['ore'] as int;
+                        final sigils = b['sigils'] as int;
+                        final rewardParts = <String>[
+                          if (gold > 0) '+$gold Gold',
+                          if (ore > 0) '+$ore Ore',
+                          if (sigils > 0) '+$sigils Sigil${sigils > 1 ? "s" : ""}',
+                        ];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: claimed
+                                ? const Color(0xFF101218)
+                                : (done ? const Color(0xFF122319) : const Color(0xFF171923)),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: claimed
+                                  ? Colors.white10
+                                  : (done ? const Color(0xFF69F0AE).withValues(alpha: 0.7) : Colors.white12),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                claimed ? Icons.check_circle : (done ? Icons.card_giftcard_rounded : Icons.radio_button_unchecked),
+                                color: claimed ? Colors.white38 : (done ? const Color(0xFF69F0AE) : Colors.white38),
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      b['title'] as String,
+                                      style: TextStyle(
+                                        color: claimed ? Colors.white38 : Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    Text(
+                                      b['desc'] as String,
+                                      style: TextStyle(color: claimed ? Colors.white30 : Colors.white60, fontSize: 9.2),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      rewardParts.join(' • '),
+                                      style: TextStyle(
+                                        color: claimed ? Colors.white30 : const Color(0xFFFFD54F),
+                                        fontSize: 8.8,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                onPressed: (done && !claimed)
+                                    ? () async {
+                                        await _claimPathBounty(id, gold, ore, sigils);
+                                        setDialogState(() {});
+                                      }
+                                    : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF69F0AE),
+                                  foregroundColor: Colors.black,
+                                  disabledBackgroundColor: const Color(0xFF232632),
+                                  disabledForegroundColor: Colors.white38,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                ),
+                                child: Text(
+                                  claimed ? 'CLAIMED' : (done ? 'CLAIM' : 'IN PROGRESS'),
+                                  style: const TextStyle(fontSize: 9.2, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildVictoryLootTile({
+    required IconData icon,
+    String? iconAsset,
+    required String label,
+    required String value,
+    required Color accent,
+  }) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 92),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            accent.withValues(alpha: 0.16),
+            const Color(0xFF101219),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.1),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (iconAsset != null)
+            Image.asset(
+              iconAsset,
+              width: 24,
+              height: 24,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Icon(icon, color: accent, size: 18),
+            )
+          else
+            Icon(icon, color: accent, size: 18),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              color: accent,
+              fontSize: 13.0,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 8.0,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showVictorySpoilsModal({
     required String stageTitle,
     required int stars,
@@ -1619,206 +2066,481 @@ class _AppShellState extends State<AppShell> {
     final double xpProgress = (_crucibleSkillTreeState.xpToNextLevel > 0)
         ? (_crucibleSkillTreeState.sculptorXp / _crucibleSkillTreeState.xpToNextLevel).clamp(0.0, 1.0)
         : 0.0;
+    final allies = _tickManager.allies;
+    final milestoneLines = levelUps
+        .where((line) =>
+            !line.startsWith('Ash Sculptor ') &&
+            !allies.any((u) => line.startsWith('${u.name} (')))
+        .toList();
 
     showDialog(
       context: context,
       barrierDismissible: true,
       builder: (ctx) => Dialog(
-        backgroundColor: const Color(0xFF14121C),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFFFFD54F), width: 1.5),
-        ),
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF12101A),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFFFD54F).withValues(alpha: 0.85), width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFD54F).withValues(alpha: 0.22),
+                  blurRadius: 24,
+                  spreadRadius: 1,
+                ),
+                const BoxShadow(color: Colors.black87, blurRadius: 28),
+              ],
+            ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD54F), size: 24),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  // Victory Crest & 3-Star Showcase Header
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0, -0.4),
+                        radius: 1.15,
+                        colors: [
+                          const Color(0xFF4A2511).withValues(alpha: 0.65),
+                          const Color(0xFF281216).withValues(alpha: 0.75),
+                          const Color(0xFF12101A),
+                        ],
+                      ),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+                      border: const Border(bottom: BorderSide(color: Colors.white12, width: 1)),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            const Text(
-                              'VICTORY SPOILS CLAIMED',
-                              style: TextStyle(color: Color(0xFFFFD54F), fontSize: 13.5, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Icon(
+                                stars >= 1 ? Icons.star_rounded : Icons.star_outline_rounded,
+                                color: stars >= 1 ? const Color(0xFFFFD54F) : Colors.white24,
+                                size: 30,
+                              ),
                             ),
-                            Text(
-                              stageTitle.toUpperCase(),
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w600),
+                            const SizedBox(width: 6),
+                            Container(
+                              decoration: stars >= 2
+                                  ? BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFFFFD54F).withValues(alpha: 0.35),
+                                          blurRadius: 14,
+                                        ),
+                                      ],
+                                    )
+                                  : null,
+                              child: Icon(
+                                stars >= 2 ? Icons.star_rounded : Icons.star_outline_rounded,
+                                color: stars >= 2 ? const Color(0xFFFFD54F) : Colors.white24,
+                                size: 40,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Icon(
+                                stars >= 3 ? Icons.star_rounded : Icons.star_outline_rounded,
+                                color: stars >= 3 ? const Color(0xFFFFD54F) : Colors.white24,
+                                size: 30,
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: List.generate(
-                          3,
-                          (i) => Icon(
-                            i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                            color: i < stars ? const Color(0xFFFFD54F) : Colors.white24,
-                            size: 22,
+                        const SizedBox(height: 6),
+                        const Text(
+                          'VICTORY',
+                          style: TextStyle(
+                            color: Color(0xFFFFD54F),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 3.0,
+                            shadows: [
+                              Shadow(color: Color(0x99FF8F00), blurRadius: 12),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  if (isThreeStarBonus) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2E1B0E),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFFFB74D).withValues(alpha: 0.7)),
-                      ),
-                      child: const Text(
-                        '★ FIRST 3-STAR MASTERY: +1 BONUS BLOODLINE SIGIL!',
-                        style: TextStyle(color: Color(0xFFFFD54F), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.6),
-                      ),
-                    ),
-                  ],
-                  const Divider(color: Colors.white12, height: 20),
-                  const Text('SPOILS OF WAR', style: TextStyle(color: Colors.white54, fontSize: 9.5, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _buildSculptorStatChip('GOLD', '+$goldEarned', const Color(0xFFFFD54F)),
-                      _buildSculptorStatChip('CURSED ORE', '+$oreEarned', const Color(0xFF80CBC4)),
-                      if (sigilsEarned > 0)
-                        _buildSculptorStatChip('SIGILS', '+$sigilsEarned', const Color(0xFFFF80AB)),
-                      if (earnedSkillPoints > 0)
-                        _buildSculptorStatChip('SKILL PTS', '+$earnedSkillPoints★', const Color(0xFF69F0AE)),
-                    ],
-                  ),
-                  if (relicDrop != null || recruitedUnitName != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1A2428),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF80CBC4).withValues(alpha: 0.6)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (relicDrop != null)
-                            Text('✦ RELIC FORGED: $relicDrop', style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 11, fontWeight: FontWeight.bold)),
-                          if (recruitedUnitName != null)
-                            Text('✦ VESSEL AWAKENED: $recruitedUnitName', style: const TextStyle(color: Color(0xFFFF80AB), fontSize: 11, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 2),
+                        Text(
+                          stageTitle.toUpperCase(),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.9,
+                          ),
+                        ),
+                        if (isThreeStarBonus) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2E1B0E),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFFFFD54F).withValues(alpha: 0.8)),
+                            ),
+                            child: const Text(
+                              '★ FIRST 3-STAR MASTERY: +1 BONUS BLOODLINE SIGIL!',
+                              style: TextStyle(
+                                color: Color(0xFFFFD54F),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
                         ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'SCULPTOR LV.${_crucibleSkillTreeState.sculptorLevel}  (+$sculptorXpEarned XP)',
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        '${_crucibleSkillTreeState.sculptorXp} / ${_crucibleSkillTreeState.xpToNextLevel} XP',
-                        style: const TextStyle(color: Colors.white54, fontSize: 10, fontFamily: 'monospace'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: xpProgress,
-                      minHeight: 7,
-                      backgroundColor: Colors.white10,
-                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFFB74D)),
+                      ],
                     ),
                   ),
-                  if (levelUps.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF13261C),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF69F0AE).withValues(alpha: 0.5)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: levelUps
-                            .map((line) => Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 1.5),
-                                  child: Text('⬆ $line', style: const TextStyle(color: Color(0xFF69F0AE), fontSize: 10.5, fontWeight: FontWeight.bold)),
-                                ))
-                            .toList(),
-                      ),
+
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Framed Spoils of War Loot Tiles
+                        const Text(
+                          'SPOILS OF WAR',
+                          style: TextStyle(
+                            color: Colors.white54,
+                            fontSize: 9.0,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _buildVictoryLootTile(
+                              icon: Icons.monetization_on_rounded,
+                              iconAsset: 'assets/images/icons/ui/icon_currency_gold.png',
+                              label: 'GOLD',
+                              value: '+$goldEarned',
+                              accent: const Color(0xFFFFD54F),
+                            ),
+                            _buildVictoryLootTile(
+                              icon: Icons.diamond_rounded,
+                              iconAsset: 'assets/images/icons/ui/icon_currency_ore.png',
+                              label: 'CURSED ORE',
+                              value: '+$oreEarned',
+                              accent: const Color(0xFF80CBC4),
+                            ),
+                            if (sigilsEarned > 0)
+                              _buildVictoryLootTile(
+                                icon: Icons.bloodtype_rounded,
+                                iconAsset: 'assets/images/icons/ui/icon_currency_sigil.png',
+                                label: 'SIGILS',
+                                value: '+$sigilsEarned',
+                                accent: const Color(0xFFFF80AB),
+                              ),
+                            if (earnedSkillPoints > 0)
+                              _buildVictoryLootTile(
+                                icon: Icons.auto_awesome,
+                                label: 'SKILL PTS',
+                                value: '+$earnedSkillPoints★',
+                                accent: const Color(0xFF69F0AE),
+                              ),
+                          ],
+                        ),
+
+                        if (relicDrop != null || recruitedUnitName != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  const Color(0xFF1A292E),
+                                  const Color(0xFF141824),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFF80CBC4).withValues(alpha: 0.7)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (relicDrop != null)
+                                  Text(
+                                    '✦ RELIC FORGED: $relicDrop',
+                                    style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 11, fontWeight: FontWeight.w900),
+                                  ),
+                                if (recruitedUnitName != null)
+                                  Padding(
+                                    padding: EdgeInsets.only(top: relicDrop != null ? 3 : 0),
+                                    child: Text(
+                                      '✦ VESSEL AWAKENED: $recruitedUnitName',
+                                      style: const TextStyle(color: Color(0xFFFF80AB), fontSize: 11, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        const SizedBox(height: 14),
+
+                        // Sculptor XP Card
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF181A24),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.white12),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFFFFD54F), width: 1.5),
+                                  color: Colors.black54,
+                                ),
+                                child: ClipOval(
+                                  child: Image.asset(
+                                    _crucibleSkillTreeState.activePortraitAsset,
+                                    fit: BoxFit.cover,
+                                    alignment: const Alignment(0, -0.75),
+                                    errorBuilder: (_, _, _) => const Icon(Icons.person, color: Color(0xFFFFD54F), size: 22),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          'THE ASH SCULPTOR • LV.${_crucibleSkillTreeState.sculptorLevel}/${CrucibleSkillTreeState.maxSculptorLevel}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF142B1E),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: const Color(0xFF69F0AE).withValues(alpha: 0.6), width: 0.8),
+                                          ),
+                                          child: Text(
+                                            '+$sculptorXpEarned XP',
+                                            style: const TextStyle(
+                                              color: Color(0xFF69F0AE),
+                                              fontSize: 9.0,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 5),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: Container(
+                                        height: 7,
+                                        color: Colors.white10,
+                                        alignment: Alignment.centerLeft,
+                                        child: TweenAnimationBuilder<double>(
+                                          tween: Tween<double>(begin: 0.0, end: xpProgress),
+                                          duration: const Duration(milliseconds: 650),
+                                          curve: Curves.easeOutCubic,
+                                          builder: (context, val, _) => FractionallySizedBox(
+                                            widthFactor: val.clamp(0.0, 1.0),
+                                            child: Container(
+                                              decoration: const BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  colors: [Color(0xFFFF8F00), Color(0xFFFFD54F)],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      _crucibleSkillTreeState.sculptorLevel >= CrucibleSkillTreeState.maxSculptorLevel
+                                          ? 'MAX LEVEL REACHED'
+                                          : '${_crucibleSkillTreeState.sculptorXp} / ${_crucibleSkillTreeState.xpToNextLevel} XP',
+                                      style: const TextStyle(
+                                        color: Colors.white54,
+                                        fontSize: 9.0,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Squad Level-Up / Active Roster Strip
+                        if (allies.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: allies.map((u) {
+                              final didLevelUp = levelUps.any((l) => l.startsWith('${u.name} ('));
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: didLevelUp ? const Color(0xFF13261C) : const Color(0xFF181A22),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: didLevelUp ? const Color(0xFF69F0AE).withValues(alpha: 0.7) : Colors.white12,
+                                    width: 0.9,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '${u.name} • LV.${u.level}',
+                                      style: TextStyle(
+                                        color: didLevelUp ? Colors.white : Colors.white70,
+                                        fontSize: 9.0,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    if (didLevelUp) ...[
+                                      const SizedBox(width: 5),
+                                      const Text(
+                                        '▲ LV UP',
+                                        style: TextStyle(
+                                          color: Color(0xFF69F0AE),
+                                          fontSize: 8.2,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+
+                        if (milestoneLines.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF13261C),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFF69F0AE).withValues(alpha: 0.55)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: milestoneLines
+                                  .map(
+                                    (line) => Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 1.5),
+                                      child: Text(
+                                        '⬆ $line',
+                                        style: const TextStyle(color: Color(0xFF69F0AE), fontSize: 10.0, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+                        ],
+
+                        const SizedBox(height: 16),
+
+                        // Action Footer
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: const Text(
+                                'CAMPAIGN MAP',
+                                style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, fontSize: 11),
+                              ),
+                            ),
+                            if (showFirstSummonNudge)
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2E1418),
+                                  foregroundColor: const Color(0xFFFF8A80),
+                                  side: const BorderSide(color: Color(0xFFE53935)),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(ctx).pop();
+                                  _handleOpenSummoning();
+                                },
+                                icon: const Icon(Icons.auto_awesome, size: 15),
+                                label: const Text('SUMMON 1ST ALLY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                              )
+                            else if (earnedSkillPoints > 0 || _crucibleSkillTreeState.availableSkillPoints > 0)
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF69F0AE),
+                                  side: const BorderSide(color: Color(0xFF69F0AE)),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(ctx).pop();
+                                  _openOutOfBattleSkillTree();
+                                },
+                                icon: const Icon(Icons.account_tree_rounded, size: 14),
+                                label: Text(
+                                  'SKILL TREE (${_crucibleSkillTreeState.availableSkillPoints}★)',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                            if (nextLinearChapter != null && nextLinearStageNum != null)
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFFFD54F),
+                                  foregroundColor: Colors.black,
+                                ),
+                                onPressed: () {
+                                  Navigator.of(ctx).pop();
+                                  _launchLinearCampaignStage(nextLinearChapter, nextLinearStageNum);
+                                },
+                                icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                                label: Text(
+                                  'NEXT STAGE ($nextLinearChapter-$nextLinearStageNum) →',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 18),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('CAMPAIGN MAP', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, fontSize: 11)),
-                      ),
-                      if (showFirstSummonNudge)
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2E1418),
-                            foregroundColor: const Color(0xFFFF8A80),
-                            side: const BorderSide(color: Color(0xFFE53935)),
-                          ),
-                          onPressed: () {
-                            Navigator.of(ctx).pop();
-                            _handleOpenSummoning();
-                          },
-                          icon: const Icon(Icons.auto_awesome, size: 15),
-                          label: const Text('SUMMON 1ST ALLY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                        )
-                      else if (earnedSkillPoints > 0)
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF69F0AE),
-                            side: const BorderSide(color: Color(0xFF69F0AE)),
-                          ),
-                          onPressed: () {
-                            Navigator.of(ctx).pop();
-                            _openOutOfBattleSkillTree();
-                          },
-                          icon: const Icon(Icons.account_tree_rounded, size: 14),
-                          label: const Text('SKILL TREE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                        ),
-                      if (nextLinearChapter != null && nextLinearStageNum != null)
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFFD54F),
-                            foregroundColor: Colors.black,
-                          ),
-                          onPressed: () {
-                            Navigator.of(ctx).pop();
-                            _launchLinearCampaignStage(nextLinearChapter, nextLinearStageNum);
-                          },
-                          icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                          label: Text(
-                            'NEXT STAGE ($nextLinearChapter-$nextLinearStageNum) →',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-                          ),
-                        ),
-                    ],
                   ),
                 ],
               ),
@@ -2138,6 +2860,7 @@ class _AppShellState extends State<AppShell> {
 
     UnitEntity? updatedUnit;
     bool wasRarityPromotion = false;
+    int syncedSkillPoints = 0;
 
     // 1. Check active squad
     final int cap = _castleUnitLevelCap;
@@ -2160,6 +2883,7 @@ class _AppShellState extends State<AppShell> {
       final newAllies = List<UnitEntity>.from(_tickManager.allies);
       newAllies[allyIndex] = leveled;
       _tickManager.updateSquads(allies: newAllies);
+      syncedSkillPoints = _syncSculptorLevelFromBrigade();
     } else {
       // 2. Check reserve inventory
       final invIndex = _inventory.indexWhere((u) => u.id == unitId);
@@ -2195,7 +2919,7 @@ class _AppShellState extends State<AppShell> {
                 ? '★ RARITY CONSECRATED: ${updatedUnit.name} ascended to ${updatedUnit.rarity.displayName.toUpperCase()} (+15% HP/ATK, +12% DEF)!'
                 : (updatedUnit.isMaxLevel
                     ? '👑 ${updatedUnit.name} reached MAX LEVEL ${updatedUnit.maxLevel}! 10% Inheritance Unlocked!'
-                    : '✦ ${updatedUnit.name} infused with $xpAmount XP (Lv. ${updatedUnit.level}/${updatedUnit.maxLevel})!'),
+                    : '✦ ${updatedUnit.name} infused with $xpAmount XP (Lv. ${updatedUnit.level}/${updatedUnit.maxLevel})${syncedSkillPoints > 0 ? ' • +$syncedSkillPoints★ SP!' : ''}!'),
           ),
           backgroundColor: wasRarityPromotion
               ? Color(updatedUnit.rarity.borderHexColor)
@@ -2329,6 +3053,7 @@ class _AppShellState extends State<AppShell> {
         final updatedAllies = List<UnitEntity>.from(_tickManager.allies);
         updatedAllies[allyIdx] = updatedUnit;
         _tickManager.updateSquads(allies: updatedAllies);
+        _syncSculptorLevelFromBrigade();
       }
       final invIdx = _inventory.indexWhere((u) => u.id == updatedUnit.id);
       if (invIdx != -1) {
@@ -2388,19 +3113,19 @@ class _AppShellState extends State<AppShell> {
       enemies = StarterBrigades.createSkirmishEnemiesForChapter(room.floor.clamp(1, 3));
     }
 
-    // Smooth Tower floor scaling above Floor 1
-    if (room.floor > 1) {
-      final double floorScale = 1.0 + (room.floor - 1) * 0.16;
-      enemies = enemies.map((e) {
-        final scaledHp = (e.maxHp * floorScale).round();
-        return e.copyWith(
-          maxHp: scaledHp,
-          currentHp: scaledHp,
-          attack: (e.attack * (1.0 + (room.floor - 1) * 0.12)).round(),
-          defense: (e.defense * (1.0 + (room.floor - 1) * 0.10)).round(),
-        );
-      }).toList();
-    }
+    // Competitive Catacomb Delve scaling across all floors (so F1+ enemies challenge upgraded Sculptors)
+    final double hpMult = 1.45 + (room.floor - 1) * 0.25;
+    final double atkMult = 1.30 + (room.floor - 1) * 0.18;
+    final double defMult = 1.15 + (room.floor - 1) * 0.12;
+    enemies = enemies.map((e) {
+      final scaledHp = (e.maxHp * hpMult).round();
+      return e.copyWith(
+        maxHp: scaledHp,
+        currentHp: scaledHp,
+        attack: (e.attack * atkMult).round(),
+        defense: (e.defense * defMult).round(),
+      );
+    }).toList();
 
     final delveNode = CampaignNode(
       id: 'delve_${room.id}',
@@ -2700,7 +3425,9 @@ class _AppShellState extends State<AppShell> {
   }
 
   SpatialCombatEngine _createPreviewSpatialEngine() {
+    final int squadCap = (_hospiceTier >= 2 || _maxUnlockedChapter > 1 || _clearedGauntletTrials.isNotEmpty) ? 3 : 2;
     return SpatialCombatEngine(
+      maxDeployableUnits: squadCap,
       initialPlayerEntities: _tickManager.allies,
       initialEnemyEntities: _tickManager.enemies,
       relicService: _relicService,
@@ -2926,6 +3653,80 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  void _showQuickResetDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF13141E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: const Color(0xFFFFB74D).withValues(alpha: 0.65), width: 1.4),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.restart_alt_rounded, color: Color(0xFFFFB74D), size: 22),
+            SizedBox(width: 8),
+            Text(
+              'CLIENT & SAVE RESET',
+              style: TextStyle(
+                fontFamily: 'serif',
+                color: Color(0xFFFFD54F),
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.0,
+              ),
+            ),
+          ],
+        ),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Choose whether to clear cached web files without losing progress, or wipe your local save to start a fresh campaign.',
+              style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('CANCEL', style: TextStyle(color: Colors.white54)),
+          ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF00E5FF),
+              side: const BorderSide(color: Color(0xFF00E5FF)),
+            ),
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('RELOAD LATEST BUILD (KEEP SAVE)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              final reloaded = PlatformFullscreen.hardReloadApp();
+              if (!reloaded && mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Hard reload is only needed in web browsers.')),
+                );
+              }
+            },
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB3261E),
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.delete_forever_rounded, size: 16),
+            label: const Text('RESET SAVE TO PROLOGUE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _resetToFreshPrologue();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final allPlayerUnits = [
@@ -2945,10 +3746,100 @@ class _AppShellState extends State<AppShell> {
         child: Column(
           children: [
             if (_currentIndex != 1 && MediaQuery.of(context).size.height >= 480)
-              FtueGuidanceBanner(
-                ftueService: _ftueService,
-                onLaunchStageAction: _handleLaunchFtueStageAction,
-                onReplayAwakening: _showAwakeningDialog,
+              Row(
+                children: [
+                  Expanded(
+                    child: FtueGuidanceBanner(
+                      ftueService: _ftueService,
+                      onLaunchStageAction: _handleLaunchFtueStageAction,
+                      onReplayAwakening: _showAwakeningDialog,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Tooltip(
+                      message: 'Reload Latest Build or Reset Save to Prologue',
+                      child: InkWell(
+                        onTap: _showQuickResetDialog,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1B1514),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFFFB74D).withValues(alpha: 0.7),
+                              width: 1.1,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.restart_alt_rounded, color: Color(0xFFFFB74D), size: 15),
+                              SizedBox(width: 4),
+                              Text(
+                                'RESET',
+                                style: TextStyle(
+                                  color: Color(0xFFFFB74D),
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Tooltip(
+                      message: 'Enter or Exit Fullscreen (Esc)',
+                      child: InkWell(
+                        onTap: () {
+                          final supported = PlatformFullscreen.toggleFullscreen();
+                          if (!supported && mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Fullscreen toggle is unavailable in this browser tab.'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF15151D),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFF00E5FF).withValues(alpha: 0.65),
+                              width: 1.1,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.fullscreen_rounded, color: Color(0xFF00E5FF), size: 15),
+                              SizedBox(width: 4),
+                              Text(
+                                'FULLSCREEN',
+                                style: TextStyle(
+                                  color: Color(0xFF00E5FF),
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             Expanded(
               child: IndexedStack(
@@ -2964,6 +3855,10 @@ class _AppShellState extends State<AppShell> {
                     activeBoons: _activeExpeditionBoons,
                     onOpenEndgameGauntlet: _handleOpenEndgameGauntlet,
                     onOpenCatacombDelves: _openCatacombDelveSheet,
+                    onLaunchOreQuarryTrial: _launchOreQuarryTrial,
+                    hasAffordableBuildingUpgrade: _hasAffordableBuildingUpgrade,
+                    claimableBountyCount: _claimableBountyCount,
+                    onOpenBounties: _showPathBountiesDialog,
                     onLaunchGorgorothBoss: _launchGorgorothBossTrial,
                     onLaunchMvpSkirmish: _launchGorgorothBossTrial,
                     currentChapter: _currentChapter,
@@ -2989,6 +3884,8 @@ class _AppShellState extends State<AppShell> {
                     },
                     completedLinearStages: _completedLinearStages,
                     stageStars: _stageStarsForActiveTier,
+                    availableSkillPoints: _crucibleSkillTreeState.availableSkillPoints,
+                    onSweepStage: _handleInstantExtractStage,
                   ),
                   // Tab 1: Tactical Arena (Spatial Battlefield)
                   SpatialBattleScreen(
@@ -3019,10 +3916,11 @@ class _AppShellState extends State<AppShell> {
                     encounterTitle: _activeNode?.name ?? 'Skirmish Encounter',
                     backdropAsset: _activeNode?.customBackgroundAsset ?? 'assets/images/backgrounds/battlefield_ashen_plains.png',
                     isBossEncounter: _activeNode?.type == CampaignNodeType.boss || _activeNode?.id == 'gorgoroth_boss_arena' || _activeNode == null,
+                    allowBossTrialSwitcher: _activeNode?.id == 'gorgoroth_boss_arena' || _activeNode == null,
                     maxDeployableUnits: (_hospiceTier >= 2 || _maxUnlockedChapter > 1 || _clearedGauntletTrials.isNotEmpty) ? 3 : 2,
                     spindleTier: _spindleTier,
-                    onVictory: () {
-                      _onCombatVictory();
+                    onVictoryWithCasualties: (casualties) {
+                      _onCombatVictory(casualtiesOverride: casualties);
                     },
                     onDefeat: () {
                       _onCombatDefeat();

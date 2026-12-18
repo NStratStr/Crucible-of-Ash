@@ -268,7 +268,11 @@ class UnitEntity {
   }
 
   String get effectiveAvatarAsset {
-    if (customAvatarAsset != null) return customAvatarAsset!;
+    if (customAvatarAsset != null &&
+        customAvatarAsset!.isNotEmpty &&
+        !customAvatarAsset!.contains('iron_arbalest.png')) {
+      return customAvatarAsset!;
+    }
     // Commander: Lord Vladislav (Generational Evolution: G1, G3, G6)
     if (id.contains('vladislav') || speciesId.contains('vladislav') || name.contains('Vladislav')) {
       if (generation >= 6) {
@@ -311,6 +315,19 @@ class UnitEntity {
         return 'assets/images/Crypt Stalkers/CRY-05-SUP-G3 Saunguine Priestess.png';
       }
       return 'assets/images/occultist_base.png';
+    }
+
+    if (speciesId.contains('cinder_witch')) {
+      return 'assets/images/cinder_witch.png';
+    }
+    if (speciesId.contains('slag_bomber') || name.contains('Slag Bombardier')) {
+      return 'assets/images/slag_bomber.png';
+    }
+    if (speciesId.contains('bone_reaper') || name.contains('Ossuary Reaper')) {
+      return 'assets/images/bone_reaper.png';
+    }
+    if (speciesId.contains('ash_colossus')) {
+      return 'assets/images/ash_colossus.png';
     }
 
     // Primordial Boss / Titan / Colossus

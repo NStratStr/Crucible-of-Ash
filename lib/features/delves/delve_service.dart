@@ -11,6 +11,8 @@ class DelveService extends ChangeNotifier {
 
   int currentFloor = 1;
   int maxFloorReached = 1;
+  int bestFloorCleared = 0;
+  int totalExtractions = 0;
   int torchlight = 100; // 0 to 100
   int cryptKeys = 2; // Keys available for Vault of Antiquities
 
@@ -410,6 +412,7 @@ class DelveService extends ChangeNotifier {
 
   /// Descend deeper to Floor X+1
   void descendNextFloor() {
+    bestFloorCleared = max(bestFloorCleared, currentFloor);
     currentFloor++;
     maxFloorReached = max(maxFloorReached, currentFloor);
     torchlight = min(100, torchlight + 20); // Small kindle on new floor
@@ -423,6 +426,8 @@ class DelveService extends ChangeNotifier {
   Map<String, int> extractRun() {
     isRunActive = false;
     isExtracted = true;
+    bestFloorCleared = max(bestFloorCleared, currentFloor);
+    totalExtractions++;
     final spoils = {
       'ichor': accumulatedIchor,
       'ore': accumulatedOre,

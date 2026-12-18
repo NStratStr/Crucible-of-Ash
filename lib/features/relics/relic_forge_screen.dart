@@ -358,6 +358,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                     bonuses.bonusArmorPenetration > 0 ||
                     bonuses.bonusUltimateCharge > 0 ||
                     bonuses.bonusUltimateDamage > 0 ||
+                    bonuses.bonusDebuffAccuracy > 0 ||
                     bonuses.bonusLifesteal > 0) ...[
                   const SizedBox(height: 6),
                   const Divider(color: Colors.white12, height: 1),
@@ -411,28 +412,89 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
             ),
           ),
 
-          // Active Set Bonuses Banner
-          if (bonuses.activeSetBonuses.isNotEmpty)
+          // Active Set Bonuses & Branch Synergy Summary
+          if (bonuses.activeSetBonuses.isNotEmpty ||
+              bonuses.bonusLifesteal > 0 ||
+              bonuses.bonusDebuffAccuracy > 0 ||
+              bonuses.bonusCritDamage > 0 ||
+              bonuses.bonusUltimateDamage > 0)
             Container(
               margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFF2E7D32).withValues(alpha: 0.2),
+                color: bonuses.activeSetBonuses.isNotEmpty
+                    ? const Color(0xFF2E7D32).withValues(alpha: 0.2)
+                    : const Color(0xFF1A1E29),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF2E7D32), width: 1),
+                border: Border.all(
+                  color: bonuses.activeSetBonuses.isNotEmpty
+                      ? const Color(0xFF2E7D32)
+                      : Colors.white12,
+                  width: 1,
+                ),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.flash_on, size: 14, color: Color(0xFF81C784)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'ACTIVE SYNERGY: ${bonuses.activeSetBonuses.map((s) => RelicEntity.setName(s)).join(" • ")} '
-                      '(${bonuses.activeSetBonuses.map((s) => RelicEntity.setBonusDescription(s)).join("; ")})',
-                      style: const TextStyle(color: Color(0xFF81C784), fontSize: 9.5, fontWeight: FontWeight.bold),
-                      overflow: TextOverflow.ellipsis,
+                  if (bonuses.activeSetBonuses.isNotEmpty)
+                    Row(
+                      children: [
+                        const Icon(Icons.flash_on, size: 14, color: Color(0xFF81C784)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'ACTIVE SYNERGY: ${bonuses.activeSetBonuses.map((s) => RelicEntity.setName(s)).join(" • ")} '
+                            '(${bonuses.activeSetBonuses.map((s) => RelicEntity.setBonusDescription(s)).join("; ")})',
+                            style: const TextStyle(color: Color(0xFF81C784), fontSize: 9.5, fontWeight: FontWeight.bold),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  if (bonuses.bonusLifesteal > 0 ||
+                      bonuses.bonusDebuffAccuracy > 0 ||
+                      bonuses.bonusCritDamage > 0 ||
+                      bonuses.bonusUltimateDamage > 0 ||
+                      bonuses.activeSetBonuses.isNotEmpty) ...[
+                    if (bonuses.activeSetBonuses.isNotEmpty) const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (bonuses.bonusLifesteal > 0 || bonuses.activeSetBonuses.contains(RelicSetType.bloodleech) || bonuses.activeSetBonuses.contains(RelicSetType.soulbinder))
+                          _buildSpecialAffixBadge(
+                            label: 'BLOOD TREE SYNERGY',
+                            val: '+${(bonuses.bonusLifesteal * 100).toStringAsFixed(0)}% Leech',
+                            color: const Color(0xFFFF5252),
+                          ),
+                        if (bonuses.bonusDebuffAccuracy > 0 || bonuses.activeSetBonuses.contains(RelicSetType.blightweaver) || bonuses.activeSetBonuses.contains(RelicSetType.hexseeker))
+                          _buildSpecialAffixBadge(
+                            label: 'PLAGUE TREE SYNERGY',
+                            val: '+${(bonuses.bonusDebuffAccuracy * 100).toStringAsFixed(0)}% Acc',
+                            color: const Color(0xFF69F0AE),
+                          ),
+                        if (bonuses.bonusCritDamage > 0 || bonuses.bonusUltimateDamage > 0 || bonuses.activeSetBonuses.contains(RelicSetType.executioner) || bonuses.activeSetBonuses.contains(RelicSetType.cataclysm))
+                          _buildSpecialAffixBadge(
+                            label: 'EMBER TREE SYNERGY',
+                            val: '+${((bonuses.bonusCritDamage + bonuses.bonusUltimateDamage) * 100).toStringAsFixed(0)}% Burst',
+                            color: const Color(0xFFFF9100),
+                          ),
+                        if (bonuses.bonusDefense > 0 || bonuses.activeSetBonuses.contains(RelicSetType.ironclad) || bonuses.activeSetBonuses.contains(RelicSetType.dreadnought))
+                          _buildSpecialAffixBadge(
+                            label: 'OSSUARY SYNERGY',
+                            val: '+${bonuses.bonusDefense} Arm',
+                            color: const Color(0xFFCE93D8),
+                          ),
+                        if (bonuses.bonusCinderPerAttack > 0 || bonuses.activeSetBonuses.contains(RelicSetType.cinderforged))
+                          _buildSpecialAffixBadge(
+                            label: 'CINDERFORGED',
+                            val: '+${bonuses.bonusCinderPerAttack} Cinder/Atk',
+                            color: const Color(0xFFFF6D00),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -471,6 +533,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                 _buildSetFilterChip('BLIGHT (4)', RelicSetType.blightweaver, const Color(0xFF66BB6A)),
                 _buildSetFilterChip('DREAD (4)', RelicSetType.dreadnought, const Color(0xFF7E57C2)),
                 _buildSetFilterChip('CATACLYSM (4)', RelicSetType.cataclysm, const Color(0xFFFF5252)),
+                _buildSetFilterChip('CINDER (2/4)', RelicSetType.cinderforged, const Color(0xFFFF6D00)),
               ],
             ),
           ),

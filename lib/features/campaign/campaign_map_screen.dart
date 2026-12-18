@@ -193,6 +193,10 @@ class CampaignMapScreen extends StatefulWidget {
   final int bloodlineSigils;
   final VoidCallback? onOpenEndgameGauntlet;
   final VoidCallback? onOpenCatacombDelves;
+  final VoidCallback? onLaunchOreQuarryTrial;
+  final bool hasAffordableBuildingUpgrade;
+  final int claimableBountyCount;
+  final VoidCallback? onOpenBounties;
   final VoidCallback? onLaunchMvpSkirmish;
   final VoidCallback? onLaunchGorgorothBoss;
   final VoidCallback? onOpenHome;
@@ -209,6 +213,8 @@ class CampaignMapScreen extends StatefulWidget {
   final CampaignViewMode initialViewMode;
   final int completedLinearStages;
   final Map<String, int> stageStars;
+  final int availableSkillPoints;
+  final ValueChanged<LinearCampaignStage>? onSweepStage;
 
   const CampaignMapScreen({
     super.key,
@@ -219,6 +225,10 @@ class CampaignMapScreen extends StatefulWidget {
     this.bloodlineSigils = 0,
     this.onOpenEndgameGauntlet,
     this.onOpenCatacombDelves,
+    this.onLaunchOreQuarryTrial,
+    this.hasAffordableBuildingUpgrade = false,
+    this.claimableBountyCount = 0,
+    this.onOpenBounties,
     this.onLaunchMvpSkirmish,
     this.onLaunchGorgorothBoss,
     this.onOpenHome,
@@ -235,6 +245,8 @@ class CampaignMapScreen extends StatefulWidget {
     this.initialViewMode = CampaignViewMode.linearLadder,
     this.completedLinearStages = 0,
     this.stageStars = const {},
+    this.availableSkillPoints = 0,
+    this.onSweepStage,
   });
 
   static String chapterTitle(int ch) {
@@ -570,7 +582,12 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 12),
+                  Image.asset(
+                    'assets/images/icons/ui/icon_currency_gold.png',
+                    width: 15,
+                    height: 15,
+                    errorBuilder: (_, _, _) => const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 12),
+                  ),
                   const SizedBox(width: 3),
                   Text(
                     '${widget.totalIchor}',
@@ -583,7 +600,12 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 12),
+                  Image.asset(
+                    'assets/images/icons/ui/icon_currency_ore.png',
+                    width: 15,
+                    height: 15,
+                    errorBuilder: (_, _, _) => const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 12),
+                  ),
                   const SizedBox(width: 3),
                   Text(
                     '${widget.cursedOre}',
@@ -596,7 +618,12 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Icons.military_tech, color: Color(0xFFFF80AB), size: 12),
+                  Image.asset(
+                    'assets/images/icons/ui/icon_currency_sigil.png',
+                    width: 15,
+                    height: 15,
+                    errorBuilder: (_, _, _) => const Icon(Icons.military_tech, color: Color(0xFFFF80AB), size: 12),
+                  ),
                   const SizedBox(width: 3),
                   Text(
                     '${widget.bloodlineSigils}',
@@ -631,6 +658,8 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
           if ((widget.onLaunchGorgorothBoss != null || widget.onLaunchMvpSkirmish != null) &&
               MediaQuery.of(context).size.height >= 520)
             _buildMvpSkirmishBanner(),
+          if (MediaQuery.of(context).size.height >= 360)
+            _buildPathToPowerStrip(context),
           Expanded(
             child: _viewMode == CampaignViewMode.linearLadder
                 ? _buildLinearCampaignView(context, theme)
@@ -730,8 +759,45 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
     );
   }
 
+  CampaignNode _buildLinearStageNode(
+    LinearCampaignStage stage, {
+    required bool isUnlocked,
+    required bool isCompleted,
+    required bool isCurrent,
+  }) {
+    return CampaignNode(
+      id: 'linear_${stage.stageCode}',
+      depth: stage.stageNumber,
+      verticalRatio: 0.5,
+      type: stage.type,
+      name: stage.name,
+      description: stage.description,
+      nextNodeIds: const [],
+      rewardIchor: stage.rewardIchor,
+      rewardOre: stage.rewardOre,
+      rewardSigils: stage.rewardSigils,
+      isCurrent: isCurrent,
+      isReachable: isUnlocked,
+      isVisited: isCompleted,
+      hazard: stage.hazard,
+      customThumbnailAsset: stage.thumbnailAsset,
+      customBackgroundAsset: stage.backgroundAsset,
+      scoutedAffinities: stage.enemyAffinities,
+    );
+  }
+
   Widget _buildLinearCampaignView(BuildContext context, ChapterTheme theme) {
     final stages = LinearCampaignStage.getStagesForChapter(widget.currentChapter);
+    int totalChapterStars = 0;
+    for (final s in stages) {
+      if (s.stageNumber <= _completedLinearStages) {
+        totalChapterStars += (widget.stageStars[s.stageCode] ?? 3).clamp(0, 3);
+      }
+    }
+    final LinearCampaignStage? nextPlayableStage =
+        (_completedLinearStages >= 0 && _completedLinearStages < stages.length)
+            ? stages[_completedLinearStages]
+            : null;
 
     return Stack(
       children: [
@@ -816,6 +882,24 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF241B0D),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: const Color(0xFFFFD54F).withValues(alpha: 0.65), width: 0.8),
+                          ),
+                          child: Text(
+                            '★ $totalChapterStars/${stages.length * 3}',
+                            style: const TextStyle(
+                              color: Color(0xFFFFD54F),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Align(
@@ -825,18 +909,56 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  if (nextPlayableStage != null) ...[
+                                    ElevatedButton.icon(
+                                      onPressed: () {
+                                        _scrollToActiveStage(animate: true);
+                                        widget.onSelectNode(
+                                          _buildLinearStageNode(
+                                            nextPlayableStage,
+                                            isUnlocked: true,
+                                            isCompleted: false,
+                                            isCurrent: true,
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.play_arrow_rounded, size: 14),
+                                      label: Text(
+                                        'PLAY ${nextPlayableStage.stageCode}',
+                                        style: const TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.4),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFFFFD54F),
+                                        foregroundColor: Colors.black,
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
                                   if (widget.onOpenSculptorStatus != null) ...[
                                     ElevatedButton.icon(
                                       onPressed: widget.onOpenSculptorStatus,
                                       icon: const Icon(Icons.account_tree_rounded, size: 13),
-                                      label: const Text('SKILLS & UPGRADES', style: TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.4)),
+                                      label: Text(
+                                        widget.availableSkillPoints > 0
+                                            ? 'SKILLS (${widget.availableSkillPoints}★)'
+                                            : 'SKILLS & UPGRADES',
+                                        style: const TextStyle(fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.4),
+                                      ),
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF162B20),
+                                        backgroundColor: widget.availableSkillPoints > 0
+                                            ? const Color(0xFF1A3A28)
+                                            : const Color(0xFF162B20),
                                         foregroundColor: const Color(0xFF69F0AE),
                                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                                         minimumSize: Size.zero,
                                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        side: const BorderSide(color: Color(0xFF69F0AE), width: 1.0),
+                                        side: BorderSide(
+                                          color: const Color(0xFF69F0AE),
+                                          width: widget.availableSkillPoints > 0 ? 1.5 : 1.0,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -899,44 +1021,85 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                     ),
                   ),
 
-              // Horizontal Stages ListView
+              // Responsive Stage Cards: 5x2 Grid on wide/fullscreen desktop, capped Horizontal Rail on compact screens
               Expanded(
-                child: RawScrollbar(
-                  controller: _linearStagesScrollController,
-                  thumbVisibility: true,
-                  thickness: 6,
-                  radius: const Radius.circular(3),
-                  thumbColor: const Color(0xFFE5A93C).withValues(alpha: 0.55),
-                  child: ListView.separated(
-                    controller: _linearStagesScrollController,
-                    scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.only(
-                      left: mqPad.left + 18,
-                      right: mqPad.right + 20,
-                      top: MediaQuery.of(context).size.height < 520 ? 6 : 16,
-                      bottom: MediaQuery.of(context).size.height < 520 ? 6 : 16,
-                    ),
-                    itemCount: stages.length,
-                  separatorBuilder: (_, __) => Center(
-                    child: Container(
-                      width: 24,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE5A93C).withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  itemBuilder: (context, index) {
-                    final stage = stages[index];
-                    final isUnlocked = stage.stageNumber <= (_completedLinearStages + 1);
-                    final isCompleted = stage.stageNumber <= _completedLinearStages;
-                    final isCurrent = stage.stageNumber == (_completedLinearStages + 1);
+                child: LayoutBuilder(
+                  builder: (context, stageAreaConstraints) {
+                    if (stageAreaConstraints.maxWidth >= 1040 && stageAreaConstraints.maxHeight >= 460) {
+                      final double cardExtent = ((stageAreaConstraints.maxHeight - 36) / 2).clamp(210.0, 275.0);
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(mqPad.left + 16, 10, mqPad.right + 16, 10),
+                        child: GridView.builder(
+                          itemCount: stages.length,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 5,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            mainAxisExtent: cardExtent,
+                          ),
+                          itemBuilder: (context, index) {
+                            final stage = stages[index];
+                            final isUnlocked = stage.stageNumber <= (_completedLinearStages + 1);
+                            final isCompleted = stage.stageNumber <= _completedLinearStages;
+                            final isCurrent = stage.stageNumber == (_completedLinearStages + 1);
+                            return _buildStageCard(
+                              context,
+                              stage,
+                              isUnlocked,
+                              isCompleted,
+                              isCurrent,
+                              theme,
+                              fillWidth: true,
+                            );
+                          },
+                        ),
+                      );
+                    }
 
-                    return _buildStageCard(context, stage, isUnlocked, isCompleted, isCurrent, theme);
+                    final double railHeight = stageAreaConstraints.maxHeight.clamp(190.0, 330.0);
+                    return Center(
+                      child: SizedBox(
+                        height: railHeight,
+                        child: RawScrollbar(
+                          controller: _linearStagesScrollController,
+                          thumbVisibility: true,
+                          thickness: 6,
+                          radius: const Radius.circular(3),
+                          thumbColor: const Color(0xFFE5A93C).withValues(alpha: 0.55),
+                          child: ListView.separated(
+                            controller: _linearStagesScrollController,
+                            scrollDirection: Axis.horizontal,
+                            padding: EdgeInsets.only(
+                              left: mqPad.left + 18,
+                              right: mqPad.right + 20,
+                              top: MediaQuery.of(context).size.height < 520 ? 6 : 12,
+                              bottom: MediaQuery.of(context).size.height < 520 ? 6 : 12,
+                            ),
+                            itemCount: stages.length,
+                            separatorBuilder: (_, __) => Center(
+                              child: Container(
+                                width: 24,
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE5A93C).withValues(alpha: 0.5),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                            itemBuilder: (context, index) {
+                              final stage = stages[index];
+                              final isUnlocked = stage.stageNumber <= (_completedLinearStages + 1);
+                              final isCompleted = stage.stageNumber <= _completedLinearStages;
+                              final isCurrent = stage.stageNumber == (_completedLinearStages + 1);
+
+                              return _buildStageCard(context, stage, isUnlocked, isCompleted, isCurrent, theme);
+                            },
+                          ),
+                        ),
+                      ),
+                    );
                   },
                 ),
-              ),
               ),
             ],
           );
@@ -953,8 +1116,10 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
     bool isUnlocked,
     bool isCompleted,
     bool isCurrent,
-    ChapterTheme theme,
-  ) {
+    ChapterTheme theme, {
+    bool fillWidth = false,
+  }) {
+    final int starsEarned = isCompleted ? (widget.stageStars[stage.stageCode] ?? 3).clamp(0, 3) : 0;
     Color borderColor = const Color(0xFF2B2B38);
     if (stage.isBoss) {
       borderColor = const Color(0xFFE5A93C);
@@ -964,27 +1129,43 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
       borderColor = const Color(0xFF4CAF50);
     }
 
-    return Container(
-      width: 220,
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF14141E).withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: borderColor,
-          width: isCurrent || stage.isBoss ? 2.0 : 1.0,
+    void launchThisStage() {
+      if (!isUnlocked) return;
+      widget.onSelectNode(
+        _buildLinearStageNode(
+          stage,
+          isUnlocked: isUnlocked,
+          isCompleted: isCompleted,
+          isCurrent: isCurrent,
         ),
-        boxShadow: isCurrent
-            ? [
-                BoxShadow(
-                  color: const Color(0xFFB3261E).withValues(alpha: 0.45),
-                  blurRadius: 10,
-                  spreadRadius: 1.5,
-                ),
-              ]
-            : null,
-      ),
-      child: ClipRRect(
+      );
+    }
+
+    return MouseRegion(
+      cursor: isUnlocked ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: GestureDetector(
+        onTap: isUnlocked ? launchThisStage : null,
+        child: Container(
+          width: fillWidth ? null : 220,
+          margin: fillWidth ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF14141E).withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: borderColor,
+              width: isCurrent || stage.isBoss ? 2.0 : 1.0,
+            ),
+            boxShadow: isCurrent
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFFB3261E).withValues(alpha: 0.45),
+                      blurRadius: 10,
+                      spreadRadius: 1.5,
+                    ),
+                  ]
+                : null,
+          ),
+          child: ClipRRect(
         borderRadius: BorderRadius.circular(11),
         child: LayoutBuilder(
           builder: (context, cardConstraints) {
@@ -1051,7 +1232,6 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: List.generate(3, (starIdx) {
-                            final starsEarned = widget.stageStars[stage.stageCode] ?? (isCompleted ? 3 : 0);
                             final filled = starIdx < starsEarned;
                             return Icon(
                               filled ? Icons.star : Icons.star_border,
@@ -1115,6 +1295,66 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (!isCompactCard &&
+                        (stage.type == CampaignNodeType.elite || stage.hazard != CampaignHazardType.none)) ...[
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 2,
+                        children: [
+                          if (stage.type == CampaignNodeType.elite)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2B1638),
+                                borderRadius: BorderRadius.circular(3),
+                                border: Border.all(
+                                  color: const Color(0xFFCE93D8).withValues(alpha: 0.7),
+                                  width: 0.7,
+                                ),
+                              ),
+                              child: const Text(
+                                '⚡ ELITE',
+                                style: TextStyle(
+                                  color: Color(0xFFE1BEE7),
+                                  fontSize: 7.2,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          if (stage.hazard != CampaignHazardType.none)
+                            Tooltip(
+                              message: stage.hazard.shortDescription,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: stage.hazard.color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(3),
+                                  border: Border.all(
+                                    color: stage.hazard.color.withValues(alpha: 0.65),
+                                    width: 0.7,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(stage.hazard.icon, size: 9, color: stage.hazard.color),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      stage.hazard.displayName,
+                                      style: TextStyle(
+                                        color: stage.hazard.color,
+                                        fontSize: 7.2,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 3),
                     Flexible(
                       child: Text(
@@ -1140,68 +1380,88 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Builder(
-                    builder: (context) {
-                      final diffMult = CampaignDifficultyData.forTier(widget.currentAscension).rewardGoldOreMultiplier;
-                      final int shownGold = (stage.rewardIchor * diffMult).round();
-                      final int shownOre = (stage.rewardOre * diffMult).round();
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 11),
-                          const SizedBox(width: 2),
-                          Text(
-                            '+$shownGold',
-                            style: const TextStyle(color: Color(0xFFFFE082), fontSize: 9.0, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 11),
-                          const SizedBox(width: 2),
-                          Text(
-                            '+$shownOre',
-                            style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.0, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      );
-                    },
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Builder(
+                        builder: (context) {
+                          final diffMult = CampaignDifficultyData.forTier(widget.currentAscension).rewardGoldOreMultiplier;
+                          final int shownGold = (stage.rewardIchor * diffMult).round();
+                          final int shownOre = (stage.rewardOre * diffMult).round();
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.monetization_on, color: Color(0xFFFFD54F), size: 11),
+                              const SizedBox(width: 2),
+                              Text(
+                                '+$shownGold',
+                                style: const TextStyle(color: Color(0xFFFFE082), fontSize: 9.0, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.diamond_outlined, color: Color(0xFF26A69A), size: 11),
+                              const SizedBox(width: 2),
+                              Text(
+                                '+$shownOre',
+                                style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.0, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
                   ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isCurrent ? const Color(0xFFB3261E) : (isCompleted ? const Color(0xFF263238) : Colors.white12),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: isUnlocked
-                        ? () {
-                            // Synthesize campaign node from linear stage
-                            final node = CampaignNode(
-                              id: 'linear_${stage.stageCode}',
-                              depth: stage.stageNumber,
-                              verticalRatio: 0.5,
-                              type: stage.type,
-                              name: stage.name,
-                              description: stage.description,
-                              nextNodeIds: const [],
-                              rewardIchor: stage.rewardIchor,
-                              rewardOre: stage.rewardOre,
-                              rewardSigils: stage.rewardSigils,
-                              isCurrent: isCurrent,
-                              isReachable: isUnlocked,
-                              isVisited: isCompleted,
-                              hazard: stage.hazard,
-                              customThumbnailAsset: stage.thumbnailAsset,
-                              customBackgroundAsset: stage.backgroundAsset,
-                              scoutedAffinities: stage.enemyAffinities,
-                            );
-                            widget.onSelectNode(node);
-                          }
-                        : null,
-                    child: Text(
-                      isCurrent ? 'BATTLE' : (isCompleted ? 'REPLAY' : 'LOCKED'),
-                      style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold),
-                    ),
+                  const SizedBox(width: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isCompleted && starsEarned >= 3 && widget.onSweepStage != null) ...[
+                        Tooltip(
+                          message: 'Instant Extraction (3★ Mastery): Claim repeat Gold, Ore & XP immediately',
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0E2A2F),
+                              foregroundColor: const Color(0xFF80CBC4),
+                              side: const BorderSide(color: Color(0xFF00E5FF), width: 0.8),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () => widget.onSweepStage!(stage),
+                            child: const Text(
+                              '⚡ EXTRACT',
+                              style: TextStyle(fontSize: 7.8, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isCurrent ? const Color(0xFFB3261E) : (isCompleted ? const Color(0xFF263238) : Colors.white12),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: isUnlocked
+                            ? () {
+                                widget.onSelectNode(
+                                  _buildLinearStageNode(
+                                    stage,
+                                    isUnlocked: isUnlocked,
+                                    isCompleted: isCompleted,
+                                    isCurrent: isCurrent,
+                                  ),
+                                );
+                              }
+                            : null,
+                        child: Text(
+                          isCurrent ? 'BATTLE' : (isCompleted ? 'REPLAY' : 'LOCKED'),
+                          style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1211,6 +1471,8 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
         },
         ),
       ),
+    ),
+    ),
     );
   }
 
@@ -1262,6 +1524,368 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPathToPowerStrip(BuildContext context) {
+    String milestoneText;
+    if (widget.currentChapter == 1 && widget.completedLinearStages < 2) {
+      milestoneText = 'NEXT: Clear 1-2 → Relic Forge & Tier 2 Skills';
+    } else if (widget.currentChapter == 1 && widget.completedLinearStages < 4) {
+      milestoneText = 'NEXT: Clear 1-4 → Catacomb Delve Unlocked';
+    } else if (widget.currentChapter == 1 && widget.completedLinearStages < 5) {
+      milestoneText = 'NEXT: Clear 1-5 → Cursed Ore Quarry & T3 Prep';
+    } else if (widget.currentChapter == 1 && widget.completedLinearStages < 8) {
+      milestoneText = 'NEXT: Clear 1-8 → Boss Gauntlet & Epic Drops';
+    } else if (widget.currentChapter == 1 && widget.completedLinearStages < 10) {
+      milestoneText = 'NEXT: Clear 1-10 → Ch.1 Boss & Bloodbound Tier';
+    } else {
+      milestoneText = 'CH.${widget.currentChapter} PROGRESS • Run Side Dungeons & Upgrades for Ascension';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: const BoxDecoration(
+        color: Color(0xFF12131C),
+        border: Border(bottom: BorderSide(color: Colors.white12, width: 1)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.flag_rounded, color: Color(0xFFFFD54F), size: 15),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              milestoneText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 9.8,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 0,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.onOpenBounties != null) ...[
+                    InkWell(
+                      onTap: widget.onOpenBounties,
+                      borderRadius: BorderRadius.circular(5),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                            decoration: BoxDecoration(
+                              color: widget.claimableBountyCount > 0 ? const Color(0xFF14271D) : const Color(0xFF1A1822),
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: widget.claimableBountyCount > 0 ? const Color(0xFF69F0AE) : Colors.white24,
+                                width: widget.claimableBountyCount > 0 ? 1.2 : 0.9,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.assignment_turned_in_rounded,
+                                  color: widget.claimableBountyCount > 0 ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                                  size: 13,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'QUESTS',
+                                  style: TextStyle(
+                                    color: widget.claimableBountyCount > 0 ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                                    fontSize: 9.0,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (widget.claimableBountyCount > 0)
+                            Positioned(
+                              top: -5,
+                              right: -4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF00E676),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: Colors.black, width: 0.8),
+                                ),
+                                child: Text(
+                                  '${widget.claimableBountyCount}',
+                                  style: const TextStyle(fontSize: 6.8, color: Colors.black, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  InkWell(
+                    onTap: () => _showSideDungeonsHubModal(context),
+                    borderRadius: BorderRadius.circular(5),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF15222C),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: const Color(0xFF80CBC4).withValues(alpha: 0.7), width: 1),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.explore_rounded, color: Color(0xFF80CBC4), size: 13),
+                          SizedBox(width: 4),
+                          Text(
+                            'DUNGEONS',
+                            style: TextStyle(color: Color(0xFF80CBC4), fontSize: 9.0, fontWeight: FontWeight.w900),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (widget.onOpenHome != null) ...[
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: widget.onOpenHome,
+                      borderRadius: BorderRadius.circular(5),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                            decoration: BoxDecoration(
+                              color: widget.hasAffordableBuildingUpgrade ? const Color(0xFF14271D) : const Color(0xFF1A1822),
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: widget.hasAffordableBuildingUpgrade ? const Color(0xFF69F0AE) : Colors.white24,
+                                width: widget.hasAffordableBuildingUpgrade ? 1.2 : 0.9,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.castle_rounded,
+                                  color: widget.hasAffordableBuildingUpgrade ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                                  size: 13,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'BUILDINGS',
+                                  style: TextStyle(
+                                    color: widget.hasAffordableBuildingUpgrade ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                                    fontSize: 9.0,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (widget.hasAffordableBuildingUpgrade)
+                            Positioned(
+                              top: -5,
+                              right: -4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF00E676),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: Colors.black, width: 0.8),
+                                ),
+                                child: const Text(
+                                  'UP',
+                                  style: TextStyle(fontSize: 6.5, color: Colors.black, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSideDungeonsHubModal(BuildContext context) {
+    final bool isCh1 = widget.currentChapter == 1;
+    final bool delveUnlocked = !isCh1 || widget.completedLinearStages >= 4;
+    final bool quarryUnlocked = !isCh1 || widget.completedLinearStages >= 5;
+    final bool gauntletUnlocked = !isCh1 || widget.completedLinearStages >= 8;
+
+    Widget buildDungeonCard({
+      required BuildContext dialogCtx,
+      required String title,
+      required String subtitle,
+      required String rewardTag,
+      required IconData icon,
+      required Color accent,
+      required bool unlocked,
+      required String lockHint,
+      required VoidCallback? onLaunch,
+    }) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: unlocked ? const Color(0xFF171923) : const Color(0xFF111218),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: unlocked ? accent.withValues(alpha: 0.6) : Colors.white12,
+            width: 1.1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: unlocked ? accent.withValues(alpha: 0.16) : Colors.black38,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: unlocked ? accent : Colors.white24),
+              ),
+              child: Icon(unlocked ? icon : Icons.lock_outline, color: unlocked ? accent : Colors.white38, size: 22),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(color: unlocked ? Colors.white : Colors.white54, fontSize: 12, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: Colors.white60, fontSize: 9.5),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    unlocked ? rewardTag : '🔒 $lockHint',
+                    style: TextStyle(
+                      color: unlocked ? accent : const Color(0xFFFF8A80),
+                      fontSize: 9.0,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: (unlocked && onLaunch != null)
+                  ? () {
+                      Navigator.of(dialogCtx).pop();
+                      onLaunch();
+                    }
+                  : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.black,
+                disabledBackgroundColor: const Color(0xFF262A36),
+                disabledForegroundColor: Colors.white38,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              child: Text(unlocked ? 'ENTER' : 'LOCKED', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      );
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: const Color(0xFF12101A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xFF80CBC4), width: 1.4),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.explore_rounded, color: Color(0xFF80CBC4), size: 22),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'SIDE DUNGEONS & TRIALS',
+                          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.0),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  buildDungeonCard(
+                    dialogCtx: ctx,
+                    title: 'CATACOMB DELVE',
+                    subtitle: 'Multi-room roguelite descent with extraction loot',
+                    rewardTag: 'Drops: Plinth Shards • Relics • Gold',
+                    icon: Icons.explore,
+                    accent: const Color(0xFF00E5FF),
+                    unlocked: delveUnlocked,
+                    lockHint: 'Unlocks after Stage 1-4',
+                    onLaunch: widget.onOpenCatacombDelves,
+                  ),
+                  buildDungeonCard(
+                    dialogCtx: ctx,
+                    title: 'CURSED ORE QUARRY',
+                    subtitle: '2-wave mining raid to fund Skills & Sanctuary buildings',
+                    rewardTag: 'Drops: +180 Gold • +45 Cursed Ore (Ch.${widget.currentChapter})',
+                    icon: Icons.diamond_rounded,
+                    accent: const Color(0xFFFFD54F),
+                    unlocked: quarryUnlocked,
+                    lockHint: 'Unlocks after Stage 1-5',
+                    onLaunch: widget.onLaunchOreQuarryTrial,
+                  ),
+                  buildDungeonCard(
+                    dialogCtx: ctx,
+                    title: 'ENDGAME BOSS GAUNTLET',
+                    subtitle: 'High-stakes colossus trials & mastery conquests',
+                    rewardTag: 'Drops: Bloodline Sigils • Epic Relics • 500+ Gold',
+                    icon: Icons.workspace_premium,
+                    accent: const Color(0xFFFF80AB),
+                    unlocked: gauntletUnlocked,
+                    lockHint: 'Unlocks after Stage 1-8',
+                    onLaunch: widget.onOpenEndgameGauntlet,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1349,17 +1973,18 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
   }
 
   Widget _buildNodeBadge(BuildContext context, CampaignNode node) {
-    final bool canTap = node.isReachable && !node.isVisited;
+    final bool isHiddenFog = !node.isVisited && !node.isCurrent && node.type != CampaignNodeType.boss;
+    final bool canTap = node.isReachable || node.isVisited;
 
     Color borderColor = const Color(0xFF2B2B36);
     Color bgColor = const Color(0xFF181820);
-    IconData icon = _nodeIcon(node.type);
+    IconData icon = isHiddenFog ? Icons.help_outline : _nodeIcon(node.type);
 
     if (node.isVisited) {
       borderColor = const Color(0xFF4CAF50);
       bgColor = const Color(0xFF1B5E20).withValues(alpha: 0.3);
       icon = Icons.check;
-    } else if (node.type == CampaignNodeType.teleportStone) {
+    } else if (!isHiddenFog && node.type == CampaignNodeType.teleportStone) {
       borderColor = const Color(0xFF00E5FF);
       bgColor = const Color(0xFF00384D);
       icon = Icons.auto_awesome;
@@ -1373,9 +1998,11 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
 
     final double circleSize = node.type == CampaignNodeType.boss ? 48.0 : (node.type == CampaignNodeType.teleportStone ? 42.0 : 38.0);
 
-    return GestureDetector(
-      onTap: canTap ? () => _showNodeEncounterDialog(context, node) : null,
-      child: Column(
+    return Opacity(
+      opacity: (!node.isVisited && !node.isReachable && !node.isCurrent) ? 0.18 : 1.0,
+      child: GestureDetector(
+        onTap: canTap ? () => _showNodeEncounterDialog(context, node) : null,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Circular node avatar with stacked hazard indicator badge
@@ -1406,7 +2033,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                         ]
                       : null,
                 ),
-                child: node.customThumbnailAsset != null && node.type != CampaignNodeType.boss
+                child: !isHiddenFog && node.customThumbnailAsset != null && node.type != CampaignNodeType.boss
                     ? ClipOval(
                         child: Opacity(
                           opacity: canTap ? 0.95 : 0.45,
@@ -1518,6 +2145,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
             ),
           ],
         ],
+      ),
       ),
     );
   }
@@ -2058,6 +2686,9 @@ class _CampaignPathPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     for (final node in nodes) {
+      // Fog of war: only reveal outgoing paths from visited or current rooms
+      if (!node.isVisited && !node.isCurrent) continue;
+
       final from = nodePositions[node.id];
       if (from == null) continue;
 

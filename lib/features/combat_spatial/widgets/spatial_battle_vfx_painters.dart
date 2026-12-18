@@ -286,6 +286,30 @@ class _CombatVfxOverlayPainter extends CustomPainter {
         case 'rune_invocation':
           _drawRuneInvocation(canvas, vfx, progress);
           break;
+        case 'interrupt_shatter':
+          _drawInterruptShatter(canvas, vfx, progress);
+          break;
+        case 'solar_nova':
+          _drawSolarNova(canvas, vfx, progress);
+          break;
+        case 'ember_whirlwind':
+          _drawEmberWhirlwind(canvas, vfx, progress);
+          break;
+        case 'blood_vortex':
+          _drawBloodVortex(canvas, vfx, progress);
+          break;
+        case 'plague_eruption':
+          _drawPlagueEruption(canvas, vfx, progress);
+          break;
+        case 'sanguine_lance':
+          _drawSanguineLance(canvas, vfx, progress);
+          break;
+        case 'ossuary_spikes':
+          _drawOssuarySpikes(canvas, vfx, progress);
+          break;
+        case 'boss_telegraph_rune':
+          _drawBossTelegraphRune(canvas, vfx, progress);
+          break;
         case 'death_bleed':
         case 'death_solar':
         case 'death_kinetic':
@@ -693,6 +717,112 @@ class _CombatVfxOverlayPainter extends CustomPainter {
     }
   }
 
+  void _drawInterruptShatter(Canvas canvas, _CombatVfx vfx, double progress) {
+    final center = vfx.targetOffset;
+    final alpha = ((1.0 - progress) * 255).round().clamp(0, 255);
+    final double radius = 20.0 + progress * 64.0;
+
+    // 1. Fractured outer shock ring (electric cyan / gold)
+    final ringPaint = Paint()
+      ..color = vfx.primaryColor.withAlpha(alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (4.5 * (1.0 - progress)).clamp(1.2, 4.5);
+    canvas.drawCircle(center, radius, ringPaint);
+
+    // 2. Jagged lightning / glass fracture bolts radiating outward
+    final boltPaint = Paint()
+      ..color = vfx.secondaryColor.withAlpha(alpha)
+      ..strokeWidth = (2.8 * (1.0 - progress * 0.7)).clamp(1.0, 3.0)
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    const int shards = 8;
+    for (int i = 0; i < shards; i++) {
+      final angle = (i * 3.14159 * 2) / shards + 0.22;
+      final r1 = radius * 0.30;
+      final rMid = radius * 0.68;
+      final r2 = radius * 1.12;
+      final zigAngle = angle + (i.isEven ? 0.14 : -0.14);
+      final path = Path()
+        ..moveTo(center.dx + cos(angle) * r1, center.dy + sin(angle) * r1)
+        ..lineTo(center.dx + cos(zigAngle) * rMid, center.dy + sin(zigAngle) * rMid)
+        ..lineTo(center.dx + cos(angle) * r2, center.dy + sin(angle) * r2);
+      canvas.drawPath(path, boltPaint);
+    }
+
+    // 3. Crisp white-cyan core flash on initial shatter
+    if (progress < 0.38) {
+      final t = progress / 0.38;
+      final flashPaint = Paint()
+        ..color = Colors.white.withAlpha(((1.0 - t) * 240).round())
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(center, 26.0 * t, flashPaint);
+    }
+  }
+
+  void _drawSolarNova(Canvas canvas, _CombatVfx vfx, double progress) {
+    final center = vfx.targetOffset;
+    final alpha = ((1.0 - progress) * 255).round().clamp(0, 255);
+    final double radius = 24.0 + progress * 82.0;
+
+    // 1. Radiant solar pillar descending from above
+    if (progress < 0.65) {
+      final int beamAlpha = ((1.0 - (progress / 0.65)) * 185).round().clamp(0, 255);
+      final double beamWidth = (36.0 * (1.0 - progress * 0.6)).clamp(10.0, 36.0);
+      final Rect beamRect = Rect.fromLTWH(
+        center.dx - beamWidth * 0.5,
+        center.dy - 140.0,
+        beamWidth,
+        148.0,
+      );
+      final beamPaint = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.transparent,
+            vfx.primaryColor.withAlpha((beamAlpha * 0.65).round()),
+            Colors.white.withAlpha(beamAlpha),
+          ],
+        ).createShader(beamRect);
+      canvas.drawRect(beamRect, beamPaint);
+    }
+
+    // 2. Concentric expanding solar runic rings
+    final outerRing = Paint()
+      ..color = vfx.primaryColor.withAlpha(alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (4.5 * (1.0 - progress)).clamp(1.2, 4.5);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(center.dx, center.dy + 10), width: radius * 2.1, height: radius * 0.95),
+      outerRing,
+    );
+
+    final innerRing = Paint()
+      ..color = vfx.secondaryColor.withAlpha((alpha * 0.85).round())
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (2.4 * (1.0 - progress)).clamp(0.8, 2.5);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(center.dx, center.dy + 10), width: radius * 1.35, height: radius * 0.62),
+      innerRing,
+    );
+
+    // 3. 8-point starburst rays
+    final rayPaint = Paint()
+      ..color = Colors.white.withAlpha((alpha * 0.9).round())
+      ..strokeWidth = (2.4 * (1.0 - progress)).clamp(0.8, 2.5)
+      ..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 8; i++) {
+      final angle = (i * 3.14159 * 2) / 8 + progress * 0.35;
+      final r1 = radius * 0.25;
+      final r2 = radius * (i.isEven ? 1.05 : 0.72);
+      canvas.drawLine(
+        Offset(center.dx + cos(angle) * r1, center.dy + sin(angle) * r1 * 0.6 + 8),
+        Offset(center.dx + cos(angle) * r2, center.dy + sin(angle) * r2 * 0.6 + 8),
+        rayPaint,
+      );
+    }
+  }
+
   void _drawDeathBurst(Canvas canvas, _CombatVfx vfx, double progress) {
     final center = vfx.targetOffset;
     final alpha = ((1.0 - progress) * 255).round().clamp(0, 255);
@@ -721,6 +851,376 @@ class _CombatVfxOverlayPainter extends CustomPainter {
     }
   }
 
+  void _drawEmberWhirlwind(Canvas canvas, _CombatVfx vfx, double progress) {
+    final center = vfx.targetOffset;
+    final alpha = ((1.0 - progress) * 205).round().clamp(0, 255);
+    final spin = progress * 3.14159 * 4.2;
+    const inkColor = Color(0xFF141014);
+
+    // Soot smoke wash beneath the cleave
+    canvas.drawOval(
+      Rect.fromCenter(center: center, width: 72.0 * (0.65 + progress * 0.45), height: 34.0 * (0.65 + progress * 0.45)),
+      Paint()
+        ..color = inkColor.withAlpha((alpha * 0.45).round())
+        ..style = PaintingStyle.fill,
+    );
+
+    // Twin hand-inked dark-charcoal-bordered ember slash arcs
+    for (int ring = 0; ring < 2; ring++) {
+      final radius = (32.0 + ring * 18.0) + progress * 28.0;
+      final ovalRect = Rect.fromCenter(center: Offset(center.dx, center.dy + 4), width: radius * 2.0, height: radius * 0.88);
+      final double sw = (ring == 0 ? 6.5 : 4.2) * (1.0 - progress * 0.55);
+      final inkPaint = Paint()
+        ..color = inkColor.withAlpha((alpha * 0.92).round())
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = sw + 3.0;
+      final arcPaint = Paint()
+        ..color = (ring == 0 ? vfx.primaryColor : vfx.secondaryColor).withAlpha(alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = sw;
+      canvas.drawArc(ovalRect, spin + ring * 1.4, 2.0, false, inkPaint);
+      canvas.drawArc(ovalRect, spin + ring * 1.4 + 3.14159, 2.0, false, inkPaint);
+      canvas.drawArc(ovalRect, spin + ring * 1.4, 2.0, false, arcPaint);
+      canvas.drawArc(ovalRect, spin + ring * 1.4 + 3.14159, 2.0, false, arcPaint);
+    }
+
+    // Inked cinders & soot flecks flying outward
+    for (int i = 0; i < 10; i++) {
+      final angle = spin * 0.8 + (i * 2 * 3.14159 / 10);
+      final dist = 20.0 + progress * 60.0 + (i % 3) * 7.0;
+      final sx = center.dx + cos(angle) * dist;
+      final sy = center.dy + sin(angle) * dist * 0.48 - progress * (18.0 + (i % 4) * 5.0);
+      final r = max(1.2, 3.2 * (1.0 - progress));
+      canvas.drawCircle(Offset(sx, sy), r + 1.1, Paint()..color = inkColor.withAlpha(alpha));
+      canvas.drawCircle(
+        Offset(sx, sy),
+        r,
+        Paint()..color = (i.isEven ? vfx.secondaryColor : vfx.primaryColor).withAlpha(alpha),
+      );
+    }
+  }
+
+  void _drawBloodVortex(Canvas canvas, _CombatVfx vfx, double progress) {
+    final center = vfx.targetOffset;
+    final alpha = ((1.0 - progress * progress) * 205).round().clamp(0, 255);
+    final spin = progress * 3.14159 * 4.8;
+    const inkColor = Color(0xFF141014);
+
+    // Dark coagulated blood-ink pool
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(center.dx, center.dy + 6),
+        width: (36.0 + sin(progress * 3.14159) * 32.0),
+        height: (20.0 + sin(progress * 3.14159) * 16.0),
+      ),
+      Paint()
+        ..color = inkColor.withAlpha((alpha * 0.48).round())
+        ..style = PaintingStyle.fill,
+    );
+
+    // 3 spiraling dark-ink-outlined crimson ribbons
+    for (int arm = 0; arm < 3; arm++) {
+      final path = Path();
+      final baseAngle = spin + (arm * 2 * 3.14159 / 3);
+      for (int step = 0; step <= 14; step++) {
+        final t = step / 14.0;
+        final spiralR = (10.0 + t * 52.0) * (progress < 0.55 ? (1.15 - progress * 0.7) : (0.76 + (progress - 0.55) * 1.3));
+        final theta = baseAngle + t * 2.4;
+        final px = center.dx + cos(theta) * spiralR;
+        final py = center.dy + sin(theta) * spiralR * 0.56;
+        if (step == 0) {
+          path.moveTo(px, py);
+        } else {
+          path.lineTo(px, py);
+        }
+      }
+      final double sw = (3.8 * (1.0 - progress * 0.45)).clamp(1.2, 4.0);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = inkColor.withAlpha((alpha * 0.92).round())
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = sw + 2.6
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = (arm == 1 ? vfx.secondaryColor : vfx.primaryColor).withAlpha(alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = sw
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // Ink-outlined arterial droplets
+    for (int i = 0; i < 8; i++) {
+      final a = -spin * 0.5 + (i * 2 * 3.14159 / 8);
+      final d = 14.0 + progress * 56.0;
+      final pt = Offset(center.dx + cos(a) * d, center.dy + sin(a) * d * 0.54);
+      final dr = max(1.3, 3.2 * (1.0 - progress));
+      canvas.drawCircle(pt, dr + 1.0, Paint()..color = inkColor.withAlpha(alpha));
+      canvas.drawCircle(pt, dr, Paint()..color = vfx.primaryColor.withAlpha(alpha));
+    }
+  }
+
+  void _drawPlagueEruption(Canvas canvas, _CombatVfx vfx, double progress) {
+    final center = vfx.targetOffset;
+    final alpha = ((1.0 - progress) * 195).round().clamp(0, 255);
+    const inkColor = Color(0xFF141014);
+
+    // Muted dark bile-miasma pool with rough ink rim
+    final cloudR = 20.0 + progress * 70.0;
+    final poolRect = Rect.fromCenter(center: Offset(center.dx, center.dy + 10), width: cloudR * 2.0, height: cloudR * 0.90);
+    canvas.drawOval(poolRect, Paint()..color = inkColor.withAlpha((alpha * 0.35).round()));
+    canvas.drawOval(poolRect, Paint()..color = vfx.primaryColor.withAlpha((alpha * 0.38).round()));
+
+    // Twin irregular miasma shock arcs
+    for (int r = 0; r < 2; r++) {
+      final p = ((progress - r * 0.18).clamp(0.0, 1.0));
+      if (p <= 0) continue;
+      final ringAlpha = ((1.0 - p) * 195).round().clamp(0, 255);
+      final ringW = (28.0 + p * 76.0) * 1.85;
+      final rect = Rect.fromCenter(center: Offset(center.dx, center.dy + 10), width: ringW, height: ringW * 0.45);
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..color = inkColor.withAlpha((ringAlpha * 0.85).round())
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (4.8 * (1.0 - p)).clamp(1.2, 5.0),
+      );
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..color = (r == 0 ? vfx.primaryColor : vfx.secondaryColor).withAlpha(ringAlpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (2.8 * (1.0 - p)).clamp(0.8, 3.0),
+      );
+    }
+
+    // Inked rising toxic spores
+    for (int i = 0; i < 9; i++) {
+      final angle = (i * 2 * 3.14159 / 9) + 0.3;
+      final spread = 15.0 + progress * 48.0;
+      final lift = progress * (32.0 + (i % 3) * 14.0);
+      final orbPos = Offset(center.dx + cos(angle) * spread, center.dy + sin(angle) * spread * 0.42 - lift);
+      final r = max(1.6, (4.2 + (i % 2) * 1.3) * (1.0 - progress * 0.7));
+      canvas.drawCircle(orbPos, r + 1.1, Paint()..color = inkColor.withAlpha(alpha));
+      canvas.drawCircle(
+        orbPos,
+        r,
+        Paint()..color = (i.isEven ? vfx.primaryColor : vfx.secondaryColor).withAlpha(alpha),
+      );
+    }
+  }
+
+  void _drawSanguineLance(Canvas canvas, _CombatVfx vfx, double progress) {
+    final start = vfx.startOffset;
+    final target = vfx.targetOffset;
+    final delta = target - start;
+    final len = delta.distance;
+    if (len < 1.0) return;
+
+    const inkColor = Color(0xFF141014);
+    final dir = delta / len;
+    final perp = Offset(-dir.dy, dir.dx);
+    final travelT = (progress * 1.8).clamp(0.0, 1.0);
+    final tip = Offset.lerp(start, target + dir * 24.0, travelT)!;
+    final tail = Offset.lerp(start, tip, (progress * 1.2).clamp(0.0, 0.75))!;
+    final alpha = ((1.0 - max(0.0, progress - 0.3) / 0.7) * 215).round().clamp(0, 255);
+
+    // Dark ink casing
+    canvas.drawLine(
+      tail,
+      tip,
+      Paint()
+        ..color = inkColor.withAlpha(alpha)
+        ..strokeWidth = (10.5 * (1.0 - progress * 0.5)).clamp(2.5, 10.5)
+        ..strokeCap = StrokeCap.round,
+    );
+    // Primary blood/iron lance shaft
+    canvas.drawLine(
+      tail,
+      tip,
+      Paint()
+        ..color = vfx.primaryColor.withAlpha(alpha)
+        ..strokeWidth = (6.8 * (1.0 - progress * 0.5)).clamp(1.8, 6.8)
+        ..strokeCap = StrokeCap.round,
+    );
+    // Highlight spine (tarnished brass / muted bone crimson, not bright white)
+    canvas.drawLine(
+      tail,
+      tip,
+      Paint()
+        ..color = vfx.secondaryColor.withAlpha(alpha)
+        ..strokeWidth = (2.4 * (1.0 - progress * 0.5)).clamp(0.8, 2.4)
+        ..strokeCap = StrokeCap.round,
+    );
+    // Twin dark-inked wake streaks
+    for (final sign in const [-1.0, 1.0]) {
+      final offset = perp * (6.0 * sign);
+      canvas.drawLine(
+        tail + offset,
+        tip + offset * 0.35,
+        Paint()
+          ..color = inkColor.withAlpha((alpha * 0.85).round())
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    if (progress > 0.25) {
+      final impP = ((progress - 0.25) / 0.75).clamp(0.0, 1.0);
+      final impAlpha = ((1.0 - impP) * 200).round().clamp(0, 255);
+      final r = 12.0 + impP * 44.0;
+      canvas.drawCircle(
+        target,
+        r,
+        Paint()
+          ..color = inkColor.withAlpha(impAlpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (4.8 * (1.0 - impP)).clamp(1.2, 4.8),
+      );
+      canvas.drawCircle(
+        target,
+        r,
+        Paint()
+          ..color = vfx.primaryColor.withAlpha(impAlpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (2.8 * (1.0 - impP)).clamp(0.8, 2.8),
+      );
+    }
+  }
+
+  void _drawOssuarySpikes(Canvas canvas, _CombatVfx vfx, double progress) {
+    final base = Offset(vfx.targetOffset.dx, vfx.targetOffset.dy + 16);
+    final double erupt = (progress / 0.32).clamp(0.0, 1.0);
+    final double fade = progress < 0.60 ? 1.0 : (1.0 - ((progress - 0.60) / 0.40)).clamp(0.0, 1.0);
+    final int alpha = (fade * 225).round().clamp(0, 255);
+    const inkColor = Color(0xFF141014);
+
+    // Fractured earth shadow & stone crack oval beneath spikes
+    final crackRect = Rect.fromCenter(center: base, width: 106.0 * (0.4 + 0.6 * erupt), height: 40.0 * (0.4 + 0.6 * erupt));
+    canvas.drawOval(crackRect, Paint()..color = inkColor.withAlpha((alpha * 0.55).round()));
+    canvas.drawOval(
+      crackRect,
+      Paint()
+        ..color = vfx.primaryColor.withAlpha((alpha * 0.78).round())
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
+
+    // 5 jagged bone-and-obsidian spires erupting upward with bold dark ink outlines
+    const offsets = [-34.0, -17.0, 0.0, 18.0, 35.0];
+    const heights = [48.0, 70.0, 88.0, 66.0, 46.0];
+    const tilts = [-14.0, -6.0, 0.0, 7.0, 15.0];
+
+    for (int i = 0; i < offsets.length; i++) {
+      final double h = heights[i] * erupt;
+      final double bx = base.dx + offsets[i];
+      final double by = base.dy + (i % 2 == 0 ? 4.0 : -4.0);
+      final double halfBase = (i == 2 ? 10.5 : 7.8);
+
+      final path = Path()
+        ..moveTo(bx - halfBase, by)
+        ..lineTo(bx + tilts[i], by - h)
+        ..lineTo(bx + halfBase, by)
+        ..close();
+
+      canvas.drawPath(
+        path,
+        Paint()..color = const Color(0xFF231F20).withAlpha((alpha * 0.96).round()),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = inkColor.withAlpha(alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = (i == 2 ? vfx.secondaryColor : vfx.primaryColor).withAlpha((alpha * 0.85).round())
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+
+  /// Hand-inked dark blood-iron boss warning zone on target tile.
+  void _drawBossTelegraphRune(Canvas canvas, _CombatVfx vfx, double progress) {
+    final center = Offset(vfx.targetOffset.dx, vfx.targetOffset.dy + 6.0);
+    final double pulse = 0.68 + 0.32 * sin(progress * 3.14159 * 5.0);
+    final double fade = progress > 0.85 ? ((1.0 - progress) / 0.15).clamp(0.0, 1.0) : 1.0;
+    final int alpha = (fade * pulse * 185).round().clamp(0, 255);
+    const inkColor = Color(0xFF140D0F);
+
+    // Subtle dark crimson danger wash
+    canvas.drawOval(
+      Rect.fromCenter(center: center, width: 110.0, height: 52.0),
+      Paint()
+        ..color = vfx.primaryColor.withAlpha((alpha * 0.24).round())
+        ..style = PaintingStyle.fill,
+    );
+
+    // Inked outer danger ring + muted tarnished-crimson rim
+    final outerRect = Rect.fromCenter(center: center, width: 112.0, height: 53.0);
+    canvas.drawOval(
+      outerRect,
+      Paint()
+        ..color = inkColor.withAlpha(alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.2,
+    );
+    canvas.drawOval(
+      outerRect,
+      Paint()
+        ..color = vfx.primaryColor.withAlpha(alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
+
+    // Closing timing ring shrinking inward toward impact
+    final double countdownScale = (1.0 - progress).clamp(0.20, 1.0);
+    final innerRect = Rect.fromCenter(
+      center: center,
+      width: 106.0 * countdownScale,
+      height: 50.0 * countdownScale,
+    );
+    canvas.drawOval(
+      innerRect,
+      Paint()
+        ..color = inkColor.withAlpha((fade * 185).round().clamp(0, 255))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2,
+    );
+    canvas.drawOval(
+      innerRect,
+      Paint()
+        ..color = vfx.secondaryColor.withAlpha((fade * 190).round().clamp(0, 255))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    // Subtle crosshair ticks (no bright geometric neon star)
+    final tickPaint = Paint()
+      ..color = vfx.secondaryColor.withAlpha((alpha * 0.85).round())
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    const int numTicks = 4;
+    for (int i = 0; i < numTicks; i++) {
+      final double a = (i * 3.14159 * 2) / numTicks + 0.785;
+      final Offset innerP = Offset(center.dx + cos(a) * 32.0, center.dy + sin(a) * 15.0);
+      final Offset outerP = Offset(center.dx + cos(a) * 46.0, center.dy + sin(a) * 22.0);
+      canvas.drawLine(innerP, outerP, tickPaint);
+    }
+  }
+
   @override
   bool shouldRepaint(covariant _CombatVfxOverlayPainter oldDelegate) {
     return true;
@@ -737,7 +1237,6 @@ class _TrajectoryData {
   final bool showLabel;
   final bool isArcPath;
   final String? labelPrefix;
-  final bool isCoverCord;
 
   const _TrajectoryData({
     required this.sourceOffset,
@@ -749,7 +1248,6 @@ class _TrajectoryData {
     this.showLabel = true,
     this.isArcPath = false,
     this.labelPrefix,
-    this.isCoverCord = false,
   });
 }
 
@@ -785,89 +1283,6 @@ class _AttackTrajectoryOverlayPainter extends CustomPainter {
       (sourceOffset.dx + targetOffset.dx) * 0.5,
       (sourceOffset.dy + targetOffset.dy) * 0.5 - min(30.0, distance * 0.12),
     );
-
-    if (traj.isCoverCord) {
-      // Defensive Vanguard Cover Cord: Glowing cyan tether connecting Frontline Vanguard to Covered Ally
-      final glowPaint = Paint()
-        ..color = const Color(0xFF00E5FF).withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5.0
-        ..strokeCap = StrokeCap.round;
-
-      final corePaint = Paint()
-        ..color = const Color(0xFF80D8FF).withValues(alpha: 0.85)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round;
-
-      final brightCorePaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.9)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9
-        ..strokeCap = StrokeCap.round;
-
-      const int numSegments = 20;
-      for (int i = 0; i < numSegments; i += 2) {
-        final rawT1 = (i / numSegments + dashPhase) % 1.0;
-        final rawT2 = rawT1 + (1.0 / numSegments);
-        final t1 = rawT1.clamp(0.0, 1.0);
-        final t2 = rawT2.clamp(0.0, 1.0);
-        if (t2 <= t1) continue;
-
-        final p1 = _evaluateBezier(sourceOffset, controlPoint, targetOffset, t1);
-        final p2 = _evaluateBezier(sourceOffset, controlPoint, targetOffset, t2);
-
-        canvas.drawLine(p1, p2, glowPaint);
-        canvas.drawLine(p1, p2, corePaint);
-        canvas.drawLine(p1, p2, brightCorePaint);
-      }
-
-      final anchorPaint = Paint()
-        ..color = const Color(0xFF00E5FF).withValues(alpha: 0.8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5;
-      canvas.drawCircle(sourceOffset, 6.0, anchorPaint);
-      canvas.drawCircle(targetOffset, 6.0, anchorPaint);
-
-      final midPoint = _evaluateBezier(sourceOffset, controlPoint, targetOffset, 0.5);
-      final textSpan = const TextSpan(
-        text: '🛡️ COVER (-25%)',
-        style: TextStyle(
-          color: Color(0xFF80D8FF),
-          fontSize: 7.5,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 0.5,
-        ),
-      );
-      final textPainter = TextPainter(
-        text: textSpan,
-        textDirection: TextDirection.ltr,
-      )..layout();
-
-      final pillRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: midPoint,
-          width: textPainter.width + 10.0,
-          height: 15.0,
-        ),
-        const Radius.circular(3.0),
-      );
-
-      canvas.drawRRect(pillRect, Paint()..color = const Color(0xEE0B1A24));
-      canvas.drawRRect(
-        pillRect,
-        Paint()
-          ..color = const Color(0xFF00E5FF).withValues(alpha: 0.7)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.9,
-      );
-
-      textPainter.paint(
-        canvas,
-        Offset(midPoint.dx - textPainter.width * 0.5, midPoint.dy - textPainter.height * 0.5),
-      );
-      return;
-    }
 
     final double alphaScale = isSecondary ? 0.65 : 1.0;
 
@@ -1048,6 +1463,7 @@ class _FloatingCombatText {
   final String id;
   final String unitId;
   final String text;
+  final String? badgeLabel;
   final Color color;
   final Color borderColor;
   final double fontSize;
@@ -1055,11 +1471,13 @@ class _FloatingCombatText {
   final int createdMs;
   final int durationMs;
   final double horizontalDrift;
+  final double verticalOffset;
 
   const _FloatingCombatText({
     required this.id,
     required this.unitId,
     required this.text,
+    this.badgeLabel,
     required this.color,
     required this.borderColor,
     this.fontSize = 11.0,
@@ -1067,6 +1485,7 @@ class _FloatingCombatText {
     required this.createdMs,
     this.durationMs = 1750,
     this.horizontalDrift = 0.0,
+    this.verticalOffset = 0.0,
   });
 
   double get progress {
@@ -1391,6 +1810,61 @@ class SculptorDisciplineVisuals {
     required this.s4Tooltip,
   });
 
+  factory SculptorDisciplineVisuals.forClass(SculptorClassArchetype cls) {
+    switch (cls) {
+      case SculptorClassArchetype.ironcladWarden:
+        return SculptorDisciplineVisuals.forGeneral(GeneralType.valeria)._withIdentity(
+          title: 'IRONCLAD WARDEN',
+          primaryColor: const Color(0xFF00E5FF),
+        );
+      case SculptorClassArchetype.bloodAlchemist:
+        return SculptorDisciplineVisuals.forGeneral(GeneralType.vladislav)._withIdentity(
+          title: 'BLOOD ALCHEMIST',
+          primaryColor: const Color(0xFFFF1744),
+        );
+      case SculptorClassArchetype.forgeBerserker:
+        return SculptorDisciplineVisuals.forGeneral(GeneralType.malakor)._withIdentity(
+          title: 'FORGE BERSERKER',
+          primaryColor: const Color(0xFFFF6D00),
+        );
+    }
+  }
+
+  SculptorDisciplineVisuals _withIdentity({required String title, required Color primaryColor}) {
+    return SculptorDisciplineVisuals(
+      title: title,
+      primaryColor: primaryColor,
+      s1Title: s1Title,
+      s1Sub: s1Sub,
+      s1Icon: s1Icon,
+      s1Color: s1Color,
+      s1Border: s1Border,
+      s1Action: s1Action,
+      s1Tooltip: s1Tooltip,
+      s2Title: s2Title,
+      s2Sub: s2Sub,
+      s2Icon: s2Icon,
+      s2Color: s2Color,
+      s2Border: s2Border,
+      s2Action: s2Action,
+      s2Tooltip: s2Tooltip,
+      s3Title: s3Title,
+      s3Sub: s3Sub,
+      s3Icon: s3Icon,
+      s3Color: s3Color,
+      s3Border: s3Border,
+      s3Action: s3Action,
+      s3Tooltip: s3Tooltip,
+      s4Title: s4Title,
+      s4Sub: s4Sub,
+      s4Icon: s4Icon,
+      s4Color: s4Color,
+      s4Border: s4Border,
+      s4Action: s4Action,
+      s4Tooltip: s4Tooltip,
+    );
+  }
+
   factory SculptorDisciplineVisuals.forGeneral(GeneralType general) {
     switch (general) {
       case GeneralType.valeria:
@@ -1623,4 +2097,163 @@ class _StaggeredMeteorBarrageState extends State<_StaggeredMeteorBarrage> {
       ],
     );
   }
+}
+
+/// Lightweight animated on-unit status effect aura painter (Stun, Freeze, Burn, Poison, Bleed, Vulnerable, Haste)
+class _UnitStatusAuraPainter extends CustomPainter {
+  final int timestampMs;
+  final bool isStunned;
+  final bool isStaggered;
+  final bool isFrozen;
+  final bool isBurning;
+  final bool isPoisoned;
+  final bool isBleeding;
+  final bool isVulnerable;
+  final bool isHasted;
+
+  const _UnitStatusAuraPainter({
+    required this.timestampMs,
+    this.isStunned = false,
+    this.isStaggered = false,
+    this.isFrozen = false,
+    this.isBurning = false,
+    this.isPoisoned = false,
+    this.isBleeding = false,
+    this.isVulnerable = false,
+    this.isHasted = false,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+    final double t = (timestampMs % 100000) / 1000.0;
+
+    // 1. Frozen: crystalline cyan ice ring + frost shards around torso
+    if (isFrozen) {
+      final Rect iceRect = Rect.fromCenter(
+        center: Offset(w * 0.5, h * 0.56),
+        width: w * 0.72,
+        height: h * 0.66,
+      );
+      final iceFill = Paint()
+        ..color = const Color(0xFF40C4FF).withValues(alpha: 0.14)
+        ..style = PaintingStyle.fill;
+      canvas.drawOval(iceRect, iceFill);
+
+      final iceRim = Paint()
+        ..color = const Color(0xFF80D8FF).withValues(alpha: 0.78)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      canvas.drawOval(iceRect, iceRim);
+
+      final shardPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round;
+      for (int i = 0; i < 4; i++) {
+        final double ang = (i * pi / 2) + 0.4;
+        final double cx = w * 0.5 + cos(ang) * (w * 0.34);
+        final double cy = h * 0.56 + sin(ang) * (h * 0.30);
+        canvas.drawLine(Offset(cx - 3, cy - 3), Offset(cx + 3, cy + 3), shardPaint);
+        canvas.drawLine(Offset(cx + 3, cy - 3), Offset(cx - 3, cy + 3), shardPaint);
+      }
+    }
+
+    // 2. Vulnerable: pulsing magenta/crimson fracture ring around torso
+    if (isVulnerable) {
+      final double pulse = 0.5 + 0.5 * sin(t * 6.0);
+      final vulnPaint = Paint()
+        ..color = const Color(0xFFFF4081).withValues(alpha: 0.38 + 0.25 * pulse)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      final double rx = w * (0.34 + 0.04 * pulse);
+      final double ry = h * (0.14 + 0.02 * pulse);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(w * 0.5, h * 0.58), width: rx * 2, height: ry * 2),
+        vulnPaint,
+      );
+    }
+
+    // 3. Burning: rising flickering orange-gold ember sparks
+    if (isBurning) {
+      for (int i = 0; i < 5; i++) {
+        final double phase = ((t * 1.15) + i * 0.21) % 1.0;
+        final double x = w * (0.28 + 0.44 * ((i * 0.37) % 1.0)) + sin(phase * pi * 2 + i) * 4.0;
+        final double y = h * (0.85 - phase * 0.62);
+        final double alpha = phase < 0.2 ? phase / 0.2 : (1.0 - phase);
+        final emberPaint = Paint()
+          ..color = (i.isEven ? const Color(0xFFFF9100) : const Color(0xFFFF3D00))
+              .withValues(alpha: (alpha * 0.85).clamp(0.0, 1.0))
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(Offset(x, y), 2.2 * (1.0 - phase * 0.4), emberPaint);
+      }
+    }
+
+    // 4. Poisoned: rising toxic emerald spore bubbles
+    if (isPoisoned) {
+      for (int i = 0; i < 4; i++) {
+        final double phase = ((t * 0.85) + i * 0.26) % 1.0;
+        final double x = w * (0.24 + 0.52 * ((i * 0.43) % 1.0)) + cos(phase * pi * 2 + i) * 3.0;
+        final double y = h * (0.82 - phase * 0.56);
+        final double alpha = phase < 0.25 ? phase / 0.25 : (1.0 - phase);
+        final bubblePaint = Paint()
+          ..color = const Color(0xFF00E676).withValues(alpha: (alpha * 0.72).clamp(0.0, 1.0))
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(Offset(x, y), 2.6 * (1.0 - phase * 0.3), bubblePaint);
+      }
+    }
+
+    // 5. Bleeding: falling crimson droplets from torso
+    if (isBleeding) {
+      for (int i = 0; i < 4; i++) {
+        final double phase = ((t * 1.25) + i * 0.27) % 1.0;
+        final double x = w * (0.30 + 0.40 * ((i * 0.33) % 1.0));
+        final double y = h * (0.42 + phase * 0.44);
+        final double alpha = (1.0 - phase) * 0.85;
+        final dropPaint = Paint()
+          ..color = const Color(0xFFFF1744).withValues(alpha: alpha.clamp(0.0, 1.0))
+          ..style = PaintingStyle.fill;
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(x, y), width: 2.6, height: 4.0),
+          dropPaint,
+        );
+      }
+    }
+
+    // 6. Hasted: ascending cyan speed streaks
+    if (isHasted) {
+      final streakPaint = Paint()
+        ..color = const Color(0xFF00E5FF).withValues(alpha: 0.65)
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round;
+      for (int i = 0; i < 3; i++) {
+        final double phase = ((t * 1.8) + i * 0.33) % 1.0;
+        final double x = w * (0.25 + i * 0.25);
+        final double yBottom = h * (0.88 - phase * 0.55);
+        canvas.drawLine(Offset(x, yBottom), Offset(x, yBottom - 10.0), streakPaint);
+      }
+    }
+
+    // 7. Stunned / Staggered: orbiting golden stars above unit head
+    if (isStunned || isStaggered) {
+      final Color starColor = isStaggered ? const Color(0xFFFF9100) : const Color(0xFFFFD54F);
+      final double orbitCenterY = h * 0.14;
+      final double rx = w * 0.26;
+      final double ry = 5.5;
+      for (int i = 0; i < 3; i++) {
+        final double ang = (t * 4.2) + (i * pi * 2 / 3);
+        final double sx = w * 0.5 + cos(ang) * rx;
+        final double sy = orbitCenterY + sin(ang) * ry;
+        final starPaint = Paint()
+          ..color = starColor.withValues(alpha: 0.92)
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(Offset(sx, sy), 2.8, starPaint);
+        canvas.drawCircle(Offset(sx, sy), 1.3, Paint()..color = Colors.white);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _UnitStatusAuraPainter oldDelegate) => true;
 }

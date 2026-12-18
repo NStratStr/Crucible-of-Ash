@@ -55,12 +55,10 @@ void main() {
         ],
       );
 
-      // Verify all 3 units are auto-deployed on the spatial grid
-      expect(engine.playerUnits.length, 3);
+      // Verify solo Sculptor deploys cleanly on the spatial grid
+      expect(engine.playerUnits.length, 1);
       expect(engine.playerUnits[0].name, 'The Ash Sculptor');
       expect(engine.playerUnits[0].isAshSculptor, isTrue);
-      expect(engine.playerUnits[1].name, 'Iron Footman');
-      expect(engine.playerUnits[2].name, 'Grave Duelist');
 
       for (final ally in engine.playerUnits) {
         expect(ally.occupiedNodes.isNotEmpty, isTrue, reason: '${ally.name} should have occupied grid nodes');
@@ -138,11 +136,11 @@ void main() {
       expect(sculptor.currentAp, lessThan(10000));
       expect(sculptor.crucibleCinders, greaterThanOrEqualTo(cindersBefore + 4));
 
-      // Slot 1 (Forge Cleave) is the main cinder generator consuming 0 Cinders and generating +18 Cinders
+      // Slot 1 (Forge Cleave) is the main cinder generator consuming 0 Cinders and generating +8 Cinders
       sculptor.currentAp = 6400;
       sculptor.crucibleCinders = 0; // Test activation at 0 cinders!
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
-      expect(sculptor.crucibleCinders, anyOf(equals(18), equals(22)));
+      expect(sculptor.crucibleCinders, anyOf(equals(8), equals(12)));
       expect(sculptor.currentAp, equals(6400));
     });
 
@@ -269,6 +267,7 @@ void main() {
       expect(tree.getSkillInSlot(4)?.id, equals('ash_pyre'));
 
       // 2. Upgrading a skill node with Skill Points
+      tree.availableSkillPoints = 5;
       final cleave = tree.allSkills['ash_cleave']!;
       expect(cleave.rank, equals(1));
       expect(cleave.effectiveMultiplier, equals(1.40));
@@ -281,10 +280,12 @@ void main() {
       expect(tree.availableSkillPoints, equals(4));
 
       // 3. Cross-Discipline Custom Loadout: Equip Sanguine Siphon into Slot 1 and Dawn Retribution into Slot 4
+      tree.allSkills['sanguine_rend']!.rank = 1;
       final equipSanguine = tree.equipSkill(0, 'sanguine_rend');
       expect(equipSanguine, isTrue);
       expect(tree.getSkillInSlot(0)?.name, equals('Siphon Rend'));
 
+      tree.allSkills['iron_retribution']!.rank = 1;
       final equipIron = tree.equipSkill(3, 'iron_retribution');
       expect(equipIron, isTrue);
       expect(tree.getSkillInSlot(3)?.name, equals('Dawn Retribution'));
@@ -302,14 +303,14 @@ void main() {
       final sculptor = engine.playerUnits.firstWhere((u) => u.isAshSculptor);
       sculptor.crucibleCinders = 0;
 
-      // Slot 1: Forge Cleave has 6.0s cooldown as main cinder generator
+      // Slot 1: Forge Cleave has 3.5s cooldown as main cinder generator
       final cleave = engine.skillTreeState.getSkillInSlot(0)!;
-      expect(cleave.effectiveCooldownSeconds, equals(6.0));
+      expect(cleave.effectiveCooldownSeconds, equals(3.5));
       expect(engine.skillTreeState.getCooldownRemaining(cleave.id), equals(0.0));
 
       // Execute Forge Cleave
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
-      expect(sculptor.crucibleCinders, anyOf(equals(18), equals(22))); // Generated 6 (+4 if companion crit)
+      expect(sculptor.crucibleCinders, anyOf(equals(8), equals(12))); // Generated 8 (+4 if companion crit)
       expect(engine.skillTreeState.getCooldownRemaining(cleave.id), greaterThan(0.0));
 
       // Attempting to execute while on cooldown is blocked
@@ -317,8 +318,8 @@ void main() {
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
       expect(sculptor.crucibleCinders, equals(cindersBefore), reason: 'Should not generate cinders while on cooldown');
 
-      // Ticking simulation decrements cooldown (cleave cooldown is 6.0s)
-      engine.skillTreeState.updateCooldowns(6.1);
+      // Ticking simulation decrements cooldown (cleave cooldown is 3.5s)
+      engine.skillTreeState.updateCooldowns(3.6);
       expect(engine.skillTreeState.getCooldownRemaining(cleave.id), equals(0.0));
 
       // Off cooldown: can execute again!
@@ -362,17 +363,18 @@ void main() {
       expect(sculptor.aegisShield, equals(sculptorShieldBefore + 40));
       expect(footman.signatureCooldown, equals(3));
 
-      // 4. Grave Duelist signature skill (Phantom Ambush): channels +12 Cinders to the Sculptor
+      // 4. Grave Duelist signature skill (Phantom Ambush): channels +8 Cinders to the Sculptor
       sculptor.crucibleCinders = 10;
       duelist.signatureCooldown = 0; // Ready!
       engine.executeCompanionSignature('grave_duelist', explicitTarget: dummyTarget);
-      expect(sculptor.crucibleCinders, equals(22)); // 10 + 12
+      expect(sculptor.crucibleCinders, equals(18)); // 10 + 8
       expect(duelist.signatureCooldown, equals(3));
     });
 
     test('Crypt Resource drops and upgrading Minions and Sculptor', () {
-      final engine = SpatialCombatEngine();
+      final engine = SpatialCombatEngine(initialGold: 600, initialOre: 60);
       engine.setupSunderAtAshenGate();
+      engine.skillTreeState.availableSkillPoints = 2;
 
       // Starting wallet amounts
       expect(engine.unboundAshWallet, greaterThanOrEqualTo(600));
@@ -383,14 +385,14 @@ void main() {
       final initialAtk = footman.attack;
       final ashBefore = engine.unboundAshWallet;
 
-      // Upgrade Minion (costs 120 Ash)
+      // Upgrade Minion (costs 120 Gold, 8 Ore)
       final success = engine.upgradeMinion('iron_footman');
       expect(success, isTrue);
       expect(footman.maxHp, equals(initialHp + 150));
       expect(footman.attack, equals(initialAtk + 25));
       expect(engine.unboundAshWallet, equals(ashBefore - 120));
 
-      // Upgrade Sculptor Furnace (costs 200 Ash & 20 Vitae)
+      // Upgrade Sculptor Furnace (costs 200 Gold & 20 Ore)
       final sculptor = engine.playerUnits.firstWhere((u) => u.isAshSculptor);
       final sculptorHpBefore = sculptor.maxHp;
       final sculptorAtkBefore = sculptor.attack;
@@ -402,18 +404,19 @@ void main() {
       expect(sculptor.attack, equals(sculptorAtkBefore + 30));
       expect(engine.distilledVitaeWallet, equals(vitaeBefore - 20));
 
-      // Upgrade Commander Skill (costs 15 Vitae)
+      // Upgrade Commander Skill (Rank 1 -> Rank 2 costs 1 SP, 65 Gold & 10 Ore)
       final cleave = engine.skillTreeState.allSkills['ash_cleave']!;
       expect(cleave.rank, equals(1));
       final skillUpgradeSuccess = engine.upgradeCommanderSkill('ash_cleave');
       expect(skillUpgradeSuccess, isTrue);
       expect(cleave.rank, equals(2));
-      expect(engine.distilledVitaeWallet, equals(vitaeBefore - 20 - 15));
+      expect(engine.distilledVitaeWallet, equals(vitaeBefore - 20 - 10));
     });
 
     test('3-Branch Archetype System (Wrath, Bastion, Resonance) & Keystone activations', () {
       final engine = SpatialCombatEngine();
       final tree = engine.skillTreeState;
+      tree.sculptorLevel = 4;
       tree.availableSkillPoints = 20;
 
       // 1. Verify branches categorize all skills properly
@@ -425,7 +428,7 @@ void main() {
       expect(wrathSkills.isNotEmpty, isTrue);
       expect(bastionSkills.isNotEmpty, isTrue);
       expect(resonanceSkills.isNotEmpty, isTrue);
-      expect(apexSkills.length, equals(4));
+      expect(apexSkills.length, equals(5));
 
       // 2. Initial state: 0 points invested in all branches -> Keystones locked
       expect(tree.wrathPointsSpent, equals(0));
@@ -464,9 +467,9 @@ void main() {
       expect(tree.isSlagFortressActive, isTrue);
 
       engine.stepTick();
-      // Footman receives 20% damage reduction from Slag Fortress
+      // Footman receives stacked Bulwark Oath (0.85) * Slag Fortress (0.80) = 0.68 damage multiplier
       final footman = engine.playerUnits.firstWhere((u) => u.id == 'iron_footman');
-      expect(footman.damageReductionMultiplier, equals(0.80));
+      expect(footman.damageReductionMultiplier, closeTo(0.68, 0.001));
 
       // 6. Test Crucible Symbiosis (Resonance Keystone): Minion strikes channel +3 Cinders to Sculptor
       tree.upgradeSkill('sanguine_rend');
@@ -481,7 +484,7 @@ void main() {
       expect(sculptor.crucibleCinders, equals(cindersBeforeStrike + 3));
       // 7. Test Path of Vitae (Healing) & Font of Rebirth Keystone
       tree.upgradeSkill('vitae_mending');
-      tree.upgradeSkill('vitae_mending');
+      tree.upgradeSkill('passive_vitae_heal');
       tree.upgradeSkill('vitae_bloom');
       expect(tree.vitaePointsSpent, equals(3));
       expect(tree.isFontOfRebirthActive, isTrue);
@@ -598,9 +601,10 @@ void main() {
       engine.setupSunderAtAshenGate();
       final tree = engine.skillTreeState;
       tree.respecAllPoints();
+      tree.sculptorLevel = 1;
       tree.availableSkillPoints = 10;
 
-      // 1. Initial State: Tier 1 starter is unlocked, Tier 2 is locked
+      // 1. Initial State: Tier 1 starter is unlocked, Tier 2 is locked (requires Lv. 2)
       expect(tree.isSkillPrerequisiteMet('ash_cleave'), isTrue);
       expect(tree.isSkillPrerequisiteMet('ash_brand'), isFalse);
       expect(tree.canUpgradeSkill('ash_brand'), isFalse);
@@ -609,7 +613,8 @@ void main() {
       final failUpgrade = tree.upgradeSkill('ash_brand');
       expect(failUpgrade, isFalse);
 
-      // 2. Upgrade Tier 1 starter (Forge Cleave R1 -> R2)
+      // 2. Level up to Lv. 2 & upgrade Tier 1 starter (Forge Cleave R1 -> R2)
+      tree.sculptorLevel = 2;
       final okUpgrade1 = tree.upgradeSkill('ash_cleave');
       expect(okUpgrade1, isTrue);
       expect(tree.wrathPointsSpent, equals(1));
@@ -620,15 +625,21 @@ void main() {
 
       final okUpgrade2 = tree.upgradeSkill('ash_brand');
       expect(okUpgrade2, isTrue);
-      expect(tree.allSkills['ash_brand']!.rank, equals(2));
+      expect(tree.allSkills['ash_brand']!.rank, equals(1));
       expect(tree.wrathPointsSpent, equals(2));
 
-      // 4. Test Respec Crucible: Refunds all invested points and locks Tier 2 again
+      // Non-starter Tier 1 -> Tier 2 dependency (Ember Reserve -> Cinder Fire Barrage)
+      expect(tree.isSkillPrerequisiteMet('calamity_fire_barrage'), isFalse);
+      expect(tree.upgradeSkill('passive_calamity_cinders'), isTrue);
+      expect(tree.isSkillPrerequisiteMet('calamity_fire_barrage'), isTrue);
+
+      // 4. Test Respec Crucible: Refunds all invested points and re-locks non-starter branches
       tree.respecAllPoints();
       expect(tree.allSkills['ash_cleave']!.rank, equals(1));
-      expect(tree.allSkills['ash_brand']!.rank, equals(1));
+      expect(tree.allSkills['ash_brand']!.rank, equals(0));
       expect(tree.wrathPointsSpent, equals(0));
-      expect(tree.isSkillPrerequisiteMet('ash_brand'), isFalse);
+      expect(tree.availableSkillPoints, equals(10));
+      expect(tree.isSkillPrerequisiteMet('calamity_fire_barrage'), isFalse);
     });
 
     test('Retinue Squad Builder updates playerUnits dynamically and persists through deployment', () {
@@ -704,7 +715,8 @@ void main() {
       // Check retinue passives reflect the new squad:
       expect(engine.isGraveCarapaceActive, isTrue); // Stone Sentinel
       expect(engine.isReaverFerocityActive, isTrue); // Pyre Reaver
-      expect(engine.isBulwarkOathActive, isFalse); // Iron Footman benched
+      expect(engine.isBulwarkOathActive, isTrue); // Stone Sentinel shares Bulwark Oath
+      expect(engine.isStalkerKeenEdgeActive, isFalse); // Grave Duelist benched
     });
 
     test('Pre-Battle Deployment grid tap-to-swap exchanges unit formation positions', () {
@@ -730,6 +742,99 @@ void main() {
       expect(unit0.occupiedNodes.first.row, equals(0));
       expect(unit1.occupiedNodes.first.column, equals(1));
       expect(unit1.occupiedNodes.first.row, equals(0));
+    });
+
+    test('syncSculptorLevelWithUnit catches up Skill Points to unit level without double-counting', () {
+      final tree = CrucibleSkillTreeState();
+      tree.sculptorLevel = 2;
+      tree.availableSkillPoints = 1;
+
+      final gained = tree.syncSculptorLevelWithUnit(4);
+      expect(gained, equals(2));
+      expect(tree.sculptorLevel, equals(4));
+      expect(tree.availableSkillPoints, equals(3));
+
+      // Calling again with same or lower level awards 0 additional SP
+      expect(tree.syncSculptorLevelWithUnit(4), equals(0));
+      expect(tree.syncSculptorLevelWithUnit(3), equals(0));
+      expect(tree.availableSkillPoints, equals(3));
+    });
+
+    test('Exclusive OR forks lock opposing path until respecAllPoints', () {
+      final tree = CrucibleSkillTreeState();
+      tree.sculptorLevel = 4;
+      tree.castleCrucibleTier = 2;
+      tree.availableSkillPoints = 10;
+
+      // Unlock passive bridge prerequisites first
+      expect(tree.upgradeSkill('passive_wrath_atk'), isTrue);
+      expect(tree.upgradeSkill('passive_calamity_cinders'), isTrue);
+
+      // Both sides of the Tier 2 fork are initially available
+      expect(tree.isSkillPrerequisiteMet('passive_wrath_crit'), isTrue);
+      expect(tree.isSkillPrerequisiteMet('passive_calamity_burn'), isTrue);
+
+      // Investing in Relentless Cinders locks out Wildfire Intensity
+      expect(tree.upgradeSkill('passive_wrath_crit'), isTrue);
+      expect(tree.getConflictingExclusiveSkill('passive_calamity_burn')?.id, equals('passive_wrath_crit'));
+      expect(tree.isSkillPrerequisiteMet('passive_calamity_burn'), isFalse);
+      expect(tree.upgradeSkill('passive_calamity_burn'), isFalse);
+
+      // Respec clears the path commitment and opens Wildfire Intensity again
+      tree.respecAllPoints();
+      expect(tree.upgradeSkill('passive_calamity_cinders'), isTrue);
+      expect(tree.getConflictingExclusiveSkill('passive_calamity_burn'), isNull);
+      expect(tree.isSkillPrerequisiteMet('passive_calamity_burn'), isTrue);
+      expect(tree.upgradeSkill('passive_calamity_burn'), isTrue);
+    });
+
+    test('In-between passive bridge nodes apply live stats and activeClassTotalTreeRanks exceeds Lv.30 SP budget', () {
+      final tree = CrucibleSkillTreeState();
+      tree.sculptorLevel = 6;
+      tree.castleCrucibleTier = 3;
+      tree.availableSkillPoints = 40;
+
+      // Forge Berserker: Cinder Frenzy & Ashen Conflagration
+      expect(tree.activeClassTotalTreeRanks, greaterThanOrEqualTo(50));
+      expect(tree.upgradeSkill('ash_cleave'), isTrue); // R2
+      expect(tree.upgradeSkill('ash_brand'), isTrue);
+      expect(tree.upgradeSkill('ash_brand'), isTrue); // R2 needed for T3
+      final baseAtk = tree.passiveAtkMultiplier;
+      final baseCritDmg = tree.passiveCritDamageBonus;
+      expect(tree.upgradeSkill('passive_wrath_frenzy'), isTrue);
+      expect(tree.passiveAtkMultiplier, closeTo(baseAtk + 0.05, 0.0001));
+      expect(tree.passiveCritDamageBonus, closeTo(baseCritDmg + 0.08, 0.0001));
+
+      expect(tree.upgradeSkill('passive_calamity_cinders'), isTrue);
+      expect(tree.upgradeSkill('calamity_fire_barrage'), isTrue);
+      expect(tree.upgradeSkill('calamity_fire_barrage'), isTrue); // R2 needed for T3
+      final beforeCinders = tree.passiveStartingCinders;
+      final beforeAtk = tree.passiveAtkMultiplier;
+      expect(tree.upgradeSkill('passive_calamity_inferno'), isTrue);
+      expect(tree.passiveStartingCinders, equals(beforeCinders + 4));
+      expect(tree.passiveAtkMultiplier, closeTo(beforeAtk + 0.06, 0.0001));
+
+      // Ironclad Warden: Sacred Conduit
+      tree.switchSculptorClass(SculptorClassArchetype.ironcladWarden);
+      expect(tree.activeClassTotalTreeRanks, greaterThanOrEqualTo(50));
+      expect(tree.upgradeSkill('vitae_mending'), isTrue);
+      final beforeHp = tree.passiveHpMultiplier;
+      final beforeArmor = tree.passiveBonusArmor;
+      expect(tree.upgradeSkill('passive_vitae_sanctuary'), isTrue);
+      expect(tree.passiveHpMultiplier, closeTo(beforeHp + 0.06, 0.0001));
+      expect(tree.passiveBonusArmor, equals(beforeArmor + 15));
+
+      // Blood Alchemist: Crimson Overflow
+      tree.switchSculptorClass(SculptorClassArchetype.bloodAlchemist);
+      expect(tree.activeClassTotalTreeRanks, greaterThanOrEqualTo(50));
+      expect(tree.upgradeSkill('sanguine_rend'), isTrue); // R2
+      expect(tree.upgradeSkill('sanguine_tether'), isTrue);
+      expect(tree.upgradeSkill('sanguine_tether'), isTrue); // R2 needed for T3
+      final beforeLeech = tree.passiveLifestealBonus;
+      final beforeCrit = tree.passiveCritRateBonus;
+      expect(tree.upgradeSkill('passive_res_siphon'), isTrue);
+      expect(tree.passiveLifestealBonus, closeTo(beforeLeech + 0.04, 0.0001));
+      expect(tree.passiveCritRateBonus, closeTo(beforeCrit + 0.05, 0.0001));
     });
   });
 }

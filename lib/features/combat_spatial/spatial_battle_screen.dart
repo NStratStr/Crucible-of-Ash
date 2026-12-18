@@ -37,6 +37,7 @@ part 'widgets/spatial_battle_vfx_painters.dart';
 class SpatialBattleScreen extends StatefulWidget {
   final VoidCallback? onBackToStandardCombat;
   final VoidCallback? onVictory;
+  final ValueChanged<int>? onVictoryWithCasualties;
   final VoidCallback? onDefeat;
   final List<dynamic>? initialPlayerUnits; // UnitEntity or CombatUnitState
   final List<dynamic>? initialEnemyUnits;
@@ -46,6 +47,7 @@ class SpatialBattleScreen extends StatefulWidget {
   final String? encounterTitle;
   final String? backdropAsset;
   final bool isBossEncounter;
+  final bool allowBossTrialSwitcher;
   final RelicService? relicService;
   final GeneralCommandService? commandService;
   final PlinthService? plinthService;
@@ -69,6 +71,7 @@ class SpatialBattleScreen extends StatefulWidget {
     super.key,
     this.onBackToStandardCombat,
     this.onVictory,
+    this.onVictoryWithCasualties,
     this.onDefeat,
     this.initialPlayerUnits,
     this.initialEnemyUnits,
@@ -78,6 +81,7 @@ class SpatialBattleScreen extends StatefulWidget {
     this.encounterTitle,
     this.backdropAsset,
     this.isBossEncounter = false,
+    this.allowBossTrialSwitcher = false,
     this.relicService,
     this.commandService,
     this.plinthService,
@@ -106,10 +110,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         return secondaryIds;
       }
       final act = hovered.actionType.toLowerCase();
-      final bool isFullAoeSkill = hovered.branch == CrucibleSkillBranch.calamity ||
+      final bool isFullAoeSkill = hovered.branch == CrucibleSkillBranch.calamity &&
+              act != 'ember_whirlwind' ||
           act.contains('plague_nova') ||
           act.contains('barrage') ||
-          act.contains('whirlwind') ||
           act.contains('pyre') ||
           act.contains('nova') ||
           act.contains('vortex') ||
@@ -126,6 +130,38 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         }
         return secondaryIds;
       }
+
+      final targetEnemy = _selectedEnemyUnitId != null
+          ? _engine.enemyUnits.where((e) => e.id == _selectedEnemyUnitId && e.isAlive).firstOrNull
+          : _getSmartDefaultTarget();
+
+      // Column skills (Miasmic Brand, Ossuary Catacomb): highlight all enemies in focused column
+      if (act == 'miasmic_brand' || act == 'ossuary_catacomb') {
+        final int targetCol = targetEnemy?.occupiedNodes.firstOrNull?.column ?? 0;
+        for (final enemy in _engine.enemyUnits.where((e) => e.isAlive)) {
+          if (enemy.id != targetEnemy?.id &&
+              enemy.occupiedNodes.any((n) => n.column == targetCol)) {
+            secondaryIds.add(enemy.id);
+          }
+        }
+        return secondaryIds;
+      }
+
+      // Frontline sweep (Ember Whirlwind): highlight all living frontline enemies
+      if (act == 'ember_whirlwind') {
+        final frontEnemies = _engine.enemyUnits
+            .where((e) => e.isAlive && e.occupiedNodes.any((n) => n.row == 0))
+            .toList();
+        for (final enemy in frontEnemies) {
+          if (enemy.id != targetEnemy?.id) {
+            secondaryIds.add(enemy.id);
+          }
+        }
+        return secondaryIds;
+      }
+
+      // Single-target Sculptor skills (Forge Cleave, Sundering Brand, Cold Iron Slam, Siphon Rend, etc.)
+      return secondaryIds;
     }
 
     final actingAlly = _engine.activeActingUnit ??
@@ -340,6 +376,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   bool _hasBossEnraged = false;
   bool _wasBossStaggered = false;
   EncounterPhase _lastObservedPhase = EncounterPhase.standard;
+  final Set<String> _announcedTelegraphIds = {};
+  bool _wasApexCinderReady = false;
+  final Map<String, int> _lastUnitAegisShield = {};
 
   late final FocusNode _battlefieldFocusNode;
 
@@ -414,6 +453,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     SpriteSheetAnimation.precache('assets/animations/iron_footman_idle_sheet.png');
     SpriteSheetAnimation.precache('assets/images/Spells/meteor storm.png');
     SpriteSheetAnimation.precache('assets/images/Spells/vortex of molten.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/fire_shield_static.png');
     final players = widget.initialPlayerUnits?.whereType<UnitEntity>().toList();
     final enemies = widget.initialEnemyUnits?.whereType<UnitEntity>().toList();
 
@@ -437,7 +477,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       initialGold: widget.initialGold,
       initialOre: widget.initialOre,
       initialSigils: widget.initialSigils,
-      awardStandaloneSkillPoint: widget.onVictory == null,
+      awardStandaloneSkillPoint: widget.onVictory == null && widget.onVictoryWithCasualties == null,
       onSpendCurrencies: widget.onSpendCurrencies,
       onUnitStatUpgraded: widget.onUnitStatUpgraded,
     );
@@ -582,6 +622,74 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       }
     }
 
+    // Enemy Telegraph Windup Audio Cue & Boss Rune VFX (fires once per new telegraph intent)
+    final activeTelegraphIds = <String>{};
+    for (final enemy in _engine.enemyUnits.where((u) => u.isAlive && u.pendingIntent != null)) {
+      final intent = enemy.pendingIntent!;
+      final intentId = intent.id;
+      activeTelegraphIds.add(intentId);
+      if (!_announcedTelegraphIds.contains(intentId)) {
+        _announcedTelegraphIds.add(intentId);
+        final bool isBossTelegraph = enemy.footprint != UnitFootprint.single1x1 || enemy.id == 'gorgoroth_boss';
+        _playSfx(
+          isBossTelegraph ? 'sfx_enrage.wav' : 'sfx_block.wav',
+          volumeMultiplier: isBossTelegraph ? 0.55 : 0.50,
+        );
+        if (isBossTelegraph) {
+          const double tileWidth = 152.0;
+          const double tileHeight = 76.0;
+          const int numGRows = 7;
+          final double originX = (numGRows - 1) * (tileWidth * 0.5);
+          final int nowMs = DateTime.now().millisecondsSinceEpoch;
+          final int remTicks = max(15, intent.triggerTick - _engine.currentTick);
+          final int runeDurationMs = _scaledMs((remTicks * 33).clamp(900, 2600));
+          for (final tNode in intent.targetNodes) {
+            final int tgtGRow = 4 + tNode.row;
+            final double tgtX = originX + (tNode.column - tgtGRow) * (tileWidth * 0.5) + (tileWidth * 0.5);
+            final double tgtY = (tNode.column + tgtGRow) * (tileHeight * 0.5) + (tileHeight * 0.40);
+            _activeVfx.add(_CombatVfx(
+              id: 'telegraph_rune_${intentId}_${tNode.column}_${tNode.row}',
+              startOffset: Offset(tgtX, tgtY),
+              targetOffset: Offset(tgtX, tgtY),
+              sourceUnitId: enemy.id,
+              primaryColor: const Color(0xFF9E1B24),
+              secondaryColor: const Color(0xFFC89B4B),
+              type: 'boss_telegraph_rune',
+              durationMs: runeDurationMs,
+              createdMs: nowMs,
+            ));
+          }
+          _activeSynergyBannerText ??= '⚠️ BOSS TELEGRAPH: ${intent.skillName.toUpperCase()}!';
+          _activeSynergyBannerColor = const Color(0xFFFF1744);
+          Timer(const Duration(milliseconds: 1800), () {
+            if (mounted && _activeSynergyBannerText != null && _activeSynergyBannerText!.contains('BOSS TELEGRAPH')) {
+              setState(() {
+                _activeSynergyBannerText = null;
+              });
+            }
+          });
+        }
+      }
+    }
+    _announcedTelegraphIds.removeWhere((id) => !activeTelegraphIds.contains(id));
+
+    // Apex Cinder Readiness Chime (80+ Cinders)
+    final sculptorUnit = _engine.playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;
+    final bool isApexCinderReady = !_engine.isPreBattlePhase && (sculptorUnit?.crucibleCinders ?? 0) >= 80;
+    if (isApexCinderReady && !_wasApexCinderReady) {
+      _playSfx('sfx_forge.wav', volumeMultiplier: 0.65);
+    }
+    _wasApexCinderReady = isApexCinderReady;
+
+    // Aegis Shield Break Audio Cue
+    for (final u in [..._engine.playerUnits, ..._engine.enemyUnits]) {
+      final prevShield = _lastUnitAegisShield[u.id] ?? 0;
+      if (!_engine.isPreBattlePhase && prevShield > 0 && u.aegisShield == 0 && u.isAlive) {
+        _playSfx('sfx_shatter.wav', volumeMultiplier: 0.50);
+      }
+      _lastUnitAegisShield[u.id] = u.aegisShield;
+    }
+
     // Check if a new combat action event was dispatched
     final event = _engine.activeActionEvent;
     final bool isNewEvent = event != null && event.id != _lastHandledEventId;
@@ -657,11 +765,13 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
     final int existingCount = _floatingPops.where((p) => p.unitId == event.targetId && !p.isExpired).length;
     final double drift = (existingCount % 2 == 1 ? -1.0 : 1.0) * (8.0 + existingCount * 6.0);
+    final String dotBadge = isBleed ? 'BLEED' : (isPoison ? 'PLAGUE' : 'BURN');
 
     _floatingPops.add(_FloatingCombatText(
       id: 'dot_${event.id}_$nowMs',
       unitId: event.targetId,
       text: '$prefix -${event.damage}',
+      badgeLabel: dotBadge,
       color: popColor,
       borderColor: borderColor,
       fontSize: 10.5,
@@ -669,6 +779,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       createdMs: nowMs,
       durationMs: _scaledMs(1400),
       horizontalDrift: drift,
+      verticalOffset: existingCount * 16.0,
     ));
 
     if (_engine.activeActionEvent?.id == event.id && _actionEventQueue.isEmpty && !_isActionSequenceRunning) {
@@ -835,6 +946,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   bool _isNativelyLeftFacingSprite(String assetPath) {
     final p = assetPath.toLowerCase();
     return p.contains('blood_initiate') ||
+        p.contains('cinder_witch') ||
+        p.contains('slag_bomber') ||
+        p.contains('bone_reaper') ||
+        p.contains('ash_colossus') ||
         p.contains('grave_ghoul') ||
         p.contains('flayed_butcher') ||
         p.contains('ashfire_skirmisher') ||
@@ -908,12 +1023,17 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
     final bool isUltimate = event.id.startsWith('ult_');
     final bool isSignature = event.isSignatureSkill;
+    final bool isAutoIntervalStrike = event.skillName == 'Cinder Strike' ||
+        event.skillName == 'Bastion Strike' ||
+        event.skillName == 'Sanguine Bolt' ||
+        event.skillName.toLowerCase().contains('basic strike') ||
+        event.skillName.toLowerCase().contains('attack');
     final bool hasNamedSkill = event.skillName.isNotEmpty &&
+        !event.isInterrupt &&
         !event.isAssistStrike &&
         !event.isWallSplat &&
         !event.isUnitCollision &&
-        !event.skillName.toLowerCase().contains('basic strike') &&
-        !event.skillName.toLowerCase().contains('attack');
+        !isAutoIntervalStrike;
 
     // Stage 1 Announcement Banner Duration:
     // Brief, punchy skill/ultimate herald that scales with combat speed.
@@ -949,7 +1069,14 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       Color secondaryColor = const Color(0xFFFF8A80);
       int durationMs = 560;
 
-      if (event.isAssistStrike) {
+      if (event.isInterrupt) {
+        vfxType = 'interrupt_shatter';
+        primaryColor = const Color(0xFF00E5FF);
+        secondaryColor = const Color(0xFFFFD54F);
+        durationMs = 680;
+        _playSfx('sfx_shatter.wav', volumeMultiplier: 0.75);
+        _playSfx('sfx_forge.wav', volumeMultiplier: 0.60);
+      } else if (event.isAssistStrike) {
         vfxType = 'slash';
         primaryColor = const Color(0xFFFFD54F);
         secondaryColor = const Color(0xFF00E5FF);
@@ -967,17 +1094,40 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         secondaryColor = const Color(0xFFFFD54F);
         durationMs = 620;
         _playSfx('Heavy Body Crunch 02.wav');
-      } else if (event.skillName.contains('Cold Iron Slam') || event.skillName.contains('Sundering') || event.skillName.contains('Bulwark') || event.skillName.contains('Bastion')) {
+      } else if (event.skillName.contains('Cold Iron Slam') || event.skillName.contains('Bastion Strike') || event.skillName.contains('Sundering Brand') || event.skillName.contains('Bulwark') || event.skillName.contains('Obsidian Bastion')) {
         vfxType = 'heavy_slam';
         primaryColor = event.skillName.contains('Sundering Brand') ? const Color(0xFFFF6D00) : const Color(0xFF00E5FF);
         secondaryColor = const Color(0xFFFFD54F);
         durationMs = 650;
         _playSfx('Bluezone_BC0297_stone_impact_hammer_015.wav');
+      } else if (event.skillName.contains('Sunburst Nova') ||
+          event.skillName.contains('Sundering Judgment') ||
+          event.skillName.contains('Dawn Retribution') ||
+          event.skillName.contains('Wrath of the Dawnbound') ||
+          event.skillName.contains('Solar Judgment')) {
+        vfxType = 'solar_nova';
+        primaryColor = const Color(0xFFFFD54F);
+        secondaryColor = const Color(0xFFFF9100);
+        durationMs = 740;
+        _playSfx('Bluezone_BC0297_stone_impact_hammer_015.wav');
+        _playSfx('Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003.wav');
+      } else if (event.skillName.contains('Blood Vortex') ||
+          event.skillName.contains('Exsanguination Apex')) {
+        vfxType = 'blood_vortex';
+        primaryColor = const Color(0xFF8B1320);
+        secondaryColor = const Color(0xFFC42B3B);
+        durationMs = 780;
+        _playSfx('sfx_blood.wav');
+        _playSfx('Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003.wav');
+      } else if (event.skillName.contains('Ossuary Catacomb')) {
+        vfxType = 'ossuary_spikes';
+        primaryColor = const Color(0xFF8D867C);
+        secondaryColor = const Color(0xFFC4B9A5);
+        durationMs = 760;
+        _playSfx('WOODCrsh_Designed Wood Crash And Debris 13_DDUMAIS_NONE.wav');
       } else if (event.skillName.contains('Fire Barrage') ||
-          event.skillName.contains('Vortex') ||
-          event.skillName.contains('Maelstrom') ||
-          event.skillName.contains('Catacomb')) {
-        final bool useMoltenVortex = event.skillName.contains('Vortex') || event.skillName.contains('Maelstrom') || event.skillName.contains('Catacomb');
+          event.skillName.contains('Maelstrom')) {
+        final bool useMoltenVortex = event.skillName.contains('Maelstrom');
         vfxType = 'heavy_slam';
         primaryColor = useMoltenVortex ? const Color(0xFFFF3D00) : const Color(0xFFFF6D00);
         secondaryColor = const Color(0xFFFFD54F);
@@ -1020,19 +1170,35 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             });
           }
         });
-      } else if (event.skillName.contains('Forge Cleave') || event.skillName.contains('Whirlwind') || event.skillName.contains('Pyre')) {
+      } else if (event.skillName.contains('Ember Whirlwind') || event.skillName.contains('Ashen Pyre') || event.skillName.contains('Calamity')) {
+        vfxType = 'ember_whirlwind';
+        primaryColor = const Color(0xFFB84214);
+        secondaryColor = const Color(0xFFD69A4A);
+        durationMs = 740;
+        _playSfx('Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003.wav');
+      } else if (event.skillName.contains('Forge Cleave') || event.skillName.contains('Cinder Strike') || event.skillName.contains('Whirlwind') || event.skillName.contains('Pyre')) {
         vfxType = 'slash';
         primaryColor = const Color(0xFFFF5722);
         secondaryColor = const Color(0xFFFFD54F);
         durationMs = 580;
-        _playSfx('WEAPAxe_Long Two-Handed Axe Flesh Hit_JSE_MW.wav');
-      } else if (event.skillName.contains('Vitae Plague Nova')) {
-        vfxType = 'bloodnova';
-        primaryColor = const Color(0xFF00E676);
-        secondaryColor = const Color(0xFFFF1744);
-        durationMs = 700;
+        _playSfx(
+          event.skillName == 'Cinder Strike'
+              ? (event.isCrit ? 'sfx_crit.wav' : 'sfx_slash.wav')
+              : 'WEAPAxe_Long Two-Handed Axe Flesh Hit_JSE_MW.wav',
+        );
+      } else if (event.skillName.contains('Vitae Plague Nova') || event.skillName.contains('Cataclysmic Spore') || event.skillName.contains('Miasmic Brand')) {
+        vfxType = 'plague_eruption';
+        primaryColor = const Color(0xFF486E3E);
+        secondaryColor = const Color(0xFF8FA876);
+        durationMs = 760;
         _playSfx('sfx_blood.wav');
-      } else if (event.skillName.contains('Vitae Eruption') || event.skillName.contains('Bloodnova') || event.skillName.contains('Evisceration') || event.skillName.contains('Crimson Dread') || event.skillName.contains('Exsanguinating Lance')) {
+      } else if (event.skillName.contains('Exsanguinating Lance')) {
+        vfxType = 'sanguine_lance';
+        primaryColor = const Color(0xFF8B1320);
+        secondaryColor = const Color(0xFFC42B3B);
+        durationMs = 640;
+        _playSfx('GORESplt_Gore Splatter 01_JSE_GMP.wav');
+      } else if (event.skillName.contains('Vitae Eruption') || event.skillName.contains('Bloodnova') || event.skillName.contains('Evisceration') || event.skillName.contains('Crimson Dread')) {
         vfxType = 'bloodnova';
         primaryColor = const Color(0xFFFF1744);
         secondaryColor = const Color(0xFFD50000);
@@ -1056,18 +1222,24 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         secondaryColor = const Color(0xFFFFD54F);
         durationMs = 680;
         _playSfx('Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003.wav');
-      } else if (event.skillName.contains('Siphon Rend') || event.skillName.contains('Crimson Brand') || event.skillName.contains('Sanguine Siphon') || event.skillName.contains('Flensing') || event.bleedStacks > 0) {
+      } else if (event.skillName.contains('Siphon Rend') || event.skillName.contains('Sanguine Bolt') || event.skillName.contains('Crimson Brand') || event.skillName.contains('Sanguine Siphon') || event.skillName.contains('Soul Transfusion') || event.skillName.contains('Flensing') || event.bleedStacks > 0) {
         vfxType = 'bloodsiphon';
         primaryColor = const Color(0xFFFF1744);
         secondaryColor = const Color(0xFF880E4F);
         durationMs = 640;
         _playSfx('GORESplt_Gore Splatter 01_JSE_GMP.wav');
-      } else if (event.skillName.contains('Corrosive') || event.skillName.contains('Miasmic')) {
-        vfxType = 'shockwave';
-        primaryColor = const Color(0xFF69F0AE);
-        secondaryColor = const Color(0xFFAB47BC);
-        durationMs = 620;
+      } else if (event.skillName.contains('Corrosive')) {
+        vfxType = 'plague_eruption';
+        primaryColor = const Color(0xFF486E3E);
+        secondaryColor = const Color(0xFF8FA876);
+        durationMs = 660;
         _playSfx('Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003.wav');
+      } else if (event.skillName.contains('Sundering Bolt')) {
+        vfxType = 'sanguine_lance';
+        primaryColor = const Color(0xFF7E8F9F);
+        secondaryColor = const Color(0xFFC8A055);
+        durationMs = 620;
+        _playSfx('Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav');
       } else if (event.skillName.contains('Smite') || event.skillName.contains('SHATTERS')) {
         vfxType = 'heavy_slam';
         primaryColor = const Color(0xFFFFD54F);
@@ -1102,8 +1274,12 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         _playSfx('WEAPAxe_Long Two-Handed Axe Flesh Hit_JSE_MW.wav');
       }
 
+      if (event.isCrit && !event.isInterrupt && event.skillName != 'Cinder Strike') {
+        _playSfx('sfx_crit.wav', volumeMultiplier: 0.55);
+      }
+
       final int scaledVfxDurationMs = _scaledMs(durationMs);
-      final bool isTravelVfx = vfxType == 'arrow' || vfxType == 'firebolt' || vfxType == 'beam' || vfxType == 'bloodsiphon';
+      final bool isTravelVfx = vfxType == 'arrow' || vfxType == 'firebolt' || vfxType == 'beam' || vfxType == 'bloodsiphon' || vfxType == 'sanguine_lance';
 
       final newVfx = _CombatVfx(
         id: 'vfx_${event.id}_$impactNowMs',
@@ -1145,7 +1321,14 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       String? synergyText;
       Color synergyColor = const Color(0xFFFFD54F);
       final bool isBloodnova = event.skillName.contains('Bloodnova') || (event.skillName.contains('Vitae Eruption'));
-      if (isBloodnova) {
+      if (event.isInterrupt) {
+        final String canceled = (event.interruptedSkillName ?? 'CAST').toUpperCase();
+        synergyText = '⚡ INTERRUPTED: $canceled SHATTERED!';
+        synergyColor = const Color(0xFF00E5FF);
+      } else if (event.skillName == 'Retinue Follow-Up') {
+        synergyText = '⚡ RETINUE FOLLOW-UP STRIKE!';
+        synergyColor = const Color(0xFFFFD54F);
+      } else if (isBloodnova) {
         synergyText = '🩸 BLEED DETONATION!';
         synergyColor = const Color(0xFFFF1744);
       } else if (event.skillName.contains('Phalanx') || event.skillName.contains('Intercept')) {
@@ -1174,17 +1357,22 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       // Option 1: Visceral Hit Feedback - Camera Hit-Shake, Impact Hit-Stop & Ground Ripple Shockwaves
       final bool isBossStrike = event.attackerId == 'gorgoroth_boss';
       final bool isSculptorStrike = event.attackerId == 'ash_sculptor' || event.skillName.contains('Cinder') || event.skillName.contains('Sundering') || event.skillName.contains('Bastion') || event.skillName.contains('Pyre') || event.skillName.contains('Cataclysmic');
-      final bool isApexStrike = event.skillName.contains('Cataclysmic') || event.skillName.contains('Pyre');
-      final bool isHeavyImpact = event.isCrit || isBossStrike || isUltimate || isBloodnova || isSculptorStrike || hasNamedSkill || event.skillName.contains('Smite') || event.secondaryTargetHits.length >= 2;
+      final bool isApexStrike = event.skillName.contains('Cataclysmic') ||
+          event.skillName.contains('Pyre') ||
+          event.skillName.contains('Wrath of the Dawnbound') ||
+          event.skillName.contains('Exsanguination Apex');
+      final bool isHeavyImpact = event.isInterrupt || event.isCrit || isBossStrike || isUltimate || isBloodnova || isSculptorStrike || hasNamedSkill || event.skillName.contains('Smite') || event.secondaryTargetHits.length >= 2;
       final bool isFireBarrageSpell = event.skillName.contains('Fire Barrage') ||
           event.skillName.contains('Vortex') ||
           event.skillName.contains('Maelstrom') ||
           event.skillName.contains('Catacomb');
-      final int impactDelayMs = isFireBarrageSpell
-          ? _scaledMs(560)
-          : (isTravelVfx
-              ? max(_scaledMs(390), (scaledVfxDurationMs * 0.85).round())
-              : _scaledMs((isUltimate || isSignature) ? 480 : 410));
+      final int impactDelayMs = event.isInterrupt
+          ? _scaledMs(45)
+          : (isFireBarrageSpell
+              ? _scaledMs(560)
+              : (isTravelVfx
+                  ? max(_scaledMs(390), (scaledVfxDurationMs * 0.85).round())
+                  : _scaledMs((isUltimate || isSignature) ? 480 : 410)));
 
       // Compute directional lane angle so attacker steps naturally toward the target's row/lane
       double targetLaneDeltaY = -4.0;
@@ -1199,11 +1387,13 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         if (isTravelVfx) {
           _activeVfx.add(newVfx);
         }
-        _attackingUnitId = event.attackerId;
-        _lungingUnitId = event.attackerId;
-        _lungeTargetDeltaY = targetLaneDeltaY;
-        _attackingSkillName = impactSkillName;
-        _attackingIsSignatureSkill = isSignature || isUltimate || impactSkillName.startsWith('★') || (isBossStrike && hasNamedSkill);
+        if (!event.isInterrupt) {
+          _attackingUnitId = event.attackerId;
+          _lungingUnitId = event.attackerId;
+          _lungeTargetDeltaY = targetLaneDeltaY;
+          _attackingSkillName = impactSkillName;
+          _attackingIsSignatureSkill = isSignature || isUltimate || impactSkillName.startsWith('★') || (isBossStrike && hasNamedSkill);
+        }
       });
 
       // Smoothly return attacker from forward strike lunge shortly after impact so it never freezes mid-step
@@ -1226,9 +1416,11 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         final liveUnits = [..._engine.playerUnits, ..._engine.enemyUnits];
 
         // Motion Comfort: Normal attacks and minion swings NEVER shake or zoom the camera.
-        // Only monumental Apex Pyre / Forge Strike finishers trigger a controlled micro-bump.
-        if (isApexStrike && _enableScreenShake) {
-          _triggerScreenShake(intensity: event.isCrit ? 4.5 : 3.0);
+        // Only monumental Apex Pyre / Forge Strike finishers, interrupts, or critical hits trigger a controlled micro-bump.
+        if ((isApexStrike || event.isInterrupt) && _enableScreenShake) {
+          _triggerScreenShake(intensity: event.isInterrupt ? 3.2 : (event.isCrit ? 4.5 : 3.0));
+        } else if (event.isCrit && _enableScreenShake) {
+          _triggerScreenShake(intensity: 2.2, durationMs: 110);
         }
 
         if (isHeavyImpact) {
@@ -1405,7 +1597,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
           // Trigger independent 9-frame slash/shield sheet on impacted targets
           // Exclude offensive Shield Bash / Shield Slam strikes so stunned enemies show a hit slash, not a defensive shield!
-          if (!event.isHeal || isEnemyTargetWithLifesteal) {
+          if (!event.isInterrupt && (!event.isHeal || isEnemyTargetWithLifesteal)) {
             final bool isDefensiveShieldSkill = !impactSkillName.contains('Bash') &&
                 !impactSkillName.contains('Slam') &&
                 (impactSkillName.contains('Aegis') ||
@@ -1441,7 +1633,13 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
           double popSize = 11.5;
           bool isCrit = event.isCrit || (target?.isStaggered == true);
 
-          if (event.isHeal && !isEnemyTargetWithLifesteal) {
+          if (event.isInterrupt) {
+            popText = '⚡ INTERRUPTED!';
+            popColor = const Color(0xFF80D8FF);
+            popBorder = const Color(0xFF00E5FF);
+            popSize = 13.5;
+            isCrit = true;
+          } else if (event.isHeal && !isEnemyTargetWithLifesteal) {
             if (event.skillName == 'Phalanx Intercept' || event.skillName == 'Unbreakable Phalanx') {
               popText = '+60 🛡️ AEGIS';
               popColor = const Color(0xFF80D8FF);
@@ -1489,11 +1687,25 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
           // Allow natural stacking by not wiping existing active pops immediately
           final int existingCount = _floatingPops.where((p) => p.unitId == event.targetId && !p.isExpired).length;
           final double drift = (existingCount % 2 == 1 ? -1.0 : 1.0) * (existingCount * 8.0);
+          final String lowerSkill = event.skillName.toLowerCase();
+          String? popBadge;
+          if (event.isInterrupt || target?.isStaggered == true) {
+            popBadge = 'STAGGER';
+          } else if (isCrit) {
+            popBadge = 'CRIT';
+          } else if (event.bleedStacks > 0 || lowerSkill.contains('blood') || lowerSkill.contains('sanguine')) {
+            popBadge = 'BLEED';
+          } else if (lowerSkill.contains('plague') || lowerSkill.contains('spore') || lowerSkill.contains('corrosive') || lowerSkill.contains('miasmic')) {
+            popBadge = 'PLAGUE';
+          } else if (lowerSkill.contains('sunder') || event.isWallSplat) {
+            popBadge = 'SHRED';
+          }
 
           _floatingPops.add(_FloatingCombatText(
             id: 'pop_${event.id}_$popNowMs',
             unitId: event.targetId,
             text: popText,
+            badgeLabel: popBadge,
             color: popColor,
             borderColor: popBorder,
             fontSize: popSize,
@@ -1501,6 +1713,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             createdMs: popNowMs,
             durationMs: isCrit ? 2200 : 1750,
             horizontalDrift: drift,
+            verticalOffset: existingCount * 18.0,
           ));
 
           // Spawn a separate green heal pop & rising pulse over the actual healed unit!
@@ -1565,10 +1778,17 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               _unitFloatingPops[secId] = secText;
               final int existingSecCount = _floatingPops.where((p) => p.unitId == secId && !p.isExpired).length;
               final double secDrift = (existingSecCount % 2 == 1 ? -1.0 : 1.0) * (10.0 + existingSecCount * 9.0);
+              final String secLowerSkill = event.skillName.toLowerCase();
+              final String? secBadge = isSecBlood
+                  ? 'BLEED'
+                  : (secLowerSkill.contains('plague') || secLowerSkill.contains('spore') || secLowerSkill.contains('miasmic'))
+                      ? 'PLAGUE'
+                      : (secLowerSkill.contains('sunder') ? 'SHRED' : null);
               _floatingPops.add(_FloatingCombatText(
                 id: 'pop_${event.id}_${secId}_$popNowMs',
                 unitId: secId,
                 text: secText,
+                badgeLabel: secBadge,
                 color: isSecBlood ? const Color(0xFFFF5252) : const Color(0xFFFF8A80),
                 borderColor: isSecBlood ? const Color(0xFF880E4F) : const Color(0xFFD50000),
                 fontSize: 11.5,
@@ -1576,6 +1796,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 createdMs: popNowMs,
                 durationMs: 1800,
                 horizontalDrift: secDrift,
+                verticalOffset: existingSecCount * 16.0,
               ));
             });
           }
@@ -1780,7 +2001,25 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         needsVisualRepaint = true;
       }
       if (_activeVfx.isNotEmpty) {
+        final int nowVfxMs = DateTime.now().millisecondsSinceEpoch;
+        _activeVfx.removeWhere((v) => v.type == 'boss_telegraph_rune' && (nowVfxMs - v.createdMs) > v.durationMs);
         needsVisualRepaint = true;
+      }
+      if (!needsVisualRepaint) {
+        final bool hasActiveUnitAuras = [..._engine.playerUnits, ..._engine.enemyUnits].any((u) =>
+            u.isAlive &&
+            (u.isStunned ||
+                u.isStaggered ||
+                u.isFrozen ||
+                u.isBurning ||
+                u.isPoisoned ||
+                u.hasBleed ||
+                u.isVulnerable ||
+                u.isHasted ||
+                u.aegisShield > 0));
+        if (hasActiveUnitAuras) {
+          needsVisualRepaint = true;
+        }
       }
 
       bool engineNotifiedThisFrame = false;
@@ -1869,8 +2108,13 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     _lungeTargetDeltaY = 0.0;
     _hasBossEnraged = false;
     _wasBossStaggered = false;
+    _announcedTelegraphIds.clear();
+    _wasApexCinderReady = false;
+    _lastUnitAegisShield.clear();
 
-    final players = widget.initialPlayerUnits?.whereType<UnitEntity>().toList();
+    final players = _currentSquadUnits.isNotEmpty
+        ? List<UnitEntity>.from(_currentSquadUnits)
+        : widget.initialPlayerUnits?.whereType<UnitEntity>().toList();
     final enemies = widget.initialEnemyUnits?.whereType<UnitEntity>().toList();
 
     _engine.removeListener(_onEngineUpdate);
@@ -1889,7 +2133,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       initialGold: widget.initialGold,
       initialOre: widget.initialOre,
       initialSigils: widget.initialSigils,
-      awardStandaloneSkillPoint: widget.onVictory == null,
+      awardStandaloneSkillPoint: widget.onVictory == null && widget.onVictoryWithCasualties == null,
       onSpendCurrencies: widget.onSpendCurrencies,
       onUnitStatUpgraded: widget.onUnitStatUpgraded,
     );
@@ -1933,7 +2177,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     )
                   : null,
         actions: [
-          // Simulation Speed Multiplier Toggle (1.0x -> 1.5x -> 2.0x)
+          // Simulation Speed Multiplier Toggle (1.0x -> 1.5x -> 2.0x -> 3.0x)
           GestureDetector(
             onTap: () {
               setState(() {
@@ -1941,43 +2185,108 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               });
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              constraints: const BoxConstraints(minHeight: 30),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               margin: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
-                color: _engine.combatPacingSpeed > 1.0
-                    ? const Color(0xFFFF9100).withValues(alpha: 0.25)
-                    : const Color(0xFF1E1E28),
-                borderRadius: BorderRadius.circular(4),
+                color: _engine.combatPacingSpeed >= 3.0
+                    ? const Color(0xFFFF3D00).withValues(alpha: 0.28)
+                    : _engine.combatPacingSpeed > 1.0
+                        ? const Color(0xFFFF9100).withValues(alpha: 0.25)
+                        : const Color(0xFF1E1E28),
+                borderRadius: BorderRadius.circular(5),
                 border: Border.all(
-                  color: _engine.combatPacingSpeed > 1.0
-                      ? const Color(0xFFFF9100)
-                      : const Color(0xFF38384E),
-                  width: 1.0,
+                  color: _engine.combatPacingSpeed >= 3.0
+                      ? const Color(0xFFFF3D00)
+                      : _engine.combatPacingSpeed > 1.0
+                          ? const Color(0xFFFF9100)
+                          : const Color(0xFF38384E),
+                  width: _engine.combatPacingSpeed >= 3.0 ? 1.4 : 1.0,
                 ),
+                boxShadow: _engine.combatPacingSpeed >= 3.0
+                    ? [
+                        BoxShadow(
+                          color: const Color(0xFFFF3D00).withValues(alpha: 0.45),
+                          blurRadius: 8,
+                        ),
+                      ]
+                    : null,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     _engine.combatPacingSpeed > 1.0 ? Icons.fast_forward : Icons.speed,
-                    color: _engine.combatPacingSpeed > 1.0
-                        ? const Color(0xFFFFB74D)
-                        : Colors.white70,
+                    color: _engine.combatPacingSpeed >= 3.0
+                        ? const Color(0xFFFF8A65)
+                        : _engine.combatPacingSpeed > 1.0
+                            ? const Color(0xFFFFB74D)
+                            : Colors.white70,
                     size: 13,
                   ),
                   const SizedBox(width: 3),
                   Text(
                     '${_engine.combatPacingSpeed.toStringAsFixed(1)}×',
                     style: TextStyle(
-                      color: _engine.combatPacingSpeed > 1.0
-                          ? const Color(0xFFFFD54F)
-                          : Colors.white70,
+                      color: _engine.combatPacingSpeed >= 3.0
+                          ? const Color(0xFFFFAB91)
+                          : _engine.combatPacingSpeed > 1.0
+                              ? const Color(0xFFFFD54F)
+                              : Colors.white70,
                       fontWeight: FontWeight.w900,
-                      fontSize: 10,
+                      fontSize: 10.5,
                       fontFamily: 'monospace',
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+          // Auto-Cast Commander Skills Toggle
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _engine.toggleAutoCastCommanderSkills();
+              });
+            },
+            child: Tooltip(
+              message: 'Auto-Cast Ready Commander Skills',
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 30),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  color: _engine.autoCastCommanderSkills
+                      ? const Color(0xFF00E676).withValues(alpha: 0.2)
+                      : const Color(0xFF1E1E28),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: _engine.autoCastCommanderSkills
+                        ? const Color(0xFF00E676)
+                        : const Color(0xFF38384E),
+                    width: _engine.autoCastCommanderSkills ? 1.3 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome,
+                      color: _engine.autoCastCommanderSkills ? const Color(0xFF69F0AE) : Colors.white54,
+                      size: 12,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      'AUTO SKILL',
+                      style: TextStyle(
+                        color: _engine.autoCastCommanderSkills ? const Color(0xFF69F0AE) : Colors.white60,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 9.5,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -2362,8 +2671,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                               bottom: isLandscapeMobile ? 10.0 : 6.0,
                             ),
                             child: _is2DGridView
-                                ? RankAndRite2DBattlefield(
-                                    engine: _engine,
+                                ? ValueListenableBuilder<int>(
+                                    valueListenable: _visualFrameTick,
+                                    builder: (context, _, __) => RankAndRite2DBattlefield(
+                                      engine: _engine,
                                     selectedUnitId: _selectedUnitId,
                                     selectedEnemyUnitId: _selectedEnemyUnitId,
                                     secondaryTargetEnemyIds: _computeProjectedSecondaryTargetEnemyIds(),
@@ -2456,6 +2767,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                       );
                                     },
                                     visualAliveOverrideIds: _visualAliveOverrideIds,
+                                    dashPhase: _dashPhase,
                                     buildVfxOverlay: (resolveUnitCenter2D) {
                                       for (final u in [..._engine.playerUnits, ..._engine.enemyUnits]) {
                                         _lastKnown2DUnitOffsets[u.id] = resolveUnitCenter2D(u);
@@ -2536,7 +2848,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                         ),
                                       );
                                     },
-                                  )
+                                  ),
+                                )
                                 : _buildUnifiedIsometricBattlefield(
                                     tileWidth: tileWidth,
                                     tileHeight: tileHeight,
@@ -2973,6 +3286,11 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                     ),
                                   ),
 
+                                  if (_engine.isDefeat) ...[
+                                    const SizedBox(height: 10),
+                                    _buildDefeatTacticalTip(),
+                                  ],
+
                                   const SizedBox(height: 14),
                                   Wrap(
                                     spacing: 8,
@@ -2988,30 +3306,43 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                         textColor: const Color(0xFFFFE082),
                                         glowColor: const Color(0x33FFD54F),
                                       ),
-                                      if (_engine.isVictory) ...[
+                                      _buildGothicActionButton(
+                                        icon: Icons.account_tree_rounded,
+                                        label: _engine.skillTreeState.availableSkillPoints > 0
+                                            ? 'SKILLS & UPGRADES (${_engine.skillTreeState.availableSkillPoints}★)'
+                                            : 'SKILLS & UPGRADES',
+                                        onPressed: () {
+                                          CrucibleSkillTreeDialog.show(context, _engine).then((_) {
+                                            setState(() {});
+                                          });
+                                        },
+                                        gradientColors: const [Color(0xFF00695C), Color(0xFF004D40)],
+                                        borderColor: const Color(0xFF69F0AE),
+                                        textColor: const Color(0xFFE0F2F1),
+                                        glowColor: const Color(0x5500E676),
+                                      ),
+                                      if (_engine.isDefeat)
                                         _buildGothicActionButton(
-                                          icon: Icons.account_tree_rounded,
-                                          label: _engine.skillTreeState.availableSkillPoints > 0
-                                              ? 'SKILLS & UPGRADES (${_engine.skillTreeState.availableSkillPoints}★)'
-                                              : 'SKILLS & UPGRADES',
-                                          onPressed: () {
-                                            CrucibleSkillTreeDialog.show(context, _engine).then((_) {
-                                              setState(() {});
-                                            });
-                                          },
-                                          gradientColors: const [Color(0xFF00695C), Color(0xFF004D40)],
-                                          borderColor: const Color(0xFF69F0AE),
-                                          textColor: const Color(0xFFE0F2F1),
-                                          glowColor: const Color(0x5500E676),
+                                          icon: Icons.groups_rounded,
+                                          label: 'SQUAD',
+                                          onPressed: _openRetinueSquadDialog,
+                                          gradientColors: const [Color(0xFF102A3A), Color(0xFF0B1C28)],
+                                          borderColor: const Color(0xFF00E5FF),
+                                          textColor: const Color(0xFF80D8FF),
+                                          glowColor: const Color(0x4400E5FF),
                                         ),
-                                      ],
-                                      if (_engine.isVictory && widget.onVictory != null)
+                                      if (_engine.isVictory &&
+                                          (widget.onVictory != null || widget.onVictoryWithCasualties != null))
                                         _buildGothicActionButton(
                                           icon: Icons.arrow_forward,
                                           label: 'CLAIM VICTORY & ADVANCE',
                                           onPressed: () {
                                             _playSfx('sfx_victory.wav');
-                                            widget.onVictory!();
+                                            if (widget.onVictoryWithCasualties != null) {
+                                              widget.onVictoryWithCasualties!(_engine.casualtiesCount);
+                                            } else {
+                                              widget.onVictory?.call();
+                                            }
                                           },
                                           gradientColors: const [Color(0xFF2E7D32), Color(0xFF1B5E20)],
                                           borderColor: const Color(0xFFFFD54F),
@@ -3146,16 +3477,37 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     final double hpRatio = boss.maxHp > 0 ? (boss.hp / boss.maxHp).clamp(0.0, 1.0) : 0.0;
     final double staggerRatio = boss.staggerFraction;
     final bool isStaggered = boss.isStaggered;
+    final bool isPhase2 = boss.maxHp > 0 && boss.hp <= (boss.maxHp * 0.50);
+
+    String? counterplayHint;
+    Color counterplayColor = const Color(0xFFFFD54F);
+    if (isStaggered) {
+      counterplayHint = '⚡ CORE EXPOSED (+50% DMG TAKEN — BURST NOW!)';
+      counterplayColor = const Color(0xFFFFEA00);
+    } else if (boss.isSlagCarapaceActive) {
+      counterplayHint = '🛡️ COUNTERPLAY: Shred Armor or Stagger to break -50% Carapace';
+      counterplayColor = const Color(0xFFFFB74D);
+    } else if (boss.hasKineticBastion) {
+      counterplayHint = '⚡ COUNTERPLAY: Magic / DoTs bypass Kinetic Bastion (${boss.kineticBastionCharges}/${boss.maxKineticBastionCharges})';
+      counterplayColor = const Color(0xFFFFE082);
+    } else if (boss.isNecroticMireActive) {
+      counterplayHint = '☣️ COUNTERPLAY: Move allies off green Mire tiles before Plague Feast';
+      counterplayColor = const Color(0xFF69F0AE);
+    }
 
     return Container(
       margin: const EdgeInsets.only(top: 2, bottom: 2),
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: isLandscapeMobile ? 2 : 5),
       decoration: BoxDecoration(
-        color: isStaggered ? const Color(0xFF261D00) : const Color(0xFF140C10),
+        color: isStaggered
+            ? const Color(0xFF261D00)
+            : (isPhase2 ? const Color(0xFF21090E) : const Color(0xFF140C10)),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: isStaggered ? const Color(0xFFFFD600) : const Color(0xFFFF5252).withValues(alpha: 0.6),
-          width: isStaggered ? 1.5 : 1.0,
+          color: isStaggered
+              ? const Color(0xFFFFD600)
+              : (isPhase2 ? const Color(0xFFFF3D00) : const Color(0xFFFF5252).withValues(alpha: 0.6)),
+          width: (isStaggered || isPhase2) ? 1.5 : 1.0,
         ),
         boxShadow: isStaggered
             ? [
@@ -3165,14 +3517,25 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   spreadRadius: 1,
                 ),
               ]
-            : null,
+            : (isPhase2
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFFFF3D00).withValues(alpha: 0.25),
+                      blurRadius: 8,
+                    ),
+                  ]
+                : null),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const Icon(Icons.shield_outlined, size: 14, color: Color(0xFFFF8A80)),
+              Icon(
+                isPhase2 ? Icons.local_fire_department : Icons.shield_outlined,
+                size: 14,
+                color: isPhase2 ? const Color(0xFFFF6D00) : const Color(0xFFFF8A80),
+              ),
               const SizedBox(width: 5),
               Text(
                 boss.name.toUpperCase(),
@@ -3183,6 +3546,21 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   letterSpacing: 0.8,
                 ),
               ),
+              if (isPhase2) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4A0E0E),
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: const Color(0xFFFF3D00), width: 0.8),
+                  ),
+                  child: const Text(
+                    '🔥 PHASE 2 ENRAGED',
+                    style: TextStyle(fontSize: 7.2, color: Color(0xFFFF9E80), fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
               const SizedBox(width: 8),
               if (boss.isSlagCarapaceActive)
                 Container(
@@ -3292,7 +3670,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   ),
                 ),
               ),
-              // Boss HP 25%, 50%, 75% notches
+              // Boss HP 25%, 50% (Phase 2 Threshold), 75% notches
               ...[0.25, 0.50, 0.75].map((notch) => Positioned(
                 left: null,
                 top: 0,
@@ -3300,14 +3678,33 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 child: Align(
                   alignment: Alignment(notch * 2 - 1, 0),
                   child: Container(
-                    width: 1.2,
+                    width: notch == 0.50 ? 2.0 : 1.2,
                     height: 7,
-                    color: Colors.black.withValues(alpha: 0.75),
+                    color: notch == 0.50
+                        ? const Color(0xFFFFD54F).withValues(alpha: 0.90)
+                        : Colors.black.withValues(alpha: 0.75),
                   ),
                 ),
               )),
             ],
           ),
+          if (!isLandscapeMobile && counterplayHint != null) ...[
+            const SizedBox(height: 3),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                counterplayHint,
+                style: TextStyle(
+                  color: counterplayColor,
+                  fontSize: 7.6,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.3,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
           const SizedBox(height: 4),
           // Boss Break / Stagger Bar (Gorgoroth)
           if (boss.hasBreakBar) ...[
@@ -3737,7 +4134,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                         const Icon(Icons.warning_amber_rounded, color: Color(0xFFFF1744), size: 14),
                         const SizedBox(width: 4),
                         Text(
-                          '${boss.pendingIntent!.skillName.toUpperCase()} IN ${boss.pendingIntent!.triggerTick - _engine.currentTick} TICKS',
+                          '${boss.pendingIntent!.skillName.toUpperCase()} IN ${((boss.pendingIntent!.triggerTick - _engine.currentTick).clamp(0, 9999) / 30.0).toStringAsFixed(1)}s',
                           style: const TextStyle(
                             color: Color(0xFFFF8A80),
                             fontSize: 9.5,
@@ -3780,15 +4177,63 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 GestureDetector(
                   onTap: () => setState(() => _engine.cycleCombatSpeed()),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    constraints: const BoxConstraints(minHeight: 30),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1E1E28),
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(color: Colors.white24, width: 0.8),
+                      color: _engine.combatPacingSpeed >= 3.0
+                          ? const Color(0xFFFF3D00).withValues(alpha: 0.28)
+                          : _engine.combatPacingSpeed > 1.0
+                              ? const Color(0xFFFF9100).withValues(alpha: 0.22)
+                              : const Color(0xFF1E1E28),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: _engine.combatPacingSpeed >= 3.0
+                            ? const Color(0xFFFF3D00)
+                            : _engine.combatPacingSpeed > 1.0
+                                ? const Color(0xFFFF9100)
+                                : Colors.white24,
+                        width: _engine.combatPacingSpeed >= 3.0 ? 1.3 : 0.9,
+                      ),
                     ),
                     child: Text(
                       '${_engine.combatPacingSpeed.toStringAsFixed(1)}×',
-                      style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 8.5, fontWeight: FontWeight.w900),
+                      style: TextStyle(
+                        color: _engine.combatPacingSpeed >= 3.0
+                            ? const Color(0xFFFFAB91)
+                            : const Color(0xFFFFD54F),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                GestureDetector(
+                  onTap: () => setState(() => _engine.toggleAutoCastCommanderSkills()),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 30),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _engine.autoCastCommanderSkills
+                          ? const Color(0xFF00E676).withValues(alpha: 0.22)
+                          : const Color(0xFF1E1E28),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: _engine.autoCastCommanderSkills
+                            ? const Color(0xFF00E676)
+                            : Colors.white24,
+                        width: 0.9,
+                      ),
+                    ),
+                    child: Text(
+                      'AUTO',
+                      style: TextStyle(
+                        color: _engine.autoCastCommanderSkills ? const Color(0xFF69F0AE) : Colors.white60,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                 ),
@@ -5276,7 +5721,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                       behavior: HitTestBehavior.translucent,
                       onTap: () {
                         if (isPlayerSquad && selectedUnit != null) {
-                          if (selectedUnit.canMoveTo(col, row, ignoreApCost: _engine.isPreBattlePhase)) {
+                          if (selectedUnit.occupiedNodes.isEmpty &&
+                              deployedCount >= _engine.maxDeployableUnits) {
+                            _showSquadCapReachedBanner();
+                          } else if (selectedUnit.canMoveTo(col, row, ignoreApCost: _engine.isPreBattlePhase)) {
                             final movedId = selectedUnit.id;
                             _engine.movePlayerUnit(movedId, col, row);
                             setState(() => _selectedUnitId = movedId);
@@ -7509,16 +7957,37 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                   maxHeight: modelHeight * 1.05,
                                   alignment: Alignment.bottomCenter,
                                   child: SpriteSheetAnimation(
-                                    assetPath: (_attackingSkillName != null &&
-                                            _attackingSkillName!.isNotEmpty &&
-                                            _attackingSkillName != 'Basic Attack' &&
-                                            _attackingSkillName != 'Attack')
-                                        ? _engine.skillTreeState.activeSkillSheet
-                                        : _engine.skillTreeState.activeAttackSheet,
+                                    assetPath: (() {
+                                      final skill = _attackingSkillName ?? '';
+                                      if (skill.isEmpty ||
+                                          skill == 'Basic Attack' ||
+                                          skill == 'Attack' ||
+                                          skill == 'Cinder Strike' ||
+                                          skill == 'Bastion Strike' ||
+                                          skill == 'Sanguine Bolt' ||
+                                          skill == 'Forge Cleave') {
+                                        return _engine.skillTreeState.activeAttackSheet;
+                                      }
+                                      final lowerSkill = skill.toLowerCase();
+                                      if (lowerSkill.contains('stoke') ||
+                                          lowerSkill.contains('warcry') ||
+                                          lowerSkill.contains('surge') ||
+                                          lowerSkill.contains('rally') ||
+                                          lowerSkill.contains('ignite') ||
+                                          lowerSkill.contains('brand') ||
+                                          lowerSkill.contains('guard') ||
+                                          lowerSkill.contains('ward') ||
+                                          lowerSkill.contains('aegis') ||
+                                          lowerSkill.contains('overdrive') ||
+                                          lowerSkill.contains('forge')) {
+                                        return _engine.skillTreeState.activeBuffSheet;
+                                      }
+                                      return _engine.skillTreeState.activeSkillSheet;
+                                    })(),
                                     columns: 3,
                                     rows: 2,
                                     totalFrames: 6,
-                                    duration: Duration(milliseconds: _scaledMs(780)),
+                                    duration: Duration(milliseconds: _scaledMs(520)),
                                     loop: false,
                                     fit: BoxFit.contain,
                                     fallback: Image.asset(
@@ -7671,9 +8140,94 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 ),
               ),
 
-            // 5. Overhead Tactical Health & Status HUD Cluster (Expanded Health Bar, Status Badges & Tooltip)
+            // 5a. Compact Target Reticle Badge (above head; never crowds other rows)
+            if (!unit.isPlayer && unit.isAlive)
+              Positioned(
+                bottom: modelHeight - 6,
+                child: Builder(
+                  builder: (context) {
+                    final bool isExplicitTarget = _selectedEnemyUnitId == unit.id;
+                    final bool isDefaultTarget = _selectedEnemyUnitId == null && _getSmartDefaultTarget()?.id == unit.id;
+                    final bool isCleaveSecondary = _computeProjectedSecondaryTargetEnemyIds().contains(unit.id);
+
+                    if (isExplicitTarget || isDefaultTarget) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: isExplicitTarget
+                                ? [const Color(0xFF4A0E17), const Color(0xFF28070D)]
+                                : [const Color(0xFF2A1519), const Color(0xFF1B0B0E)],
+                          ),
+                          borderRadius: BorderRadius.circular(3.5),
+                          border: Border.all(
+                            color: isExplicitTarget ? const Color(0xFFFF1744) : const Color(0xFFFF5252).withValues(alpha: 0.7),
+                            width: isExplicitTarget ? 1.2 : 0.8,
+                          ),
+                          boxShadow: isExplicitTarget
+                              ? [
+                                  const BoxShadow(color: Color(0x88FF1744), blurRadius: 7, spreadRadius: 1),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.gps_fixed,
+                              size: 9.5,
+                              color: isExplicitTarget ? const Color(0xFFFF5252) : const Color(0xFFFF8A80),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              isExplicitTarget ? 'FOCUS TARGET' : 'TARGET',
+                              style: TextStyle(
+                                fontSize: 7.0,
+                                fontWeight: FontWeight.w900,
+                                color: isExplicitTarget ? const Color(0xFFFFCDD2) : Colors.white70,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    } else if (isCleaveSecondary) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF381B08),
+                          borderRadius: BorderRadius.circular(3.5),
+                          border: Border.all(color: const Color(0xFFFF9100), width: 0.9),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x66FF9100), blurRadius: 5),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.call_split, size: 9, color: Color(0xFFFFB74D)),
+                            SizedBox(width: 2.5),
+                            Text(
+                              'CLEAVE SPLASH',
+                              style: TextStyle(
+                                fontSize: 6.8,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFFFE0B2),
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+
+            // 5b. Grounded Under-Foot Tactical Health, Buffs & Intent HUD Cluster (anchors below plinth so it never covers units above!)
             Positioned(
-              bottom: modelHeight + 6,
+              top: (isBoss ? modelHeight : tileHeight) - 8,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
@@ -7716,143 +8270,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Overhead Target Reticle (for primary focused enemy & cleave targets)
-                      if (!unit.isPlayer && unit.isAlive) ...[
-                        Builder(
-                          builder: (context) {
-                            final bool isExplicitTarget = _selectedEnemyUnitId == unit.id;
-                            final bool isDefaultTarget = _selectedEnemyUnitId == null && _getSmartDefaultTarget()?.id == unit.id;
-                            final bool isCleaveSecondary = _computeProjectedSecondaryTargetEnemyIds().contains(unit.id);
-
-                            if (isExplicitTarget || isDefaultTarget) {
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 2.5),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: isExplicitTarget
-                                        ? [const Color(0xFF4A0E17), const Color(0xFF28070D)]
-                                        : [const Color(0xFF2A1519), const Color(0xFF1B0B0E)],
-                                  ),
-                                  borderRadius: BorderRadius.circular(3.5),
-                                  border: Border.all(
-                                    color: isExplicitTarget ? const Color(0xFFFF1744) : const Color(0xFFFF5252).withValues(alpha: 0.7),
-                                    width: isExplicitTarget ? 1.2 : 0.8,
-                                  ),
-                                  boxShadow: isExplicitTarget
-                                      ? [
-                                          const BoxShadow(color: Color(0x88FF1744), blurRadius: 7, spreadRadius: 1),
-                                        ]
-                                      : null,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.gps_fixed,
-                                      size: 9.5,
-                                      color: isExplicitTarget ? const Color(0xFFFF5252) : const Color(0xFFFF8A80),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      isExplicitTarget ? 'FOCUS TARGET' : 'TARGET',
-                                      style: TextStyle(
-                                        fontSize: 7.0,
-                                        fontWeight: FontWeight.w900,
-                                        color: isExplicitTarget ? const Color(0xFFFFCDD2) : Colors.white70,
-                                        letterSpacing: 0.6,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            } else if (isCleaveSecondary) {
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 2.5),
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF381B08),
-                                  borderRadius: BorderRadius.circular(3.5),
-                                  border: Border.all(color: const Color(0xFFFF9100), width: 0.9),
-                                  boxShadow: const [
-                                    BoxShadow(color: Color(0x66FF9100), blurRadius: 5),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: const [
-                                    Icon(Icons.call_split, size: 9, color: Color(0xFFFFB74D)),
-                                    SizedBox(width: 2.5),
-                                    Text(
-                                      'CLEAVE SPLASH',
-                                      style: TextStyle(
-                                        fontSize: 6.8,
-                                        fontWeight: FontWeight.w900,
-                                        color: Color(0xFFFFE0B2),
-                                        letterSpacing: 0.4,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }
-                            return const SizedBox.shrink();
-                          },
-                        ),
-                      ],
-
-                      // Overhead Intent Badge (Enemy)
-                      if (!unit.isPlayer && unit.pendingIntent != null && unit.isAlive) ...[
-                        Builder(
-                          builder: (context) {
-                            final intent = unit.pendingIntent!;
-                            final remTicks = (intent.triggerTick - _engine.currentTick).clamp(0, 9999);
-                            final remSec = (remTicks / 30.0).toStringAsFixed(1);
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 2),
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xEE380B13),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: const Color(0xFFFF1744), width: 1.0),
-                                boxShadow: const [
-                                  BoxShadow(color: Color(0x66FF1744), blurRadius: 6, spreadRadius: 1),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text('⚔️', style: TextStyle(fontSize: 8)),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '${intent.skillName.toUpperCase()} (${remSec}s)',
-                                    style: const TextStyle(
-                                      fontSize: 7.0,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color(0xFFFF8A80),
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-
-                      // Buff & Debuff Badges Strip
-                      Builder(
-                        builder: (context) {
-                          final badges = _getUnitStatusBadges(unit);
-                          if (badges.isEmpty) return const SizedBox.shrink();
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 2.5),
-                            child: _buildOverheadStatusBadgesRow(badges),
-                          );
-                        },
-                      ),
-
-                      // Prominent Tactical Health & AP Bar
+                      // Prominent Tactical Health & AP Bar (right below unit plinth)
                       _buildOverheadHealthBar(
                         unit,
                         isBoss: isBoss,
@@ -7861,16 +8279,91 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             (!unit.isPlayer && _selectedEnemyUnitId == unit.id) ||
                             (unit.isPlayer && _selectedUnitId == unit.id),
                       ),
+
+                      // Buff & Debuff Badges Strip
+                      Builder(
+                        builder: (context) {
+                          final badges = _getUnitStatusBadges(unit);
+                          if (badges.isEmpty) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: _buildOverheadStatusBadgesRow(badges),
+                          );
+                        },
+                      ),
+
+                      // Enemy Intent Badge with Windup Gauge
+                      if (!unit.isPlayer && unit.pendingIntent != null && unit.isAlive)
+                        Builder(
+                          builder: (context) {
+                            final intent = unit.pendingIntent!;
+                            final int totalTicks = max(1, intent.totalWindupTicks);
+                            final remTicks = (intent.triggerTick - _engine.currentTick).clamp(0, 9999);
+                            final double windupProgress = (1.0 - (remTicks / totalTicks)).clamp(0.0, 1.0);
+                            final remSec = (remTicks / 30.0).toStringAsFixed(1);
+                            return Container(
+                              margin: const EdgeInsets.only(top: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xF2380B13),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: windupProgress > 0.72 ? const Color(0xFFFFD54F) : const Color(0xFFFF1744),
+                                  width: 1.0,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(color: Color(0x77FF1744), blurRadius: 6, spreadRadius: 1),
+                                ],
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Text('⚠️', style: TextStyle(fontSize: 8)),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${intent.skillName.toUpperCase()} (${remSec}s)',
+                                        style: const TextStyle(
+                                          fontSize: 7.0,
+                                          fontWeight: FontWeight.w900,
+                                          color: Color(0xFFFFCDD2),
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 1.5),
+                                  SizedBox(
+                                    width: 66,
+                                    height: 2.2,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(1),
+                                      child: LinearProgressIndicator(
+                                        value: windupProgress,
+                                        backgroundColor: Colors.black54,
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                          windupProgress > 0.72 ? const Color(0xFFFFD54F) : const Color(0xFFFF5252),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                     ],
                   ),
                 ),
               ),
             ),
 
-            // Aegis Shield Cast Burst (Centered directly on unit torso during live combat; suppressed in pre-battle)
-            if (!_engine.isPreBattlePhase && unit.aegisShield > 0)
+            // Aegis Shield Cast Burst -> Persistent Translucent Aegis Dome Overlay (suppressed in pre-battle)
+            if (!_engine.isPreBattlePhase && unit.aegisShield > 0 && !visuallyDowned)
               Positioned(
-                bottom: visuallyDowned ? 2 : 6,
+                bottom: 6,
                 width: modelWidth,
                 height: modelHeight,
                 child: IgnorePointer(
@@ -7878,21 +8371,36 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     builder: (context) {
                       final nowMs = DateTime.now().millisecondsSinceEpoch;
                       final isInitialCasting = unit.shieldAppliedMs > 0 && (nowMs - unit.shieldAppliedMs) < 700;
-                      if (!isInitialCasting) return const SizedBox.shrink();
-
                       final double shieldSize = (modelHeight * 0.95).clamp(72.0, 165.0);
+                      if (isInitialCasting) {
+                        return Center(
+                          child: OverflowBox(
+                            maxWidth: shieldSize,
+                            maxHeight: shieldSize,
+                            child: SpriteSheetAnimation(
+                              assetPath: 'assets/animations/vfx/fire_shield_sheet.png',
+                              columns: 3,
+                              rows: 3,
+                              totalFrames: 9,
+                              duration: const Duration(milliseconds: 650),
+                              loop: false,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        );
+                      }
+                      final double breathOpacity = 0.24 + 0.08 * sin((nowMs / 380.0) + (unit.id.hashCode % 13)).abs();
                       return Center(
                         child: OverflowBox(
-                          maxWidth: shieldSize,
-                          maxHeight: shieldSize,
-                          child: SpriteSheetAnimation(
-                            assetPath: 'assets/animations/vfx/fire_shield_sheet.png',
-                            columns: 3,
-                            rows: 3,
-                            totalFrames: 9,
-                            duration: const Duration(milliseconds: 650),
-                            loop: false,
-                            fit: BoxFit.contain,
+                          maxWidth: shieldSize * 0.94,
+                          maxHeight: shieldSize * 0.94,
+                          child: Opacity(
+                            opacity: breathOpacity,
+                            child: Image.asset(
+                              'assets/animations/vfx/fire_shield_static.png',
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       );
@@ -7924,6 +8432,40 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   ),
                 ),
               ),
+
+            // Animated On-Unit Status Effect Auras (Stun, Freeze, Burn, Poison, Bleed, Vulnerable, Haste)
+            if (!visuallyDowned &&
+                (unit.isStunned ||
+                    unit.isStaggered ||
+                    unit.isFrozen ||
+                    unit.isBurning ||
+                    unit.isPoisoned ||
+                    unit.hasBleed ||
+                    unit.isVulnerable ||
+                    unit.isHasted))
+              Positioned(
+                bottom: 6,
+                width: modelWidth,
+                height: modelHeight,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _visualFrameTick,
+                    builder: (context, _, __) => CustomPaint(
+                      painter: _UnitStatusAuraPainter(
+                        timestampMs: DateTime.now().millisecondsSinceEpoch,
+                        isStunned: unit.isStunned,
+                        isStaggered: unit.isStaggered,
+                        isFrozen: unit.isFrozen,
+                        isBurning: unit.isBurning,
+                        isPoisoned: unit.isPoisoned,
+                        isBleeding: unit.hasBleed,
+                        isVulnerable: unit.isVulnerable,
+                        isHasted: unit.isHasted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -7947,61 +8489,96 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                         ...activePops.map((pop) {
                           final t = pop.progress;
                           final double smoothT = sin(t * 3.14159 / 2);
-                          final double riseY = smoothT * 56.0;
-                          final double driftX = pop.horizontalDrift * smoothT;
+                          final double riseY = smoothT * 58.0;
+                          final double critJitterX = (pop.isCrit && t < 0.14)
+                              ? sin(t * 140.0) * 3.5 * (1.0 - t / 0.14)
+                              : 0.0;
+                          final double driftX = (pop.horizontalDrift * smoothT) + critJitterX;
                           final double opacity = t < 0.65 ? 1.0 : (1.0 - ((t - 0.65) / 0.35)).clamp(0.0, 1.0);
                           final double scale = pop.isCrit
-                              ? (t < 0.12 ? 1.0 + (t / 0.12) * 0.45 : 1.45 - ((t - 0.12) * 0.35)).clamp(1.10, 1.45)
-                              : (t < 0.12 ? 0.90 + (t / 0.12) * 0.25 : 1.15 - ((t - 0.12) * 0.15)).clamp(1.0, 1.15);
+                              ? (t < 0.12
+                                  ? 0.75 + Curves.easeOutBack.transform((t / 0.12).clamp(0.0, 1.0)) * 0.77
+                                  : 1.52 - ((t - 0.12) * 0.42)).clamp(1.12, 1.55)
+                              : (t < 0.12
+                                  ? 0.85 + Curves.easeOut.transform((t / 0.12).clamp(0.0, 1.0)) * 0.30
+                                  : 1.15 - ((t - 0.12) * 0.18)).clamp(0.98, 1.15);
 
                           return Positioned(
-                            bottom: modelHeight + 38 + riseY,
+                            bottom: modelHeight + 48 + pop.verticalOffset + riseY,
                             child: Transform.translate(
                               offset: Offset(driftX, 0),
                               child: Opacity(
                               opacity: opacity,
                               child: Transform.scale(
                                 scale: scale,
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: pop.isCrit ? 9 : 6.5,
-                                    vertical: pop.isCrit ? 3.5 : 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0A0A10).withValues(alpha: 0.96),
-                                    borderRadius: BorderRadius.circular(pop.isCrit ? 5 : 3.5),
-                                    border: Border.all(
-                                      color: pop.borderColor,
-                                      width: pop.isCrit ? 2.0 : 1.2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: pop.borderColor.withValues(alpha: pop.isCrit ? 0.75 : 0.45),
-                                        blurRadius: pop.isCrit ? 12 : 6,
-                                        spreadRadius: pop.isCrit ? 2.0 : 0.5,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (pop.badgeLabel != null)
+                                      Container(
+                                        margin: const EdgeInsets.only(bottom: 2),
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0A0A10).withValues(alpha: 0.94),
+                                          borderRadius: BorderRadius.circular(3),
+                                          border: Border.all(
+                                            color: pop.borderColor.withValues(alpha: 0.9),
+                                            width: 0.9,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          pop.badgeLabel!,
+                                          style: TextStyle(
+                                            color: pop.color,
+                                            fontSize: 7.5,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 0.8,
+                                            fontFamily: 'monospace',
+                                          ),
+                                        ),
                                       ),
-                                      const BoxShadow(
-                                        color: Colors.black87,
-                                        blurRadius: 4,
-                                        offset: Offset(0, 2),
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: pop.isCrit ? 9 : 6.5,
+                                        vertical: pop.isCrit ? 3.5 : 2,
                                       ),
-                                    ],
-                                  ),
-                                  child: Text(
-                                    pop.text,
-                                    style: TextStyle(
-                                      color: pop.color,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: pop.fontSize,
-                                      letterSpacing: pop.isCrit ? 0.9 : 0.4,
-                                      fontFamily: 'monospace',
-                                      shadows: [
-                                        const Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1)),
-                                        if (pop.isCrit)
-                                          Shadow(color: pop.borderColor, blurRadius: 8, offset: Offset.zero),
-                                      ],
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0A0A10).withValues(alpha: 0.96),
+                                        borderRadius: BorderRadius.circular(pop.isCrit ? 5 : 3.5),
+                                        border: Border.all(
+                                          color: pop.borderColor,
+                                          width: pop.isCrit ? 2.0 : 1.2,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: pop.borderColor.withValues(alpha: pop.isCrit ? 0.75 : 0.45),
+                                            blurRadius: pop.isCrit ? 12 : 6,
+                                            spreadRadius: pop.isCrit ? 2.0 : 0.5,
+                                          ),
+                                          const BoxShadow(
+                                            color: Colors.black87,
+                                            blurRadius: 4,
+                                            offset: Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        pop.text,
+                                        style: TextStyle(
+                                          color: pop.color,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: pop.fontSize,
+                                          letterSpacing: pop.isCrit ? 0.9 : 0.4,
+                                          fontFamily: 'monospace',
+                                          shadows: [
+                                            const Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1)),
+                                            if (pop.isCrit)
+                                              Shadow(color: pop.borderColor, blurRadius: 8, offset: Offset.zero),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -8126,9 +8703,68 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     );
   }
 
+  void _openRetinueSquadDialog() {
+    _playSfx('sfx_card.wav');
+    CrucibleRetinueSquadDialog.show(
+      context,
+      engine: _engine,
+      currentSquadUnits: _currentSquadUnits,
+      reserveUnits: _reserveUnits,
+      relicService: widget.relicService,
+      onSquadUpdated: (updatedSquad, updatedReserves) {
+        _engine.updateRetinueSquad(updatedSquad, relicService: widget.relicService);
+        setState(() {
+          _currentSquadUnits = updatedSquad;
+          _reserveUnits = updatedReserves;
+        });
+        widget.onSquadUpdated?.call(List<UnitEntity>.unmodifiable(_currentSquadUnits));
+      },
+    );
+  }
+
+  Widget _buildDefeatTacticalTip() {
+    final int sp = _engine.skillTreeState.availableSkillPoints;
+    final String tip;
+    if (sp > 0) {
+      tip = '💡 TIP: You have $sp★ unspent Skill Point${sp > 1 ? 's' : ''} — open SKILLS & UPGRADES before retrying!';
+    } else if (_engine.playerUnits.length < _engine.maxDeployableUnits && _reserveUnits.isNotEmpty) {
+      tip = '💡 TIP: Only ${_engine.playerUnits.length}/${_engine.maxDeployableUnits} squad slots filled — open SQUAD to deploy another companion!';
+    } else if (_engine.isBossEncounterFlag && _engine.interruptsCount == 0) {
+      tip = '💡 TIP: Hold a stun/break skill to shatter boss telegraphs for +12 Cinders & Vulnerable!';
+    } else {
+      tip = '💡 TIP: Place a tank in Frontline (Row 0) — Vanguard Cover cuts damage to allies behind them by 25%!';
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xFF211418),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFFFFB74D).withValues(alpha: 0.45)),
+      ),
+      child: Text(
+        tip,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Color(0xFFFFE082),
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          height: 1.3,
+        ),
+      ),
+    );
+  }
+
   Widget _buildPreBattleStagingDock({bool isLandscapeMobile = false}) {
     final livingAllies = _engine.playerUnits.where((u) => u.isAlive).toList();
     final int deployedCount = livingAllies.where((u) => u.occupiedNodes.isNotEmpty).length;
+    final int unplacedAlliesCount = livingAllies.where((u) => u.occupiedNodes.isEmpty).length;
+    final bool hasOpenSlot = deployedCount < _engine.maxDeployableUnits &&
+        (_reserveUnits.isNotEmpty || unplacedAlliesCount > 0);
+    final livingEnemies = _engine.enemyUnits.where((u) => u.isAlive).toList();
+    final CombatUnitState? bossUnit = livingEnemies
+        .where((u) => u.footprint != UnitFootprint.single1x1 || u.id.contains('boss'))
+        .firstOrNull;
     final double dockHeight = isLandscapeMobile ? 42.0 : 78.0;
 
     return DragTarget<String>(
@@ -8176,24 +8812,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                           ),
                         Center(
                           child: GestureDetector(
-                            onTap: () {
-                              _playSfx('sfx_card.wav');
-                              CrucibleRetinueSquadDialog.show(
-                                context,
-                                engine: _engine,
-                                currentSquadUnits: _currentSquadUnits,
-                                reserveUnits: _reserveUnits,
-                                relicService: widget.relicService,
-                                onSquadUpdated: (updatedSquad, updatedReserves) {
-                                  _engine.updateRetinueSquad(updatedSquad, relicService: widget.relicService);
-                                  setState(() {
-                                    _currentSquadUnits = updatedSquad;
-                                    _reserveUnits = updatedReserves;
-                                  });
-                                  widget.onSquadUpdated?.call(List<UnitEntity>.unmodifiable(_currentSquadUnits));
-                                },
-                              );
-                            },
+                            onTap: _openRetinueSquadDialog,
                             child: Container(
                               margin: const EdgeInsets.only(right: 6),
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -8234,28 +8853,61 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             ),
                           ),
                         ),
+                        Center(
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: bossUnit != null
+                                  ? const Color(0xFF2A1418)
+                                  : const Color(0xFF151926),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: bossUnit != null
+                                    ? const Color(0xFFFFD54F).withValues(alpha: 0.7)
+                                    : const Color(0xFFFF8A80).withValues(alpha: 0.5),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              bossUnit != null
+                                  ? '👑 ${bossUnit.name.toUpperCase()} • ${livingEnemies.length} FOES'
+                                  : '${_engine.totalWaves > 1 ? 'W1/${_engine.totalWaves} • ' : ''}${livingEnemies.length} FOES',
+                              style: TextStyle(
+                                fontSize: 8.0,
+                                fontWeight: FontWeight.w900,
+                                color: bossUnit != null ? const Color(0xFFFFE082) : const Color(0xFFFF8A80),
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    _playSfx('sfx_spell.wav');
-                    setState(() {
-                      _engine.startBattle();
-                    });
-                  },
-                  icon: const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 15),
-                  label: const Text(
-                    'ENGAGE',
-                    style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 9.5, letterSpacing: 0.6),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFD54F),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                Tooltip(
+                  message: unplacedAlliesCount > 0 && deployedCount < _engine.maxDeployableUnits
+                      ? 'Auto-deploys benched allies and starts battle'
+                      : 'Start combat encounter',
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      _playSfx('sfx_spell.wav');
+                      setState(() {
+                        _engine.startBattle();
+                      });
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 15),
+                    label: const Text(
+                      'ENGAGE',
+                      style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 9.5, letterSpacing: 0.6),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFFD54F),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                   ),
                 ),
               ],
@@ -8309,26 +8961,39 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                               fontFamily: 'monospace',
                             ),
                           ),
+                          if (_engine.maxDeployableUnits < 3) ...[
+                            const SizedBox(width: 5),
+                            Tooltip(
+                              message:
+                                  'Upgrade The Hospice to Tier II in Sanctuary Town (or clear Chapter 1) to deploy a 3rd unit.',
+                              child: GestureDetector(
+                                onTap: _showSquadCapReachedBanner,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE5A93C).withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(3),
+                                    border: Border.all(
+                                      color: const Color(0xFFE5A93C).withValues(alpha: 0.75),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    '🔒 SLOT 3: HOSPICE TIER II',
+                                    style: TextStyle(
+                                      fontSize: 7.5,
+                                      color: Color(0xFFFFD54F),
+                                      fontWeight: FontWeight.w900,
+                                      fontFamily: 'monospace',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(width: 6),
                           GestureDetector(
-                            onTap: () {
-                              _playSfx('sfx_card.wav');
-                              CrucibleRetinueSquadDialog.show(
-                                context,
-                                engine: _engine,
-                                currentSquadUnits: _currentSquadUnits,
-                                reserveUnits: _reserveUnits,
-                                relicService: widget.relicService,
-                                onSquadUpdated: (updatedSquad, updatedReserves) {
-                                  _engine.updateRetinueSquad(updatedSquad, relicService: widget.relicService);
-                                  setState(() {
-                                    _currentSquadUnits = updatedSquad;
-                                    _reserveUnits = updatedReserves;
-                                  });
-                                  widget.onSquadUpdated?.call(List<UnitEntity>.unmodifiable(_currentSquadUnits));
-                                },
-                              );
-                            },
+                            onTap: _openRetinueSquadDialog,
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                               decoration: BoxDecoration(
@@ -8407,33 +9072,139 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      _playSfx('sfx_spell.wav');
-                      setState(() {
-                        _engine.startBattle();
-                      });
-                    },
-                    icon: const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 15),
-                    label: const Text(
-                      'ENGAGE',
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 9.5,
-                        letterSpacing: 0.8,
+                  Tooltip(
+                    message: unplacedAlliesCount > 0 && deployedCount < _engine.maxDeployableUnits
+                        ? 'Auto-deploys benched allies and starts battle'
+                        : 'Start combat encounter',
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        _playSfx('sfx_spell.wav');
+                        setState(() {
+                          _engine.startBattle();
+                        });
+                      },
+                      icon: const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 15),
+                      label: const Text(
+                        'ENGAGE',
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 9.5,
+                          letterSpacing: 0.8,
+                        ),
                       ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFD54F),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      elevation: 3,
-                      shadowColor: const Color(0xFFFFD54F).withValues(alpha: 0.5),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFFD54F),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        elevation: 3,
+                        shadowColor: const Color(0xFFFFD54F).withValues(alpha: 0.5),
+                      ),
                     ),
                   ),
                 ],
+              ),
+              // Encounter Intel & Formation Readiness Strip
+              Container(
+                margin: const EdgeInsets.only(top: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF141824),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: bossUnit != null
+                        ? const Color(0xFFFFD54F).withValues(alpha: 0.45)
+                        : const Color(0xFF282D40),
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: bossUnit != null
+                              ? const Color(0xFF2D1518)
+                              : const Color(0xFF1C2030),
+                          borderRadius: BorderRadius.circular(3),
+                          border: Border.all(
+                            color: bossUnit != null
+                                ? const Color(0xFFFFD54F).withValues(alpha: 0.75)
+                                : const Color(0xFFFF8A80).withValues(alpha: 0.45),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          bossUnit != null
+                              ? '👑 BOSS: ${bossUnit.name.toUpperCase()} • ${livingEnemies.length} FOES'
+                              : '⚔️ ${_engine.totalWaves > 1 ? 'WAVE 1/${_engine.totalWaves} • ' : ''}${livingEnemies.length} ${livingEnemies.length == 1 ? 'ENEMY' : 'ENEMIES'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 7.8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.4,
+                            color: bossUnit != null ? const Color(0xFFFFE082) : const Color(0xFFFFAB91),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: deployedCount == 0
+                          ? () {
+                              _playSfx('sfx_card.wav');
+                              setState(() {
+                                _engine.autoDeployAllFromBench();
+                              });
+                            }
+                          : (hasOpenSlot
+                              ? () {
+                                  if (unplacedAlliesCount > 0) {
+                                    _playSfx('sfx_card.wav');
+                                    setState(() {
+                                      _engine.autoDeployAllFromBench();
+                                    });
+                                  } else {
+                                    _openRetinueSquadDialog();
+                                  }
+                                }
+                              : null),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: deployedCount == 0
+                              ? const Color(0xFF33210E)
+                              : (hasOpenSlot ? const Color(0xFF0E2530) : const Color(0xFF102A1E)),
+                          borderRadius: BorderRadius.circular(3),
+                          border: Border.all(
+                            color: deployedCount == 0
+                                ? const Color(0xFFFFB74D)
+                                : (hasOpenSlot ? const Color(0xFF00E5FF) : const Color(0xFF69F0AE)),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          deployedCount == 0
+                              ? '⚠️ 0 DEPLOYED (TAP AUTO-DEPLOY)'
+                              : (hasOpenSlot
+                                  ? '⚡ OPEN SLOT ($deployedCount/${_engine.maxDeployableUnits})'
+                                  : '✓ FORMATION READY'),
+                          style: TextStyle(
+                            fontSize: 7.8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.4,
+                            color: deployedCount == 0
+                                ? const Color(0xFFFFD54F)
+                                : (hasOpenSlot ? const Color(0xFF80D8FF) : const Color(0xFF69F0AE)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               // Active Retinue Passives & Companion Signature Strategy Strip
               Container(
@@ -8493,7 +9264,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                         ),
                       ),
                     ),
-                    if (_engine.isBossEncounterFlag) ...[
+                    if (_engine.isBossEncounterFlag &&
+                        (widget.allowBossTrialSwitcher ||
+                            (widget.onVictory == null && widget.onVictoryWithCasualties == null))) ...[
                       const SizedBox(width: 8),
                       const Text(
                         'BOSS:',
@@ -8644,16 +9417,55 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     );
   }
 
+  void _showSquadCapReachedBanner() {
+    final int deployedCount = _engine.playerUnits
+        .where((u) => u.isAlive && u.occupiedNodes.isNotEmpty)
+        .length;
+    final String msg =
+        'Squad Cap ($deployedCount/${_engine.maxDeployableUnits}) reached! '
+        'Upgrade The Hospice to Tier II in Sanctuary Town (or clear Ch. 1) '
+        'to unlock Slot 3 — or drop onto a deployed ally to SWAP.';
+    setState(() {
+      _engine.lastBannerMessage = '🔒 $msg';
+    });
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF1F1612),
+        duration: const Duration(seconds: 4),
+        content: Text(
+          '🔒 $msg',
+          style: const TextStyle(
+            color: Color(0xFFFFD54F),
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Individual unit card in the Pre-Battle Staging Dock
   Widget _buildPreBattleBenchUnitCard(CombatUnitState unit, {bool isLandscapeMobile = false}) {
     final bool isPlaced = unit.occupiedNodes.isNotEmpty;
     final bool isSelected = _selectedUnitId == unit.id;
+    final int deployedCount = _engine.playerUnits
+        .where((u) => u.isAlive && u.occupiedNodes.isNotEmpty)
+        .length;
+    final bool isCapReached = !isPlaced && deployedCount >= _engine.maxDeployableUnits;
 
     final String placementText = isPlaced
         ? 'COL ${unit.occupiedNodes.first.column + 1} • ${unit.currentDepth == RowDepth.front ? "FRONT" : (unit.currentDepth == RowDepth.mid ? "MID" : "BACK")}'
-        : 'DRAG TO GRID';
+        : (isCapReached
+            ? (isLandscapeMobile ? '🔒 HOSPICE T2' : '🔒 CAP FULL • DROP ON ALLY TO SWAP')
+            : 'DRAG TO GRID');
 
-    final Color statusColor = isPlaced ? const Color(0xFF00E676) : const Color(0xFFFFD54F);
+    final Color statusColor = isPlaced
+        ? const Color(0xFF00E676)
+        : (isCapReached ? const Color(0xFFFF8A65) : const Color(0xFFFFD54F));
 
     final Widget cardWidget = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
@@ -8873,6 +9685,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
           _hoveredTileGRow = null;
           _hoveredTileCol = null;
         });
+        if (isCapReached) {
+          _showSquadCapReachedBanner();
+        }
       },
       feedback: IgnorePointer(
         child: Material(
@@ -9081,7 +9896,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         ? _engine.enemyUnits.where((u) => u.id == _selectedEnemyUnitId && u.isAlive).firstOrNull
         : _getSmartDefaultTarget();
 
-    final disc = SculptorDisciplineVisuals.forGeneral(_engine.activeGeneralType);
+    final disc = SculptorDisciplineVisuals.forClass(_engine.skillTreeState.activeClass);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -9202,7 +10017,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
           required String tooltipMessage,
         }) {
           final double slotSize = isNarrow ? 50.0 : 58.0;
-          final int cinderYield = (skill?.rank ?? 1) >= 3 ? 26 : ((skill?.rank ?? 1) == 2 ? 22 : 18);
+          final int bonusCinderPerAtk = _engine.playerUnits.where((u) => u.isAshSculptor).firstOrNull?.bonusCinderPerAttack ?? 0;
+          final int cinderYield = ((skill?.rank ?? 1) >= 3 ? 12 : ((skill?.rank ?? 1) == 2 ? 10 : 8)) + bonusCinderPerAtk;
 
           final richTooltipSpan = skill != null
               ? TextSpan(
@@ -9308,28 +10124,37 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                       }
                     },
               borderRadius: BorderRadius.circular(8),
-              child: Container(
-                width: slotSize,
-                height: slotSize,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF131118),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isEnabled
-                        ? (isFinisher ? const Color(0xFFFFD54F) : borderColor)
-                        : (progress > 0 ? borderColor.withValues(alpha: 0.45) : Colors.white12),
-                    width: isEnabled ? (isFinisher ? 2.0 : 1.6) : 1.0,
-                  ),
-                  boxShadow: isEnabled
-                      ? [
-                          BoxShadow(
-                            color: (isFinisher ? const Color(0xFFFFD54F) : activeColor).withValues(alpha: 0.55),
-                            blurRadius: isFinisher ? 12 : 8,
-                            spreadRadius: isFinisher ? 1.5 : 0.5,
-                          ),
-                        ]
-                      : null,
-                ),
+              child: Builder(
+                builder: (context) {
+                  final double readyPulse = isEnabled
+                      ? (0.5 + 0.5 * sin(DateTime.now().millisecondsSinceEpoch / 240.0))
+                      : 0.0;
+                  final Color readyRimColor = isFinisher
+                      ? Color.lerp(const Color(0xFFFFD54F), Colors.white, readyPulse * 0.45)!
+                      : Color.lerp(borderColor, Colors.white, readyPulse * 0.30)!;
+                  return Container(
+                    width: slotSize,
+                    height: slotSize,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF131118),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isEnabled
+                            ? readyRimColor
+                            : (progress > 0 ? borderColor.withValues(alpha: 0.45) : Colors.white12),
+                        width: isEnabled ? (isFinisher ? 2.1 : 1.7) : 1.0,
+                      ),
+                      boxShadow: isEnabled
+                          ? [
+                              BoxShadow(
+                                color: (isFinisher ? const Color(0xFFFFD54F) : activeColor)
+                                    .withValues(alpha: 0.45 + readyPulse * 0.35),
+                                blurRadius: 8.0 + readyPulse * 7.0,
+                                spreadRadius: 0.5 + readyPulse * 1.4,
+                              ),
+                            ]
+                          : null,
+                    ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(7),
                   child: Stack(
@@ -9514,11 +10339,13 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     ],
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
-          );
-        }
+        ),
+      ),
+    );
+  }
 
         final companions = _engine.playerUnits.where((u) => !u.isAshSculptor && u.id != 'ash_sculptor' && u.isAlive).toList();
 
@@ -9983,7 +10810,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
                   final bool isFinisher = skill.cinderCost >= 80;
                   final bool isGenerator = skill.cinderCost == 0;
-                  final int cinderYield = skill.rank >= 3 ? 26 : (skill.rank == 2 ? 22 : 18);
+                  final int cinderYield = (skill.rank >= 3 ? 12 : (skill.rank == 2 ? 10 : 8)) + unit.bonusCinderPerAttack;
                   final double cdRemaining = _engine.skillTreeState.getCooldownRemaining(skill.id);
                   final bool isOnCooldown = cdRemaining > 0.0;
                   final bool isEnabled = !isOnCooldown && (isGenerator || (unit.crucibleCinders >= skill.cinderCost));

@@ -55,6 +55,8 @@ class SpatialActionEvent {
   final bool isWallSplat;
   final bool isUnitCollision;
   final String? collidedWithUnitName;
+  final bool isInterrupt;
+  final String? interruptedSkillName;
 
   const SpatialActionEvent({
     required this.id,
@@ -84,6 +86,8 @@ class SpatialActionEvent {
     this.isWallSplat = false,
     this.isUnitCollision = false,
     this.collidedWithUnitName,
+    this.isInterrupt = false,
+    this.interruptedSkillName,
   });
 }
 
@@ -319,6 +323,7 @@ class CombatUnitState {
   double apRateMultiplier; // Kinetic Gyro / Piston Joint AP accumulation rate
   double ultimateChargeBonus; // Ultimate / Focus generation
   double lifestealBonus; // Sanguine Lifesteal on strike
+  int bonusCinderPerAttack; // Bonus Cinder generated per basic attack (Relic Set / Sub-stat)
   double damageReductionMultiplier;
 
   CombatUnitState({
@@ -386,6 +391,7 @@ class CombatUnitState {
     this.apRateMultiplier = 1.0,
     this.ultimateChargeBonus = 0.0,
     this.lifestealBonus = 0.0,
+    this.bonusCinderPerAttack = 0,
   })  : stagger = stagger ?? maxStagger,
         baseMaxHp = baseMaxHp ?? maxHp,
         chiseledTraitIds = chiseledTraitIds != null ? List<String>.from(chiseledTraitIds) : [],
@@ -718,7 +724,16 @@ class CombatUnitState {
       return 'assets/images/blood_initiate.png';
     }
     if (key.contains('cinder_witch')) {
-      return 'assets/images/blood_initiate.png';
+      return 'assets/images/cinder_witch.png';
+    }
+    if (key.contains('slag_bomber') || key.contains('bombardier')) {
+      return 'assets/images/slag_bomber.png';
+    }
+    if (key.contains('bone_reaper') || key.contains('ossuary_reaper')) {
+      return 'assets/images/bone_reaper.png';
+    }
+    if (key.contains('ash_colossus')) {
+      return 'assets/images/ash_colossus.png';
     }
     if (key.contains('ghoul')) {
       return 'assets/images/grave_ghoul_g1.png';
