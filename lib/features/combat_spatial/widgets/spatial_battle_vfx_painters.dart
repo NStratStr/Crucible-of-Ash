@@ -1559,18 +1559,59 @@ class _GroundShockwaveRipplePainter extends CustomPainter {
       final double radiusY = radiusX * 0.50; // 2:1 isometric ground perspective flattening
       final int alpha = ((1.0 - p) * 230).round().clamp(0, 255);
 
-      // Primary expanding ground shock ellipse
+      // Primary expanding ground shock ellipse (with dark ink outer border for grimdark contrast)
       final ellipseRect = Rect.fromCenter(
         center: ripple.origin,
         width: radiusX * 2,
         height: radiusY * 2,
       );
 
+      final inkRimPaint = Paint()
+        ..color = const Color(0xFF0A090E).withAlpha((alpha * 0.85).round())
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (5.0 * (1.0 - p)).clamp(1.6, 5.5);
+      canvas.drawOval(ellipseRect, inkRimPaint);
+
       final shockPaint = Paint()
         ..color = ripple.color.withAlpha(alpha)
         ..style = PaintingStyle.stroke
         ..strokeWidth = (3.5 * (1.0 - p)).clamp(1.0, 4.0);
       canvas.drawOval(ellipseRect, shockPaint);
+
+      // Jagged dark-inked radial stone fracture cracks expanding with the shockwave
+      if (radiusX > 12) {
+        final crackInkPaint = Paint()
+          ..color = const Color(0xFF0A090E).withAlpha((alpha * 0.90).round())
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round;
+        final crackEmberPaint = Paint()
+          ..color = ripple.color.withAlpha((alpha * 0.65).round())
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.9;
+        for (int c = 0; c < 6; c++) {
+          final double baseAng = (c * pi / 3.0) + (ripple.createdMs % 7) * 0.21;
+          final double midDistX = radiusX * 0.55;
+          final double midDistY = radiusY * 0.55;
+          final double endDistX = radiusX * 0.96;
+          final double endDistY = radiusY * 0.96;
+          final double zig = (c.isEven ? 0.18 : -0.18);
+          final Offset midPt = Offset(
+            ripple.origin.dx + cos(baseAng + zig) * midDistX,
+            ripple.origin.dy + sin(baseAng + zig) * midDistY,
+          );
+          final Offset endPt = Offset(
+            ripple.origin.dx + cos(baseAng - zig * 0.5) * endDistX,
+            ripple.origin.dy + sin(baseAng - zig * 0.5) * endDistY,
+          );
+          final Path crackPath = Path()
+            ..moveTo(ripple.origin.dx, ripple.origin.dy)
+            ..lineTo(midPt.dx, midPt.dy)
+            ..lineTo(endPt.dx, endPt.dy);
+          canvas.drawPath(crackPath, crackInkPaint);
+          canvas.drawPath(crackPath, crackEmberPaint);
+        }
+      }
 
       // Inner high-energy accent ring
       if (p > 0.15) {
@@ -2256,4 +2297,114 @@ class _UnitStatusAuraPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _UnitStatusAuraPainter oldDelegate) => true;
+}
+
+/// Hand-inked dark-iron gothic seal painter replacing generic glowing magic circles.
+class GrimdarkInkedSigilPainter extends CustomPainter {
+  final Color accentColor;
+  final double rotation;
+  final bool isHostile;
+
+  const GrimdarkInkedSigilPainter({
+    required this.accentColor,
+    this.rotation = 0.0,
+    this.isHostile = false,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset center = Offset(size.width * 0.5, size.height * 0.5);
+    final double r = min(size.width, size.height) * 0.44;
+    if (r <= 2) return;
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(rotation);
+
+    // Subtle restrained inner ember aura
+    final glowPaint = Paint()
+      ..color = accentColor.withValues(alpha: isHostile ? 0.14 : 0.12)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, (r * 0.22).clamp(2.0, 14.0));
+    canvas.drawCircle(Offset.zero, r * 0.78, glowPaint);
+
+    // Heavy charcoal-ink outer ring
+    final inkOuterPaint = Paint()
+      ..color = const Color(0xFF0A090E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (r * 0.11).clamp(1.6, 5.0);
+    canvas.drawCircle(Offset.zero, r, inkOuterPaint);
+
+    // Weathered iron inner ring
+    final ironRingPaint = Paint()
+      ..color = const Color(0xFF5A5663)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (r * 0.045).clamp(1.0, 2.2);
+    canvas.drawCircle(Offset.zero, r * 0.92, ironRingPaint);
+
+    // Tinted rune rim
+    final accentRimPaint = Paint()
+      ..color = accentColor.withValues(alpha: 0.75)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (r * 0.035).clamp(0.8, 1.8);
+    canvas.drawCircle(Offset.zero, r * 0.76, accentRimPaint);
+
+    // 8 angular etched iron notches around the seal
+    final notchPaint = Paint()
+      ..color = const Color(0xFF0A090E)
+      ..strokeWidth = (r * 0.06).clamp(1.1, 2.6)
+      ..strokeCap = StrokeCap.butt;
+    final notchInnerPaint = Paint()
+      ..color = accentColor.withValues(alpha: 0.85)
+      ..strokeWidth = (r * 0.03).clamp(0.8, 1.5);
+    for (int i = 0; i < 8; i++) {
+      final double a = i * (pi / 4.0);
+      final Offset p1 = Offset(cos(a) * r * 0.72, sin(a) * r * 0.72);
+      final Offset p2 = Offset(cos(a) * r * 1.03, sin(a) * r * 1.03);
+      canvas.drawLine(p1, p2, notchPaint);
+      canvas.drawLine(p1, Offset(cos(a) * r * 0.94, sin(a) * r * 0.94), notchInnerPaint);
+    }
+
+    // Inner forged diamond crest + cross-hatch
+    final double d = r * 0.52;
+    final Path diamond = Path()
+      ..moveTo(0, -d)
+      ..lineTo(d, 0)
+      ..lineTo(0, d)
+      ..lineTo(-d, 0)
+      ..close();
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..color = const Color(0xFF0A090E).withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (r * 0.07).clamp(1.2, 3.0),
+    );
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..color = accentColor.withValues(alpha: 0.80)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (r * 0.03).clamp(0.8, 1.6),
+    );
+
+    // Core cross-hatch & molten center pin
+    final crossPaint = Paint()
+      ..color = const Color(0xFF5A5663).withValues(alpha: 0.65)
+      ..strokeWidth = (r * 0.028).clamp(0.7, 1.4);
+    canvas.drawLine(Offset(-d * 0.65, 0), Offset(d * 0.65, 0), crossPaint);
+    canvas.drawLine(Offset(0, -d * 0.65), Offset(0, d * 0.65), crossPaint);
+    canvas.drawCircle(
+      Offset.zero,
+      (r * 0.11).clamp(1.5, 6.0),
+      Paint()..color = accentColor.withValues(alpha: 0.9),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant GrimdarkInkedSigilPainter oldDelegate) =>
+      oldDelegate.accentColor != accentColor ||
+      oldDelegate.rotation != rotation ||
+      oldDelegate.isHostile != isHostile;
 }

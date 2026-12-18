@@ -303,25 +303,29 @@ class SummoningService {
 
     switch (archetype) {
       case Archetype.juggernaut:
-        final bool rollButcher = generation >= 2 && rng.nextBool();
+        final int jugRoll = rng.nextInt(3);
+        final bool rollGolem = jugRoll == 2;
+        final bool rollButcher = jugRoll == 1 && generation >= 2;
         return UnitEntity(
           id: 'summon_jug_$timestamp',
-          speciesId: rollButcher ? 'flayed_butcher' : 'iron_footman',
-          name: rollButcher ? 'Flayed Butcher' : 'Iron Footman',
-          customAvatarAsset: rollButcher
-              ? 'assets/images/flayed_butcher.png'
-              : 'assets/images/iron_footman_idle.png',
+          speciesId: rollGolem ? 'ossuary_golem' : (rollButcher ? 'flayed_butcher' : 'iron_footman'),
+          name: rollGolem ? 'Ossuary Golem' : (rollButcher ? 'Flayed Butcher' : 'Iron Footman'),
+          customAvatarAsset: rollGolem
+              ? 'assets/images/ash_colossus.png'
+              : (rollButcher
+                  ? 'assets/images/flayed_butcher.png'
+                  : 'assets/images/iron_footman_idle.png'),
           generation: generation,
           rarity: rolledRarity,
           archetype: Archetype.juggernaut,
           slot: FormationSlot.front1,
           level: 1,
           maxLevel: 10 * generation,
-          currentHp: ((rollButcher ? 920 : 880) * statMult).round(),
-          maxHp: ((rollButcher ? 920 : 880) * statMult).round(),
-          attack: ((rollButcher ? 132 : 115) * statMult).round(),
-          defense: ((rollButcher ? 120 : 140) * statMult).round(),
-          speed: (92 * statMult).round(),
+          currentHp: ((rollGolem ? 980 : (rollButcher ? 920 : 880)) * statMult).round(),
+          maxHp: ((rollGolem ? 980 : (rollButcher ? 920 : 880)) * statMult).round(),
+          attack: ((rollGolem ? 112 : (rollButcher ? 132 : 115)) * statMult).round(),
+          defense: ((rollGolem ? 155 : (rollButcher ? 120 : 140)) * statMult).round(),
+          speed: ((rollGolem ? 84 : 92) * statMult).round(),
           nativeTraitId: rollButcher ? 'rend_flesh' : 'iron_bastion',
           graftedTraitId: generation >= 3 ? 'shield_bash' : null,
           lineageAncestors: const [],
@@ -379,23 +383,26 @@ class SummoningService {
           plinthMaterial: generation >= 3 ? PlinthMaterial.gold : (generation == 2 ? PlinthMaterial.obsidian : PlinthMaterial.iron),
         );
       case Archetype.skirmisher:
+        final bool rollLancer = rng.nextBool();
         return UnitEntity(
           id: 'summon_skm_$timestamp',
-          speciesId: 'feral_warhound',
-          name: 'Feral Warhound',
-          customAvatarAsset: 'assets/images/feral_warhound.png',
+          speciesId: rollLancer ? 'pyre_lancer' : 'feral_warhound',
+          name: rollLancer ? 'Pyre Lancer' : 'Feral Warhound',
+          customAvatarAsset: rollLancer
+              ? 'assets/images/slag_bomber.png'
+              : 'assets/images/feral_warhound.png',
           generation: generation,
           rarity: rolledRarity,
           archetype: Archetype.skirmisher,
           slot: FormationSlot.front3,
           level: 1,
           maxLevel: 10 * generation,
-          currentHp: (640 * statMult).round(),
-          maxHp: (640 * statMult).round(),
-          attack: (144 * statMult).round(),
-          defense: (80 * statMult).round(),
-          speed: (128 * statMult).round(),
-          nativeTraitId: 'pack_instinct',
+          currentHp: ((rollLancer ? 660 : 640) * statMult).round(),
+          maxHp: ((rollLancer ? 660 : 640) * statMult).round(),
+          attack: ((rollLancer ? 156 : 144) * statMult).round(),
+          defense: ((rollLancer ? 76 : 80) * statMult).round(),
+          speed: ((rollLancer ? 132 : 128) * statMult).round(),
+          nativeTraitId: rollLancer ? 'ember_strike' : 'pack_instinct',
           graftedTraitId: generation >= 3 ? 'rend_flesh' : null,
           lineageAncestors: const [],
           plinthMaterial: generation >= 3 ? PlinthMaterial.gold : (generation == 2 ? PlinthMaterial.obsidian : PlinthMaterial.iron),
@@ -423,23 +430,26 @@ class SummoningService {
           plinthMaterial: generation >= 3 ? PlinthMaterial.gold : (generation == 2 ? PlinthMaterial.obsidian : PlinthMaterial.iron),
         );
       case Archetype.occultist:
+        final bool rollApothecary = rng.nextBool();
         return UnitEntity(
           id: 'summon_occ_$timestamp',
-          speciesId: 'blood_initiate',
-          name: 'Blood Initiate',
-          customAvatarAsset: 'assets/images/blood_initiate.png',
+          speciesId: rollApothecary ? 'plague_apothecary' : 'blood_initiate',
+          name: rollApothecary ? 'Plague Apothecary' : 'Blood Initiate',
+          customAvatarAsset: rollApothecary
+              ? 'assets/images/cinder_witch.png'
+              : 'assets/images/blood_initiate.png',
           generation: generation,
           rarity: rolledRarity,
           archetype: Archetype.occultist,
           slot: FormationSlot.back2,
           level: 1,
           maxLevel: 10 * generation,
-          currentHp: (610 * statMult).round(),
-          maxHp: (610 * statMult).round(),
-          attack: (158 * statMult).round(),
-          defense: (70 * statMult).round(),
-          speed: (98 * statMult).round(),
-          nativeTraitId: 'blight_curse',
+          currentHp: ((rollApothecary ? 650 : 610) * statMult).round(),
+          maxHp: ((rollApothecary ? 650 : 610) * statMult).round(),
+          attack: ((rollApothecary ? 148 : 158) * statMult).round(),
+          defense: ((rollApothecary ? 78 : 70) * statMult).round(),
+          speed: ((rollApothecary ? 106 : 98) * statMult).round(),
+          nativeTraitId: rollApothecary ? 'miasma_conduit' : 'blight_curse',
           graftedTraitId: generation >= 3 ? 'shadow_bolt' : null,
           lineageAncestors: const [],
           plinthMaterial: generation >= 3 ? PlinthMaterial.gold : (generation == 2 ? PlinthMaterial.obsidian : PlinthMaterial.iron),

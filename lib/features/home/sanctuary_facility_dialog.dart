@@ -381,6 +381,9 @@ class _SanctuaryFacilityUpgradeDialogState
             // Stored Reagents Bar
             _buildReagentsBar(),
 
+            // Compact Resource Sources & Upgrade Benefits Guide
+            _buildResourceAndUpgradeGuide(),
+
             if (_upgradeNotification != null) _buildCelebrationBanner(),
 
             // Content Area: Left Tab Bar (desktop) / Top Horizontal Bar (mobile) + Details Panel
@@ -730,6 +733,23 @@ class _SanctuaryFacilityUpgradeDialogState
                                 ),
                               ),
                             ],
+                            if (!canAfford) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                _buildMissingResourcesHint(
+                                  activeDistrict: activeDistrict,
+                                  goldCost: nextIchorCost,
+                                  oreCost: nextOreCost,
+                                  catalystCost: nextCatalystCost,
+                                  catalystStock: catalystStock,
+                                ),
+                                style: const TextStyle(
+                                  color: Color(0xFFFF8A80),
+                                  fontSize: 10.0,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
 
                             const SizedBox(height: 16),
 
@@ -829,6 +849,52 @@ class _SanctuaryFacilityUpgradeDialogState
         ],
       ),
     );
+  }
+
+  Widget _buildResourceAndUpgradeGuide() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: const BoxDecoration(
+        color: Color(0xFF10121C),
+        border: Border(bottom: BorderSide(color: Colors.white10)),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'RESOURCES: Gold & Cursed Ore drop from Campaign, Delve rooms & Ore Raids • Catalysts (Brim-Slag, Solar-Iron, Quicksilver, Sigils) drop from Bosses, Elites & 3★ Clears.',
+            style: TextStyle(color: Colors.white70, fontSize: 9.8, height: 1.3),
+          ),
+          SizedBox(height: 3),
+          Text(
+            'WHY UPGRADE: Hospice II → 3rd Squad Slot • Crucible → Higher Lv Cap & Skill Tiers • Relic Forge → Cheaper Gear/Refines • Spindle → Bonus Starting Cinders & AP.',
+            style: TextStyle(color: Color(0xFFFFD54F), fontSize: 9.8, fontWeight: FontWeight.w600, height: 1.3),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _buildMissingResourcesHint({
+    required SanctuaryDistrictData activeDistrict,
+    required int goldCost,
+    required int oreCost,
+    required int catalystCost,
+    required int catalystStock,
+  }) {
+    final List<String> missing = [];
+    if (_ichor < goldCost) {
+      missing.add('${goldCost - _ichor} Gold (Campaign / Delve)');
+    }
+    if (_ore < oreCost) {
+      missing.add('${oreCost - _ore} Ore (Ore Raids / Delve)');
+    }
+    if (catalystStock < catalystCost) {
+      missing.add('${catalystCost - catalystStock} ${activeDistrict.catalystName} (${activeDistrict.catalystSource})');
+    }
+    if (missing.isEmpty) return '';
+    return 'Missing: ${missing.join(' • ')}';
   }
 
   Widget _buildReagentsBar() {

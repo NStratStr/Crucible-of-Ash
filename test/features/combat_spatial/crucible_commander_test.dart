@@ -136,12 +136,22 @@ void main() {
       expect(sculptor.currentAp, lessThan(10000));
       expect(sculptor.crucibleCinders, greaterThanOrEqualTo(cindersBefore + 4));
 
-      // Slot 1 (Forge Cleave) is the main cinder generator consuming 0 Cinders and generating +8 Cinders
+      // Slot 1 (Forge Cleave) is the main cinder generator consuming 0 Cinders and generating +10 Cinders
       sculptor.currentAp = 6400;
       sculptor.crucibleCinders = 0; // Test activation at 0 cinders!
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
-      expect(sculptor.crucibleCinders, anyOf(equals(8), equals(12)));
+      expect(sculptor.crucibleCinders, anyOf(equals(10), equals(14)));
       expect(sculptor.currentAp, equals(6400));
+
+      // Dead / petrified Sculptor cannot attack, gain cinders, or deal damage
+      final enemyHpBeforeDeadAttack = engine.enemyUnits.firstWhere((u) => u.isAlive).hp;
+      sculptor.hp = 0;
+      sculptor.isPetrifiedPlinth = true;
+      final cindersWhenDead = sculptor.crucibleCinders;
+      engine.skillTreeState.updateCooldowns(5.0);
+      engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
+      expect(sculptor.crucibleCinders, equals(cindersWhenDead));
+      expect(engine.enemyUnits.firstWhere((u) => u.isAlive).hp, equals(enemyHpBeforeDeadAttack));
     });
 
     test('Player retinue has distinct companions and staggered initiative so attacks do not sync', () {
@@ -310,7 +320,7 @@ void main() {
 
       // Execute Forge Cleave
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
-      expect(sculptor.crucibleCinders, anyOf(equals(8), equals(12))); // Generated 8 (+4 if companion crit)
+      expect(sculptor.crucibleCinders, anyOf(equals(10), equals(14))); // Generated 10 (+4 if companion crit)
       expect(engine.skillTreeState.getCooldownRemaining(cleave.id), greaterThan(0.0));
 
       // Attempting to execute while on cooldown is blocked

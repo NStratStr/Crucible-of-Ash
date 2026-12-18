@@ -2613,6 +2613,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     CombatUnitState? explicitTarget,
     String actionType = 'auto',
   }) {
+    if (!unit.isAlive || unit.isDowned) return;
     if (isReposition && shiftCol != null && shiftRow != null) {
       movePlayerUnit(unit.id, shiftCol, shiftRow);
       unit.currentAp = CombatUnitState.moveRetainedTm; // 7,500 TM (25% cost per Spec Sec 2)
@@ -3459,22 +3460,22 @@ class SpatialCombatEngine extends ChangeNotifier {
         (s) => s.actionType == actionType,
         orElse: () => skillTreeState.allSkills['ash_cleave']!,
       );
-      final int baseCinderGain = skillNode.rank >= 3 ? 12 : (skillNode.rank == 2 ? 10 : 8);
+      final int baseCinderGain = skillNode.rank >= 3 ? 14 : (skillNode.rank == 2 ? 12 : 10);
       final int cinderGain = baseCinderGain + sculptor.bonusCinderPerAttack;
       sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + cinderGain);
       final double mult = skillNode.effectiveMultiplier;
 
       if (actionType == 'cold_iron_slam' || (actionType == 'basic' && activeGen == GeneralType.valeria)) {
-        // Cold Iron Slam: 130% ATK, reduces armor, staggers AP, +12 Aegis Shield, generates cinders
+        // Cold Iron Slam: 130% ATK, reduces armor, staggers AP, +18 Aegis Shield, generates cinders
         final rawDmg = (sculptor.effectiveAttack * mult).round();
         final dmg = applyDamageToTarget(validTarget, rawDmg, attacker: sculptor, isPhysical: true);
         final int shred = skillNode.rank >= 3 ? 50 : (skillNode.rank == 2 ? 35 : 20);
         final int staggerAp = skillNode.rank >= 3 ? 3500 : (skillNode.rank == 2 ? 2500 : 1500);
         validTarget.armor = max(0, validTarget.armor - shred);
         validTarget.currentAp = max(0, validTarget.currentAp - staggerAp);
-        sculptor.aegisShield += 12;
+        sculptor.aegisShield += 18;
         sculptor.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
-        addLog('IRON SCULPTOR: Cold Iron Slam shatters ${validTarget.name} for $dmg DMG (+12 Aegis, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, -$shred Armor, -$staggerAp AP)!');
+        addLog('IRON SCULPTOR: Cold Iron Slam shatters ${validTarget.name} for $dmg DMG (+18 Aegis, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, -$shred Armor, -$staggerAp AP)!');
         dispatchAction(SpatialActionEvent(
           id: 'slam_${currentTick}_${sculptor.id}',
           attackerId: sculptor.id,
@@ -3492,7 +3493,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         // Siphon Rend: 135% ATK, drains DMG as HP, generates cinders
         final rawDmg = (sculptor.effectiveAttack * mult).round();
         final dmg = applyDamageToTarget(validTarget, rawDmg, attacker: sculptor, isPhysical: true);
-        final double leechPct = skillNode.rank >= 3 ? 0.20 : (skillNode.rank == 2 ? 0.16 : 0.12);
+        final double leechPct = skillNode.rank >= 3 ? 0.26 : (skillNode.rank == 2 ? 0.22 : 0.18);
         final leechHp = (dmg * leechPct).round();
         sculptor.hp = min(sculptor.maxHp, sculptor.hp + leechHp);
         addLog('SANGUINE SCULPTOR: Siphon Rend strikes ${validTarget.name} for $dmg DMG (+$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, leeched +$leechHp HP)!');
@@ -3560,12 +3561,14 @@ class SpatialCombatEngine extends ChangeNotifier {
           timestampMs: DateTime.now().millisecondsSinceEpoch,
         ));
       } else {
-        // Forge Cleave (Default Ash): 140% ATK + Bleed stacks, generates cinders
+        // Forge Cleave (Default Ash): 140% ATK + Bleed stacks + mild 2% Max HP sustain, generates cinders
         final rawDmg = (sculptor.effectiveAttack * mult).round();
         final dmg = applyDamageToTarget(validTarget, rawDmg, attacker: sculptor, isPhysical: true);
         final int bleedGain = skillNode.rank >= 3 ? 3 : (skillNode.rank == 2 ? 2 : 1);
         validTarget.bleedStacks += bleedGain;
-        addLog('ASH SCULPTOR: Forge Cleave strikes ${validTarget.name} for $dmg DMG (+$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, +$bleedGain Bleed)!');
+        final int selfHeal = max(1, (sculptor.maxHp * 0.02).round());
+        sculptor.hp = min(sculptor.maxHp, sculptor.hp + selfHeal);
+        addLog('ASH SCULPTOR: Forge Cleave strikes ${validTarget.name} for $dmg DMG (+$selfHeal HP, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, +$bleedGain Bleed)!');
         dispatchAction(SpatialActionEvent(
           id: 'cleave_${currentTick}_${sculptor.id}',
           attackerId: sculptor.id,
@@ -3576,6 +3579,8 @@ class SpatialCombatEngine extends ChangeNotifier {
           damage: dmg,
           bleedStacks: bleedGain,
           isHeal: false,
+          healAmount: selfHeal,
+          healTargetId: sculptor.id,
           isPlayerAttacker: true,
           pattern: TargetPattern.singleTarget,
           timestampMs: DateTime.now().millisecondsSinceEpoch,

@@ -5543,17 +5543,17 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     ),
                   ),
                 ],
-                // Glowing Arcane Spell Magic Circle Projection (when targeted by Ultimate AOE)
+                // Grimdark Inked Sigil Projection (when targeted by Ultimate AOE)
                 if (isSpellAoeAffected)
                   Center(
                     child: Opacity(
-                      opacity: 0.65,
-                      child: Image.asset(
-                        'assets/images/Spells/Attack_spell_magic_circle.png',
-                        width: tileWidth * 0.90,
-                        height: tileHeight * 0.90,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      opacity: 0.85,
+                      child: CustomPaint(
+                        size: Size(tileWidth * 0.90, tileHeight * 0.90),
+                        painter: const GrimdarkInkedSigilPainter(
+                          accentColor: Color(0xFFFF5252),
+                          isHostile: true,
+                        ),
                       ),
                     ),
                   ),
@@ -6213,17 +6213,12 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               const SizedBox(width: 8),
             ],
 
-            // Arcane Rotating Magic Circle Glyph
-            Image.asset(
-              _isPlayerSkillBanner
-                  ? 'assets/images/Spells/Support_spell_magic_circle.png'
-                  : 'assets/images/Spells/Attack_spell_magic_circle.png',
-              width: 22,
-              height: 22,
-              errorBuilder: (_, __, ___) => Icon(
-                _isPlayerSkillBanner ? Icons.auto_awesome : Icons.warning_rounded,
-                color: themeColor,
-                size: 18,
+            // Grimdark Inked Seal Glyph
+            CustomPaint(
+              size: const Size(22, 22),
+              painter: GrimdarkInkedSigilPainter(
+                accentColor: themeColor,
+                isHostile: !_isPlayerSkillBanner,
               ),
             ),
             const SizedBox(width: 8),
@@ -6291,16 +6286,16 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             fit: StackFit.expand,
             alignment: Alignment.center,
             children: [
-              // 1. Radiant Background Arcane Spell Circles
-              Center(
+              // 1. Background Grimdark Forged Iron Sigil
+              const Center(
                 child: Opacity(
-                  opacity: 0.35,
-                  child: Image.asset(
-                    'assets/images/Spells/Support_spell_magic_circle.png',
-                    width: 380,
-                    height: 380,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  opacity: 0.42,
+                  child: CustomPaint(
+                    size: Size(380, 380),
+                    painter: GrimdarkInkedSigilPainter(
+                      accentColor: Color(0xFFFF9100),
+                      isHostile: false,
+                    ),
                   ),
                 ),
               ),
@@ -10018,7 +10013,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         }) {
           final double slotSize = isNarrow ? 50.0 : 58.0;
           final int bonusCinderPerAtk = _engine.playerUnits.where((u) => u.isAshSculptor).firstOrNull?.bonusCinderPerAttack ?? 0;
-          final int cinderYield = ((skill?.rank ?? 1) >= 3 ? 12 : ((skill?.rank ?? 1) == 2 ? 10 : 8)) + bonusCinderPerAtk;
+          final int cinderYield = ((skill?.rank ?? 1) >= 3 ? 14 : ((skill?.rank ?? 1) == 2 ? 12 : 10)) + bonusCinderPerAtk;
 
           final richTooltipSpan = skill != null
               ? TextSpan(
@@ -10810,10 +10805,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
                   final bool isFinisher = skill.cinderCost >= 80;
                   final bool isGenerator = skill.cinderCost == 0;
-                  final int cinderYield = (skill.rank >= 3 ? 12 : (skill.rank == 2 ? 10 : 8)) + unit.bonusCinderPerAttack;
+                  final int cinderYield = (skill.rank >= 3 ? 14 : (skill.rank == 2 ? 12 : 10)) + unit.bonusCinderPerAttack;
                   final double cdRemaining = _engine.skillTreeState.getCooldownRemaining(skill.id);
                   final bool isOnCooldown = cdRemaining > 0.0;
-                  final bool isEnabled = !isOnCooldown && (isGenerator || (unit.crucibleCinders >= skill.cinderCost));
+                  final bool isEnabled = unit.isAlive && !isOnCooldown && (isGenerator || (unit.crucibleCinders >= skill.cinderCost));
                   final double progress = isGenerator
                       ? 1.0
                       : (unit.crucibleCinders / max(1, skill.cinderCost)).clamp(0.0, 1.0);
