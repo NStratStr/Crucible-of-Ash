@@ -134,8 +134,9 @@ class RankAndRite2DBattlefield extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _2DTacticalIntentVectorPainter(
+                painter: _Tactical2DIntentVectorPainter(
                   engine: engine,
+                  engineTick: engine.currentTick,
                   tileWidth: tileWidth,
                   tileHeight: tileHeight,
                   clashWidth: clashWidth,
@@ -1068,8 +1069,9 @@ class RankAndRite2DBattlefield extends StatelessWidget {
 
 /// 2D Tactical Intent Vector Painter
 /// Draws glowing gothic curved energy arcs connecting attacking enemies to their telegraphed target allies
-class _2DTacticalIntentVectorPainter extends CustomPainter {
+class _Tactical2DIntentVectorPainter extends CustomPainter {
   final SpatialCombatEngine engine;
+  final int engineTick;
   final double tileWidth;
   final double tileHeight;
   final double clashWidth;
@@ -1081,8 +1083,9 @@ class _2DTacticalIntentVectorPainter extends CustomPainter {
   final bool? isHoveredPlayerSide;
   final double dashPhase;
 
-  const _2DTacticalIntentVectorPainter({
+  const _Tactical2DIntentVectorPainter({
     required this.engine,
+    this.engineTick = 0,
     required this.tileWidth,
     required this.tileHeight,
     required this.clashWidth,
@@ -1284,7 +1287,20 @@ class _2DTacticalIntentVectorPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _2DTacticalIntentVectorPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _Tactical2DIntentVectorPainter oldDelegate) {
+    return oldDelegate.engine != engine ||
+        oldDelegate.engineTick != engineTick ||
+        oldDelegate.tileWidth != tileWidth ||
+        oldDelegate.tileHeight != tileHeight ||
+        oldDelegate.clashWidth != clashWidth ||
+        oldDelegate.selectedEnemyUnitId != selectedEnemyUnitId ||
+        oldDelegate.selectedUnitId != selectedUnitId ||
+        oldDelegate.draggedUnitId != draggedUnitId ||
+        oldDelegate.hoveredTileCol != hoveredTileCol ||
+        oldDelegate.hoveredTileRow != hoveredTileRow ||
+        oldDelegate.isHoveredPlayerSide != isHoveredPlayerSide ||
+        oldDelegate.dashPhase != dashPhase;
+  }
 }
 
 class _SmoothGridUnitSlide extends StatefulWidget {

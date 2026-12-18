@@ -7,9 +7,8 @@ class FtueService extends ChangeNotifier {
 
   FtueService({
     FtueStage initialStage = FtueStage.awakening,
-    bool isGuideBannerVisible = true,
-  })  : _currentStage = initialStage,
-        _isGuideBannerVisible = isGuideBannerVisible;
+    this._isGuideBannerVisible = true,
+  }) : _currentStage = initialStage;
 
   FtueStage get currentStage => _currentStage;
   bool get isGuideBannerVisible => _isGuideBannerVisible;

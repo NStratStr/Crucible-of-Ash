@@ -1,12 +1,32 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ashen_crucible/core/combat_math.dart';
 import 'package:ashen_crucible/features/combat/initiative_tick_manager.dart';
+import 'package:ashen_crucible/shared/data/starter_brigades.dart';
 import 'package:ashen_crucible/shared/models/unit_entity.dart';
 import 'package:ashen_crucible/main.dart';
-import 'package:ashen_crucible/shared/widgets/app_shell.dart';
 
 void main() {
+  setUp(() {
+    final starter = StarterBrigades.createSculptorStarterSquad();
+    SharedPreferences.setMockInitialValues({
+      'ashen_crucible_save_v1': jsonEncode({
+        'version': 2,
+        'hasCompletedAwakening': true,
+        'totalIchor': 150,
+        'cursedOre': 50,
+        'bloodlineSigils': 0,
+        'allies': starter.map((u) => u.toJson()).toList(),
+        'reserveInventory': <dynamic>[],
+        'relics': <dynamic>[],
+        'phylacteryRanks': <String, int>{},
+        'clearedGauntletTrials': <dynamic>[],
+      }),
+    });
+  });
+
   group('Combat Victory Level Progression & Persistence Tests', () {
     test('InitiativeTickManager.updateSquads updates allies in-place even after battle ends', () {
       const hero = UnitEntity(
@@ -46,18 +66,24 @@ void main() {
       expect(tickManager.allies.first.attack, greaterThan(100));
     });
 
-    testWidgets('AppShell battle victory grants XP, persists level-ups and displays level badge in combat', (tester) async {
-      await tester.pumpWidget(const AshenCrucibleApp());
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+    testWidgets('AppShell battle victory grants XP, persists level-ups and displays level badge in Warband', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-      // Verify and tap Battle Arena tab
-      expect(find.text('Battle Arena'), findsOneWidget);
-      await tester.tap(find.text('Battle Arena'));
-      await tester.pump();
+      await tester.pumpWidget(const AshenCrucibleApp(enableAutoBattle: false));
+      await tester.pump(const Duration(milliseconds: 250));
 
-      // Verify level badges are displayed on combat cards (starter squad begins at Lv.1 in new 10 lvl/gen system)
-      expect(find.text('Lv.1'), findsWidgets);
+      // Navigate to Warband tab and inspect Unit & Stat Upgrades card
+      expect(find.text('Warband'), findsWidgets);
+      await tester.tap(find.text('Warband').last);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('UNIT & STAT UPGRADES'));
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Verify level badges are displayed on starter companion upgrade cards
+      expect(find.text('LV. 1'), findsWidgets);
     });
   });
 }

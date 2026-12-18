@@ -189,7 +189,7 @@ void main() {
         speed: 100,
         currentXp: 0,
         nativeTraitId: 'rend',
-        lineageAncestors: const [],
+        lineageAncestors: [],
       );
 
       expect(unit.isMaxLevel, isFalse);
@@ -207,11 +207,11 @@ void main() {
       expect(lvl2.level, equals(2));
       expect(lvl2.currentXp, equals(0));
       expect(lvl2.xpToNextLevel, equals(200)); // Level 2 -> 200 XP
-      // Verify stat compounding (+10% HP, +8% ATK, +6% DEF, +2 SPD)
-      expect(lvl2.maxHp, equals(1100));
-      expect(lvl2.attack, equals(108));
-      expect(lvl2.defense, equals(106));
-      expect(lvl2.speed, equals(102));
+      // Verify stat compounding (+5% HP, +4% ATK, +3% DEF, +1 SPD)
+      expect(lvl2.maxHp, equals(1050));
+      expect(lvl2.attack, equals(104));
+      expect(lvl2.defense, equals(103));
+      expect(lvl2.speed, equals(101));
 
       // Level directly to max cap with massive XP
       final maxed = lvl2.addXp(100000);

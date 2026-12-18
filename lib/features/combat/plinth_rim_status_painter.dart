@@ -64,7 +64,6 @@ class PlinthRimStatusPainter extends CustomPainter {
           materialRimColor = const Color(0xFFFFD54F); // Ornate gold
           break;
         case PlinthMaterial.slate:
-        default:
           materialRimColor = const Color(0xFF546E7A); // Ashen slate
           break;
       }

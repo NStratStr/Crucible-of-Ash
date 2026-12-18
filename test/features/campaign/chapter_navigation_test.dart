@@ -20,8 +20,8 @@ void main() {
       );
 
       expect(find.text('CH. I: ASHEN PERIMETER'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_left), findsNothing);
-      expect(find.byIcon(Icons.arrow_right), findsNothing);
+      expect(find.byKey(const ValueKey('prev_chapter_button')), findsNothing);
+      expect(find.byKey(const ValueKey('next_chapter_button')), findsNothing);
     });
 
     testWidgets('Shows right arrow when higher chapter is unlocked and triggers callback', (tester) async {
@@ -41,10 +41,10 @@ void main() {
       );
 
       expect(find.text('CH. I: ASHEN PERIMETER'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_left), findsNothing);
-      expect(find.byIcon(Icons.arrow_right), findsOneWidget);
+      expect(find.byKey(const ValueKey('prev_chapter_button')), findsNothing);
+      expect(find.byKey(const ValueKey('next_chapter_button')), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.arrow_right));
+      await tester.tap(find.byKey(const ValueKey('next_chapter_button')));
       await tester.pump();
 
       expect(switchedChapter, equals(2));
@@ -67,10 +67,10 @@ void main() {
       );
 
       expect(find.text('CH. II: SMOLDERING BARRICADE'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_left), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_right), findsNothing);
+      expect(find.byKey(const ValueKey('prev_chapter_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('next_chapter_button')), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.arrow_left));
+      await tester.tap(find.byKey(const ValueKey('prev_chapter_button')));
       await tester.pump();
 
       expect(switchedChapter, equals(1));

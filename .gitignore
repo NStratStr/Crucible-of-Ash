@@ -50,5 +50,9 @@ scratch/
 # Large raw soundbank library dumps
 assets/audio/*.wav
 !assets/audio/sfx_*.wav
+!assets/audio/sanctuary_bgm.wav
+!assets/audio/boss_delve_bgm.wav
 assets/audio/*.pdf
 assets/audio/backup_arcade/
+assets/audio/backup_before_remaster/
+unused_assets_backup/

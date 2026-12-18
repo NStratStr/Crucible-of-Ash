@@ -363,7 +363,7 @@ class _CrucibleDebugSandboxDialogState extends State<CrucibleDebugSandboxDialog>
             ),
             Switch(
               value: isActive,
-              activeColor: activeColor,
+              activeThumbColor: activeColor,
               onChanged: (_) => onTap(),
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),

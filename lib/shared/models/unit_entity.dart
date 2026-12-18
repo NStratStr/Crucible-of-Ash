@@ -168,7 +168,7 @@ class UnitEntity {
 
   List<String> get allActiveTraitIds => [
     nativeTraitId,
-    if (graftedTraitId != null) graftedTraitId!,
+    ?graftedTraitId,
     ...chiseledTraitIds,
   ];
 
@@ -691,7 +691,6 @@ class UnitEntity {
       case PlinthMaterial.gold:
         return 'Pureblood Gold Plinth (+10% All Stats)';
       case PlinthMaterial.slate:
-      default:
         return 'Ashen Slate Plinth (Standard)';
     }
   }
@@ -708,7 +707,6 @@ class UnitEntity {
       case PlinthMaterial.gold:
         return 0xFFFFD54F; // Gleaming gold
       case PlinthMaterial.slate:
-      default:
         return 0xFF455A64; // Dark ashen slate
     }
   }
@@ -731,11 +729,13 @@ class UnitEntity {
   /// GDD v2.8 Sec 3.5: Whether this board unit is an Arch-Sculptor / Commander.
   bool get isCommander =>
       id.contains('commander') ||
+      id.contains('sculptor') ||
       id.contains('vladislav') ||
       id.contains('valeria') ||
       id.contains('malakor') ||
       id.contains('morrigan') ||
       speciesId.contains('commander') ||
+      speciesId.contains('sculptor') ||
       name.contains('Vladislav') ||
       name.contains('Valeria') ||
       name.contains('Malakor') ||

@@ -17,14 +17,19 @@ class GlobalAudioService {
   AudioPlayer? _bgmPlayer;
   final List<AudioPlayer> _sfxPlayers = [];
   int _sfxIndex = 0;
-  static const int _maxSfxPlayers = 4;
+  static const int _maxSfxPlayers = 8;
   Timer? _fadeTimer;
   String? _currentBgmAsset;
   bool _isInitialized = false;
+  Future<void>? _initFuture;
+  bool _bgmNeedsUserGesture = false;
 
   /// Standard ambient BGM tracks bundled in pubspec.yaml
-  static const String bgmSanctuary = 'audio/combat_bgm_ambient.mp3';
+  static const String bgmSanctuary = 'audio/sanctuary_bgm.wav';
   static const String bgmCombat = 'audio/combat_bgm_ambient.mp3';
+  static const String bgmBoss = 'audio/boss_delve_bgm.wav';
+
+  String? get currentBgmAsset => _currentBgmAsset;
 
   /// Resolves any SFX identifier or raw GDC filename to mastered 44.1kHz 16-bit dark-fantasy WAVs in pubspec.yaml
   static String resolveSfxAsset(String sfxName) {
@@ -92,23 +97,26 @@ class GlobalAudioService {
 
   Future<void> init() async {
     if (_isInitialized) return;
-    _isInitialized = true;
+    if (_initFuture != null) return _initFuture!;
+    _initFuture = () async {
+      _isInitialized = true;
+      try {
+        AudioLogger.logLevel = AudioLogLevel.none;
+        _bgmPlayer = AudioPlayer();
+        await _bgmPlayer!.setReleaseMode(ReleaseMode.loop);
 
-    try {
-      AudioLogger.logLevel = AudioLogLevel.none;
-      _bgmPlayer = AudioPlayer();
-      await _bgmPlayer!.setReleaseMode(ReleaseMode.loop);
+        for (int i = 0; i < _maxSfxPlayers; i++) {
+          _sfxPlayers.add(AudioPlayer());
+        }
 
-      for (int i = 0; i < _maxSfxPlayers; i++) {
-        _sfxPlayers.add(AudioPlayer());
+        final settings = SettingsService();
+        settings.addListener(_onSettingsChanged);
+        _applySettings();
+      } catch (e) {
+        debugPrint('GlobalAudioService init error: $e');
       }
-
-      final settings = SettingsService();
-      settings.addListener(_onSettingsChanged);
-      _applySettings();
-    } catch (e) {
-      debugPrint('GlobalAudioService init error: $e');
-    }
+    }();
+    return _initFuture!;
   }
 
   void _onSettingsChanged() {
@@ -167,9 +175,25 @@ class GlobalAudioService {
         await _bgmPlayer!.setVolume(targetVol);
         await _bgmPlayer!.play(AssetSource(assetPath));
       }
-    } catch (e) {
-      debugPrint('Error playing BGM $assetPath: $e');
+      _bgmNeedsUserGesture = false;
+    } catch (_) {
+      // Browser autoplay policy blocks audio until the first pointer gesture;
+      // unlockWebAudio() will retry seamlessly on next interaction.
+      _bgmNeedsUserGesture = true;
     }
+  }
+
+  /// Retries deferred BGM playback after the browser unlocks AudioContext on a user gesture.
+  Future<void> unlockWebAudio() async {
+    if (!_bgmNeedsUserGesture) return;
+    final settings = SettingsService();
+    if (!settings.bgmEnabled) {
+      _bgmNeedsUserGesture = false;
+      return;
+    }
+    _bgmNeedsUserGesture = false;
+    await init();
+    await playBgm(_currentBgmAsset ?? bgmSanctuary, fadeIn: true);
   }
 
   /// Smoothly ramps volume between start and target
@@ -218,6 +242,22 @@ class GlobalAudioService {
 
   /// Plays a short one-shot sound effect safely using the pooled SFX players
   void playSfx(String sfxName, {double volumeMultiplier = 0.70}) {
+    final settings = SettingsService();
+    if (!settings.sfxEnabled) return;
+
+    if (!_isInitialized || _sfxPlayers.isEmpty) {
+      init().then((_) {
+        if (_sfxPlayers.isNotEmpty) {
+          _playSfxInternal(sfxName, volumeMultiplier);
+        }
+      });
+      return;
+    }
+
+    _playSfxInternal(sfxName, volumeMultiplier);
+  }
+
+  void _playSfxInternal(String sfxName, double volumeMultiplier) {
     final settings = SettingsService();
     if (!settings.sfxEnabled || _sfxPlayers.isEmpty) return;
 

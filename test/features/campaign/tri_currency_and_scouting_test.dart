@@ -6,6 +6,7 @@ import 'package:ashen_crucible/features/campaign/campaign_node.dart';
 import 'package:ashen_crucible/features/campaign/watchtower_dialog.dart';
 import 'package:ashen_crucible/features/combat/initiative_tick_manager.dart';
 import 'package:ashen_crucible/features/generals/general_command_service.dart';
+import 'package:ashen_crucible/shared/widgets/gothic_header_bar.dart';
 import 'package:ashen_crucible/features/generals/general_selection_dialog.dart';
 import 'package:ashen_crucible/features/relics/relic_forge_screen.dart';
 import 'package:ashen_crucible/features/relics/relic_service.dart';
@@ -145,16 +146,22 @@ void main() {
         ),
       );
 
-      expect(find.text('500 ICHOR'), findsOneWidget);
-      expect(find.text('10 ORE'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(GothicHeaderBar), matching: find.text('500')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(GothicHeaderBar), matching: find.text('10')),
+        findsOneWidget,
+      );
 
-      // Tap FORGE button
-      await tester.tap(find.text('FORGE (100 / 25)'));
+      // Tap RANDOM FORGE button
+      await tester.tap(find.text('RANDOM (100 G / 25 O)'));
       await tester.pumpAndSettle();
 
       // Verify blocked with message
       expect(find.textContaining('Insufficient Cursed Ore'), findsOneWidget);
-      expect(currentIchor, 500); // No ichor deducted
+      expect(currentIchor, 500); // No gold deducted
       expect(currentOre, 10);   // No ore deducted
     });
 

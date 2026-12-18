@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ashen_crucible/features/combat/post_battle_loot_dialog.dart';
 import 'package:ashen_crucible/shared/data/starter_brigades.dart';
-import 'package:ashen_crucible/core/combat_math.dart';
 
 void main() {
   group('PostBattleLootDialog Tests', () {
@@ -79,7 +78,10 @@ void main() {
       expect(find.textContaining(capturedUnit.name), findsOneWidget);
 
       // Tap Claim & Continue
-      await tester.tap(find.text('COLLECT REWARDS'));
+      final continueBtn = find.byKey(const ValueKey('post_battle_continue_button'));
+      expect(find.text('COLLECT REWARDS & ADVANCE'), findsOneWidget);
+      await tester.ensureVisible(continueBtn);
+      await tester.tap(continueBtn);
       await tester.pumpAndSettle();
 
       expect(continued, isTrue);

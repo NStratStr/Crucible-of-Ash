@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../../shared/models/unit_entity.dart';
 import '../../shared/data/starter_brigades.dart';
+import '../../core/audio/global_audio_service.dart';
 import '../../core/combat_math.dart';
 import '../../shared/utils/platform_fullscreen.dart';
 import '../settings/settings_service.dart';
@@ -38,6 +38,7 @@ class SpatialBattleScreen extends StatefulWidget {
   final VoidCallback? onBackToStandardCombat;
   final VoidCallback? onVictory;
   final ValueChanged<int>? onVictoryWithCasualties;
+  final void Function(int casualties, BattlePerformanceSummary report)? onVictoryWithReport;
   final VoidCallback? onDefeat;
   final List<dynamic>? initialPlayerUnits; // UnitEntity or CombatUnitState
   final List<dynamic>? initialEnemyUnits;
@@ -46,6 +47,7 @@ class SpatialBattleScreen extends StatefulWidget {
   final ValueChanged<List<UnitEntity>>? onSquadUpdated;
   final String? encounterTitle;
   final String? backdropAsset;
+  final String? bgmTrack;
   final bool isBossEncounter;
   final bool allowBossTrialSwitcher;
   final RelicService? relicService;
@@ -72,6 +74,7 @@ class SpatialBattleScreen extends StatefulWidget {
     this.onBackToStandardCombat,
     this.onVictory,
     this.onVictoryWithCasualties,
+    this.onVictoryWithReport,
     this.onDefeat,
     this.initialPlayerUnits,
     this.initialEnemyUnits,
@@ -80,6 +83,7 @@ class SpatialBattleScreen extends StatefulWidget {
     this.onSquadUpdated,
     this.encounterTitle,
     this.backdropAsset,
+    this.bgmTrack,
     this.isBossEncounter = false,
     this.allowBossTrialSwitcher = false,
     this.relicService,
@@ -297,9 +301,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   String? _draggedUltimateUnitId;
   int? _hoveredTileGRow;
   int? _hoveredTileCol;
-  bool _showAllTrajectories = false;
+  final bool _showAllTrajectories = false;
   bool _isZenMode = false;
-  bool _is2DGridView = true;
+  final bool _is2DGridView = true;
   int? _hovered2DRow;
   bool? _isHovered2DPlayerSide;
   double _tickAccumulator = 0.0;
@@ -367,10 +371,6 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   bool _wasRunningBeforeForgeStrike = false;
 
   // Ambient Dark Fantasy Combat Audio
-  AudioPlayer? _bgmPlayer;
-  final List<AudioPlayer> _sfxPlayers = [];
-  int _sfxIndex = 0;
-  static const int _maxSfxPlayers = 8;
   bool _isMuted = false;
   bool _isLogDrawerVisible = false;
   bool _hasBossEnraged = false;
@@ -382,71 +382,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
   late final FocusNode _battlefieldFocusNode;
 
-  /// Resolves any SFX name or raw GDC filename to mastered 44.1kHz 16-bit dark-fantasy WAVs in pubspec.yaml
-  static String _resolveSfx(String sfxName) {
-    final lower = sfxName.toLowerCase();
-    const bundled = {
-      'sfx_arrow.wav',
-      'sfx_block.wav',
-      'sfx_blood.wav',
-      'sfx_card.wav',
-      'sfx_crit.wav',
-      'sfx_enrage.wav',
-      'sfx_forge.wav',
-      'sfx_hammer.wav',
-      'sfx_hit.wav',
-      'sfx_shatter.wav',
-      'sfx_slash.wav',
-      'sfx_spell.wav',
-      'sfx_summon.wav',
-      'sfx_victory.wav',
-    };
-    if (bundled.contains(lower)) return lower;
-    if (lower.contains('victory')) return 'sfx_victory.wav';
-    if (lower.contains('growl') || lower.contains('enrage')) return 'sfx_enrage.wav';
-    if (lower.contains('gorebone') || lower.contains('heavy body crunch') || lower.contains('crit')) {
-      return 'sfx_crit.wav';
-    }
-    if (lower.contains('goresplt') || lower.contains('blood') || lower.contains('siphon')) {
-      return 'sfx_blood.wav';
-    }
-    if (lower.contains('hammer') || lower.contains('stone_impact') || lower.contains('smite')) {
-      return 'sfx_hammer.wav';
-    }
-    if (lower.contains('woodcrsh') || lower.contains('shatter') || lower.contains('debris') || lower.contains('glasbrk')) {
-      return 'sfx_shatter.wav';
-    }
-    if (lower.contains('axe_whoosh') || lower.contains('arrow') || lower.contains('bolt')) {
-      return 'sfx_arrow.wav';
-    }
-    if (lower.contains('chain') || lower.contains('summon') || lower.contains('glasmisc')) {
-      return 'sfx_summon.wav';
-    }
-    if (lower.contains('metlimpt') || lower.contains('forge') || lower.contains('upgrade')) {
-      return 'sfx_forge.wav';
-    }
-    if (lower.contains('shield') || lower.contains('armr') || lower.contains('block')) {
-      return 'sfx_block.wav';
-    }
-    if (lower.contains('slash') || lower.contains('swrd')) {
-      return 'sfx_slash.wav';
-    }
-    if (lower.contains('fire') || lower.contains('magic') || lower.contains('spell')) {
-      return 'sfx_spell.wav';
-    }
-    if (lower.contains('card') || lower.contains('swing') || lower.contains('whoosh')) {
-      return 'sfx_card.wav';
-    }
-    return 'sfx_hit.wav';
-  }
-
   @override
   void initState() {
     super.initState();
     _battlefieldFocusNode = FocusNode();
-    for (final sheet in CrucibleSkillTreeState.allSculptorSheets) {
-      SpriteSheetAnimation.precache(sheet);
-    }
     SpriteSheetAnimation.precache('assets/animations/ash_sculptor_defend_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/blood_scribe_idle_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/valeria_slash_sheet.png');
@@ -492,30 +431,19 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     _initAudio();
   }
 
+  String get _resolvedBgmTrack =>
+      widget.bgmTrack ??
+      (widget.isBossEncounter
+          ? GlobalAudioService.bgmBoss
+          : GlobalAudioService.bgmCombat);
+
   Future<void> _initAudio() async {
     try {
-      AudioLogger.logLevel = AudioLogLevel.none;
       final settings = SettingsService();
       _isMuted = !settings.bgmEnabled && !settings.sfxEnabled;
-      _bgmPlayer = AudioPlayer();
-      _sfxPlayers.clear();
-      for (int i = 0; i < _maxSfxPlayers; i++) {
-        final player = AudioPlayer();
-        if (!kIsWeb) {
-          await player.setPlayerMode(PlayerMode.lowLatency);
-        }
-        _sfxPlayers.add(player);
-      }
-
-      // Stop loop event spam on Windows native backend
-      await _bgmPlayer!.setReleaseMode(ReleaseMode.loop);
-      final bgmVol = _isMuted ? 0.0 : (settings.bgmVolume * 0.45);
-      await _bgmPlayer!.setVolume(bgmVol);
-      for (final player in _sfxPlayers) {
-        await player.setVolume(settings.sfxVolume * 0.70);
-      }
+      await GlobalAudioService().init();
       if (settings.bgmEnabled) {
-        await _bgmPlayer!.play(AssetSource('audio/combat_bgm_ambient.mp3'));
+        await GlobalAudioService().playBgm(_resolvedBgmTrack);
       }
     } catch (e) {
       debugPrint('Error starting combat audio: $e');
@@ -523,21 +451,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   }
 
   void _playSfx(String sfxName, {double volumeMultiplier = 0.70}) {
-    final settings = SettingsService();
-    if (_isMuted || !settings.sfxEnabled || _sfxPlayers.isEmpty) return;
-    try {
-      final resolved = _resolveSfx(sfxName);
-      final player = _sfxPlayers[_sfxIndex];
-      _sfxIndex = (_sfxIndex + 1) % _sfxPlayers.length;
-
-      final vol = (settings.sfxVolume * volumeMultiplier).clamp(0.0, 1.0);
-      player
-          .setVolume(vol)
-          .then((_) => player.play(AssetSource('audio/$resolved')))
-          .catchError((_) {});
-    } catch (_) {
-      // Silently ignore
-    }
+    if (_isMuted) return;
+    GlobalAudioService().playSfx(sfxName, volumeMultiplier: volumeMultiplier);
   }
 
   void _toggleMute() {
@@ -548,23 +463,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     });
     settings.setBgmEnabled(!newMuted);
     settings.setSfxEnabled(!newMuted);
-    if (newMuted) {
-      _bgmPlayer?.setVolume(0.0).catchError((_) {});
-      _bgmPlayer?.pause().catchError((_) {});
-      for (final p in _sfxPlayers) {
-        p.setVolume(0.0).catchError((_) {});
-        p.stop().catchError((_) {});
-      }
-    } else {
-      _bgmPlayer?.setVolume(settings.bgmVolume * 0.45).catchError((_) {});
-      if (_bgmPlayer?.state == PlayerState.paused) {
-        _bgmPlayer?.resume().catchError((_) {});
-      } else if (_bgmPlayer?.state != PlayerState.playing) {
-        _bgmPlayer?.play(AssetSource('audio/combat_bgm_ambient.mp3')).catchError((_) {});
-      }
-      for (final p in _sfxPlayers) {
-        p.setVolume(settings.sfxVolume * 0.70).catchError((_) {});
-      }
+    if (!newMuted) {
+      GlobalAudioService().playBgm(_resolvedBgmTrack, fadeIn: false);
     }
   }
 
@@ -598,7 +498,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       _hasBossEnraged = true;
       _playSfx('Dinosaur Growl 3_Mono.wav');
       _triggerScreenShake(intensity: 4.0);
-      _activeSynergyBannerText = '🔥 ' + boss.name.toUpperCase() + ' ENTERS ASHEN ENRAGE!';
+      _activeSynergyBannerText = '🔥 ${boss.name.toUpperCase()} ENTERS ASHEN ENRAGE!';
       _activeSynergyBannerColor = const Color(0xFFFF3D00);
       Timer(const Duration(milliseconds: 2200), () {
         if (mounted && _activeSynergyBannerText != null && _activeSynergyBannerText!.contains('ASHEN ENRAGE')) {
@@ -823,6 +723,12 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   }
 
   void _precacheActiveUnitSheets() {
+    SpriteSheetAnimation.precache(_engine.skillTreeState.activeIdleSheet);
+    SpriteSheetAnimation.precache(_engine.skillTreeState.activeAttackSheet);
+    SpriteSheetAnimation.precache(_engine.skillTreeState.activeSkillSheet);
+    if (_engine.skillTreeState.activeBuffSheet != _engine.skillTreeState.activeSkillSheet) {
+      SpriteSheetAnimation.precache(_engine.skillTreeState.activeBuffSheet);
+    }
     for (final u in [..._engine.playerUnits, ..._engine.enemyUnits]) {
       final animSet = _resolveUnitAnimSet(u);
       if (animSet != null) {
@@ -2063,16 +1969,6 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     }
     _animTimers.clear();
     _engine.removeListener(_onEngineUpdate);
-    final bgm = _bgmPlayer;
-    final sfxList = List<AudioPlayer>.from(_sfxPlayers);
-    _bgmPlayer = null;
-    _sfxPlayers.clear();
-    try {
-      bgm?.stop().then((_) => bgm.dispose()).catchError((_) {});
-      for (final sfx in sfxList) {
-        sfx.stop().then((_) => sfx.dispose()).catchError((_) {});
-      }
-    } catch (_) {}
     super.dispose();
   }
 
@@ -2531,16 +2427,19 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                         // Layer 1: Distant Sky & Atmosphere
                         Image.asset(
                           'assets/images/backgrounds/sky parallax.png',
+                          cacheWidth: 1600,
                           fit: BoxFit.cover,
                           alignment: Alignment.topCenter,
                           errorBuilder: (context, error, stackTrace) => Image.asset(
                             widget.backdropAsset ?? 'assets/images/backgrounds/battlefield_ashen_plains.png',
+                            cacheWidth: 1600,
                             fit: BoxFit.cover,
                           ),
                         ),
                         // Layer 2: Distant Ruined Gothic Citadel & Ash Peaks
                         Image.asset(
                           'assets/images/backgrounds/mountain parallax.png',
+                          cacheWidth: 1600,
                           fit: BoxFit.cover,
                           alignment: Alignment.center,
                           errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
@@ -2548,6 +2447,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                         // Layer 3: Foreground Battlefield Field (Cleanly seated in backdrop)
                         Image.asset(
                           'assets/images/backgrounds/foreground parallax.png',
+                          cacheWidth: 1600,
                           fit: BoxFit.cover,
                           alignment: Alignment.bottomCenter,
                           errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
@@ -3189,17 +3089,17 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    const Text('TOTAL DAMAGE', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
+                                                    const Text('TOTAL DMG', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
                                                     const SizedBox(height: 1),
                                                     Text(
                                                       '${_engine.totalDamageDealt}',
-                                                      style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 11, fontWeight: FontWeight.w900),
+                                                      style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 10.5, fontWeight: FontWeight.w900),
                                                     ),
                                                   ],
                                                 ),
                                               ),
                                             ),
-                                            const SizedBox(width: 6),
+                                            const SizedBox(width: 5),
                                             Expanded(
                                               child: Container(
                                                 padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
@@ -3210,32 +3110,55 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    const Text('DAMAGE TAKEN', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
+                                                    const Text('HEAL / WARD', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
+                                                    const SizedBox(height: 1),
+                                                    Text(
+                                                      '${_engine.totalHealingDone} / ${_engine.totalShieldingDone}',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(color: Color(0xFF69F0AE), fontSize: 10.5, fontWeight: FontWeight.w900),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Expanded(
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF161828),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    const Text('CINDER GEN', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
+                                                    const SizedBox(height: 1),
+                                                    Text(
+                                                      '+${_engine.totalCinderGenerated}',
+                                                      style: const TextStyle(color: Color(0xFFFFB74D), fontSize: 10.5, fontWeight: FontWeight.w900),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Expanded(
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF161828),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    const Text('DMG TAKEN', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
                                                     const SizedBox(height: 1),
                                                     Text(
                                                       '${_engine.totalDamageTaken}',
-                                                      style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 11, fontWeight: FontWeight.w900),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFF161828),
-                                                  borderRadius: BorderRadius.circular(4),
-                                                ),
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    const Text('SYNERGIES & BREAKS', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
-                                                    const SizedBox(height: 1),
-                                                    Text(
-                                                      '🩸 ${_engine.bleedDetonationsCount} • 🔥 ${_engine.solarIgnitionsCount} • 🛑 ${_engine.interruptsCount} • 🎳 ${_engine.collisionsCount + _engine.wallSplatsCount} • ⚔️ ${_engine.chainAssistsCount}',
-                                                      style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 9.5, fontWeight: FontWeight.w900),
+                                                      style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 10.5, fontWeight: FontWeight.w900),
                                                     ),
                                                   ],
                                                 ),
@@ -3243,17 +3166,44 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                             ),
                                           ],
                                         ),
+                                        const SizedBox(height: 5),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(vertical: 3.5, horizontal: 6),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF131522),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Text('SYNERGIES & BREAKS', style: TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold)),
+                                              Flexible(
+                                                child: Text(
+                                                  '🩸 ${_engine.bleedDetonationsCount} • 🔥 ${_engine.solarIgnitionsCount} • 🛑 ${_engine.interruptsCount} • 🎳 ${_engine.collisionsCount + _engine.wallSplatsCount} • ⚔️ ${_engine.chainAssistsCount}',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 9.0, fontWeight: FontWeight.w900),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                         const SizedBox(height: 6),
                                         // Unit Breakdown
                                         ..._engine.playerUnits.map((u) {
                                           final dealt = _engine.unitDamageDealt[u.id] ?? 0;
+                                          final healed = _engine.unitHealingDone[u.id] ?? 0;
+                                          final shielded = _engine.unitShieldingDone[u.id] ?? 0;
+                                          final support = healed + shielded;
+                                          final cinder = _engine.unitCinderGenerated[u.id] ?? 0;
                                           final shareRatio = _engine.totalDamageDealt > 0 ? (dealt / _engine.totalDamageDealt).clamp(0.0, 1.0) : 0.0;
                                           return Padding(
                                             padding: const EdgeInsets.symmetric(vertical: 1.5),
                                             child: Row(
                                               children: [
                                                 SizedBox(
-                                                  width: 70,
+                                                  width: 72,
                                                   child: Text(
                                                     u.name,
                                                     maxLines: 1,
@@ -3263,6 +3213,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                                 ),
                                                 const SizedBox(width: 6),
                                                 Expanded(
+                                                  flex: 2,
                                                   child: ClipRRect(
                                                     borderRadius: BorderRadius.circular(2),
                                                     child: LinearProgressIndicator(
@@ -3274,9 +3225,33 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                                   ),
                                                 ),
                                                 const SizedBox(width: 8),
-                                                Text(
-                                                  '$dealt DMG (${(shareRatio * 100).toStringAsFixed(0)}%) • HP ${u.hp}/${u.maxHp}',
-                                                  style: const TextStyle(color: Color(0xFF80D8FF), fontSize: 7.5, fontWeight: FontWeight.bold),
+                                                Flexible(
+                                                  flex: 3,
+                                                  child: Wrap(
+                                                    spacing: 5,
+                                                    runSpacing: 1,
+                                                    alignment: WrapAlignment.end,
+                                                    children: [
+                                                      Text(
+                                                        '$dealt DMG (${(shareRatio * 100).toStringAsFixed(0)}%)',
+                                                        style: const TextStyle(color: Color(0xFF80D8FF), fontSize: 7.5, fontWeight: FontWeight.bold),
+                                                      ),
+                                                      if (support > 0)
+                                                        Text(
+                                                          '+$support SUP',
+                                                          style: const TextStyle(color: Color(0xFF69F0AE), fontSize: 7.5, fontWeight: FontWeight.bold),
+                                                        ),
+                                                      if (cinder > 0)
+                                                        Text(
+                                                          '+$cinder🔥',
+                                                          style: const TextStyle(color: Color(0xFFFFB74D), fontSize: 7.5, fontWeight: FontWeight.bold),
+                                                        ),
+                                                      Text(
+                                                        'HP ${u.hp}/${u.maxHp}',
+                                                        style: const TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                               ],
                                             ),
@@ -3332,13 +3307,20 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                           glowColor: const Color(0x4400E5FF),
                                         ),
                                       if (_engine.isVictory &&
-                                          (widget.onVictory != null || widget.onVictoryWithCasualties != null))
+                                          (widget.onVictory != null ||
+                                              widget.onVictoryWithCasualties != null ||
+                                              widget.onVictoryWithReport != null))
                                         _buildGothicActionButton(
                                           icon: Icons.arrow_forward,
                                           label: 'CLAIM VICTORY & ADVANCE',
                                           onPressed: () {
                                             _playSfx('sfx_victory.wav');
-                                            if (widget.onVictoryWithCasualties != null) {
+                                            if (widget.onVictoryWithReport != null) {
+                                              widget.onVictoryWithReport!(
+                                                _engine.casualtiesCount,
+                                                _engine.buildPerformanceSummary(),
+                                              );
+                                            } else if (widget.onVictoryWithCasualties != null) {
                                               widget.onVictoryWithCasualties!(_engine.casualtiesCount);
                                             } else {
                                               widget.onVictory?.call();
@@ -4414,6 +4396,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                   clipBehavior: Clip.antiAlias,
                                   child: Image.asset(
                                     u.assetPath,
+                                    cacheWidth: 384,
                                     fit: BoxFit.cover,
                                     alignment: Alignment.topCenter,
                                     errorBuilder: (_, __, ___) => Icon(
@@ -5604,6 +5587,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                               child: Image.asset(
                                 dragged.assetPath,
                                 height: tileHeight * 1.35,
+                                cacheWidth: 384,
                                 fit: BoxFit.contain,
                                 alignment: Alignment.bottomCenter,
                                 errorBuilder: (context, error, stackTrace) => Icon(Icons.person, color: ghostAuraColor, size: 28),
@@ -6201,6 +6185,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 clipBehavior: Clip.antiAlias,
                 child: Image.asset(
                   assetPath,
+                  cacheWidth: 384,
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
                   errorBuilder: (_, __, ___) => Icon(
@@ -6363,6 +6348,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                           children: [
                             Image.asset(
                               unit.assetPath,
+                              cacheWidth: 384,
                               fit: BoxFit.cover,
                               alignment: Alignment.topCenter,
                               errorBuilder: (_, __, ___) => const Icon(
@@ -6540,6 +6526,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     clipBehavior: Clip.antiAlias,
                     child: Image.asset(
                       unit.assetPath,
+                      cacheWidth: 384,
                       fit: BoxFit.cover,
                       alignment: Alignment.topCenter,
                       errorBuilder: (_, __, ___) => Icon(Icons.stars_rounded, color: accentColor, size: 28),
@@ -7363,6 +7350,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                       u.assetPath,
                                       width: 40,
                                       height: 48,
+                                      cacheWidth: 384,
                                       fit: BoxFit.cover,
                                       alignment: Alignment.topCenter,
                                       errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Colors.white54, size: 28),
@@ -7491,6 +7479,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               ally.assetPath,
               width: 32,
               height: 36,
+              cacheWidth: 384,
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
               errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Color(0xFF00E5FF), size: 20),
@@ -7987,6 +7976,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                     fit: BoxFit.contain,
                                     fallback: Image.asset(
                                       _engine.skillTreeState.activePortraitAsset,
+                                      cacheWidth: 384,
                                       fit: BoxFit.contain,
                                       alignment: Alignment.bottomCenter,
                                     ),
@@ -8003,6 +7993,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                       fit: BoxFit.contain,
                                       fallback: Image.asset(
                                         unit.assetPath,
+                                        cacheWidth: 384,
                                         fit: BoxFit.contain,
                                         alignment: Alignment.bottomCenter,
                                       ),
@@ -8026,6 +8017,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                       fit: BoxFit.contain,
                                       fallback: Image.asset(
                                         _engine.skillTreeState.activePortraitAsset,
+                                        cacheWidth: 384,
                                         fit: BoxFit.contain,
                                         alignment: Alignment.bottomCenter,
                                       ),
@@ -9504,6 +9496,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   borderRadius: BorderRadius.circular(3),
                   child: Image.asset(
                     unit.assetPath,
+                    cacheWidth: 384,
                     fit: BoxFit.cover,
                     alignment: Alignment.topCenter,
                     errorBuilder: (context, error, stackTrace) => const Icon(Icons.person, color: Colors.white38, size: 16),
@@ -10208,6 +10201,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                     iconAsset,
                                     width: slotSize - 14,
                                     height: slotSize - 14,
+                                    cacheWidth: 192,
                                     fit: BoxFit.contain,
                                     errorBuilder: (_, _, _) => Icon(
                                       icon,
@@ -10383,6 +10377,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                 unit.assetPath,
                                 width: isLandscapeMobile ? 18 : (isNarrow ? 22 : 28),
                                 height: isLandscapeMobile ? 18 : (isNarrow ? 22 : 28),
+                                cacheWidth: 384,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Color(0xFFFFD54F), size: 16),
                               ),
@@ -10635,6 +10630,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                             comp.assetPath,
                                             width: 24,
                                             height: 24,
+                                            cacheWidth: 384,
                                             fit: BoxFit.cover,
                                             alignment: Alignment.topCenter,
                                             errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 16, color: Colors.white70),
@@ -11506,6 +11502,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   }) {
     final fallbackImg = Image.asset(
       unit.assetPath,
+      cacheWidth: 384,
       fit: BoxFit.contain,
       alignment: Alignment.bottomCenter,
       filterQuality: FilterQuality.medium,

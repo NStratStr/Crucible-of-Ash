@@ -506,17 +506,23 @@ class _AwakeningDialogState extends State<AwakeningDialog> with SingleTickerProv
             builder: (context, constraints) {
               final crossAxisCount = constraints.maxWidth < 720 ? 1 : (constraints.maxWidth < 900 ? 2 : 3);
 
-              return GridView.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: crossAxisCount == 1 ? 2.5 : 1.5,
-                ),
-                itemCount: disciplines.length,
-                itemBuilder: (context, index) {
-                  return _buildDisciplineCard(disciplines[index]);
+              return RadioGroup<CrucibleSkillBranch>(
+                groupValue: _selected,
+                onChanged: (val) {
+                  if (val != null) setState(() => _selected = val);
                 },
+                child: GridView.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: crossAxisCount == 1 ? 2.5 : 1.5,
+                  ),
+                  itemCount: disciplines.length,
+                  itemBuilder: (context, index) {
+                    return _buildDisciplineCard(disciplines[index]);
+                  },
+                ),
               );
             },
           ),
@@ -628,11 +634,7 @@ class _AwakeningDialogState extends State<AwakeningDialog> with SingleTickerProv
                 ),
                 Radio<CrucibleSkillBranch>(
                   value: discipline.branch,
-                  groupValue: _selected,
                   activeColor: discipline.themeColor,
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selected = val);
-                  },
                 ),
               ],
             ),

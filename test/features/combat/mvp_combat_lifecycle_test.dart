@@ -4,14 +4,13 @@ import 'package:ashen_crucible/features/combat/combat_resolution_service.dart';
 import 'package:ashen_crucible/features/combat/initiative_tick_manager.dart';
 import 'package:ashen_crucible/shared/data/starter_brigades.dart';
 import 'package:ashen_crucible/shared/models/skill_entity.dart';
-import 'package:ashen_crucible/shared/models/unit_entity.dart';
 
 void main() {
   group('GDD v2.6 MVP Combat Lifecycle Tests', () {
     test('StarterBrigades provides 5 Ash Legion player units and 5 Crypt Stalkers enemy units', () {
       final ashLegion = StarterBrigades.createAshLegionPlayerSquad();
       expect(ashLegion.length, equals(5));
-      expect(ashLegion[0].name, equals('Lord Vladislav'));
+      expect(ashLegion[0].name, equals('The Ash Sculptor'));
       expect(ashLegion[0].isCommander, isTrue);
       expect(ashLegion[1].name, equals('Iron Footman'));
       expect(ashLegion[1].archetype, equals(Archetype.juggernaut));
@@ -65,7 +64,7 @@ void main() {
 
       // Medicus ATK = 120, Gen = 1, SkillCoeff = 2.0
       // raw heal = (120 * 2.0) * (1 + 1 * 0.15) = 240 * 1.15 = 276 HP
-      // Target maxHp = 900. After 1st revive, effectiveMaxHp = (900 * 0.8) = 720.
+      // Target maxHp = 820. After 1st revive, effectiveMaxHp = (820 * 0.8) = 656.
       final result = combatService.executeInfusedVitaeRevive(
         targetUnitId: downedUnit.id,
         skillCoefficient: 2.0,
@@ -76,7 +75,7 @@ void main() {
       expect(result.target.currentHp, equals(276));
       expect(result.target.isAlive, isTrue);
       expect(result.target.reviveCount, equals(1));
-      expect(result.target.effectiveMaxHp, equals(720)); // -20% Soul Fracture!
+      expect(result.target.effectiveMaxHp, equals(656)); // -20% Soul Fracture!
 
       // Debuffs (bleed) should be cleansed, buffs (defenseUp) kept, and invulnerable grace + shield added
       expect(result.target.activeEffects.any((e) => e.type == StatusEffectType.bleed), isFalse);

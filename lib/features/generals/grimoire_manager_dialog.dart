@@ -566,7 +566,7 @@ class _GrimoireManagerDialogState extends State<GrimoireManagerDialog> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  !isUnlocked ? Icons.lock : (order.icon ?? Icons.auto_awesome),
+                  !isUnlocked ? Icons.lock : order.icon,
                   size: 16,
                   color: isUnlocked ? _profile.themeColor : Colors.white38,
                 ),
@@ -799,7 +799,7 @@ class _GrimoireManagerDialogState extends State<GrimoireManagerDialog> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    !isUnlocked ? Icons.lock : (order.icon ?? Icons.auto_awesome),
+                    !isUnlocked ? Icons.lock : order.icon,
                     size: 20,
                     color: isUnlocked
                         ? (isSignature ? _profile.themeColor : const Color(0xFFD4AF37))

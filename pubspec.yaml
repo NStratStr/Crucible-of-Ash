@@ -68,7 +68,6 @@ flutter:
     - assets/images/sculptors/
     - assets/images/icons/skills/
     - assets/images/icons/ui/
-    - assets/images/Ash sculpter/
     - assets/images/Ash Legion/lady_valeria_g1.png
     - assets/images/Ash Legion/lady_valeria_g3.png
     - assets/images/Ash Legion/lady_valeria_g6.png
@@ -87,9 +86,6 @@ flutter:
     - assets/images/Crypt Stalkers/[CRY-05-SUP-G3] Sanguine Scourge.png
     - assets/images/Crypt Stalkers/[CRY-05-SUP-G6] Sanguine High-Inquisitor.png
     - assets/images/Spells/
-    - assets/images/UI/building_crucible_furnace.png
-    - assets/images/UI/building_relic_forge.png
-    - assets/images/UI/building_resonance_beacon.png
     - assets/images/UI/Campaign Map Shield Icon Transpartent.png
     - assets/images/UI/Crossed Sword Shield Icon Transparent.png
     - assets/images/UI/Flame Shield icon Transparent.png
@@ -102,6 +98,8 @@ flutter:
     - assets/images/UI/Skull Shield Icon Transparent.png
     - assets/images/UI/Solar Inquisitor - ASH - 02 -  ASN - G3 Tansparent.png
     - assets/audio/combat_bgm_ambient.mp3
+    - assets/audio/sanctuary_bgm.wav
+    - assets/audio/boss_delve_bgm.wav
     - assets/audio/sfx_arrow.wav
     - assets/audio/sfx_block.wav
     - assets/audio/sfx_blood.wav

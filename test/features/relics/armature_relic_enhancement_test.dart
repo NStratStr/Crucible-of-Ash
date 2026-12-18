@@ -306,7 +306,7 @@ void main() {
         defense: 40,
         speed: 50,
         nativeTraitId: 'ash_sculptor_core',
-        lineageAncestors: const [],
+        lineageAncestors: [],
       );
 
       final engine = SpatialCombatEngine(

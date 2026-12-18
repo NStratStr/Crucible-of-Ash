@@ -449,6 +449,7 @@ class _CloudAccountDialogState extends State<CloudAccountDialog> {
                         ),
                       );
                     }
+                    if (!context.mounted) return;
                     Navigator.pop(context);
                     widget.onCloudDataRestored?.call();
                   }

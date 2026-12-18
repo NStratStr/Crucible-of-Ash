@@ -202,7 +202,7 @@ class WargamingSpellCard extends StatelessWidget {
 
                       // Order / Magic Icon
                       Icon(
-                        !isUnlocked ? Icons.lock : (order.icon ?? Icons.auto_awesome),
+                        !isUnlocked ? Icons.lock : order.icon,
                         size: 13,
                         color: !isUnlocked
                             ? Colors.white30
@@ -319,7 +319,7 @@ class WargamingSpellCard extends StatelessWidget {
                         color: const Color(0xFF1E1E28),
                         child: Center(
                           child: Icon(
-                            order.icon ?? Icons.auto_awesome,
+                            order.icon,
                             size: cardW * 0.25,
                             color: themeColor,
                           ),

@@ -363,7 +363,7 @@ class SummoningService {
           id: 'summon_mrk_$timestamp',
           speciesId: 'iron_arbalest',
           name: 'Iron Arbalest',
-          customAvatarAsset: 'assets/images/iron_arbalest.png',
+          customAvatarAsset: 'assets/images/marksman_base.png',
           generation: generation,
           rarity: rolledRarity,
           archetype: Archetype.marksman,

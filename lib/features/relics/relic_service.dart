@@ -1,6 +1,34 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import '../../core/combat_math.dart';
 import '../../shared/models/relic_entity.dart';
+import '../../shared/models/unit_entity.dart';
+
+@immutable
+class RelicSalvageResult {
+  final int salvagedCount;
+  final int goldYield;
+  final int oreYield;
+
+  const RelicSalvageResult({
+    required this.salvagedCount,
+    required this.goldYield,
+    required this.oreYield,
+  });
+}
+
+@immutable
+class AutoEquipResult {
+  final int equippedCount;
+  final List<RelicEntity> equippedRelics;
+  final List<RelicSetType> activeSets;
+
+  const AutoEquipResult({
+    required this.equippedCount,
+    required this.equippedRelics,
+    required this.activeSets,
+  });
+}
 
 @immutable
 class UnitRelicBonuses {
@@ -116,6 +144,227 @@ class RelicService extends ChangeNotifier {
       _relics[idx] = _relics[idx].copyWith(clearEquipped: true);
       notifyListeners();
     }
+  }
+
+  /// Previews Gold & Cursed Ore gained by salvaging a single relic.
+  static ({int gold, int ore}) previewSalvageValue(RelicEntity relic) {
+    final (int baseGold, int baseOre) = switch (relic.rarity) {
+      RelicRarity.common => (25, 6),
+      RelicRarity.rare => (55, 14),
+      RelicRarity.epic => (120, 30),
+      RelicRarity.legendary => (260, 65),
+    };
+    return (
+      gold: baseGold + (relic.upgradeLevel * 20),
+      ore: baseOre + (relic.upgradeLevel * 5),
+    );
+  }
+
+  /// Salvages a single unequipped relic and removes it from inventory.
+  RelicSalvageResult salvageRelic(String relicId) {
+    final int idx = _relics.indexWhere((r) => r.id == relicId);
+    if (idx == -1 || _relics[idx].equippedUnitId != null) {
+      return const RelicSalvageResult(salvagedCount: 0, goldYield: 0, oreYield: 0);
+    }
+    final target = _relics.removeAt(idx);
+    final yieldVal = previewSalvageValue(target);
+    notifyListeners();
+    return RelicSalvageResult(
+      salvagedCount: 1,
+      goldYield: yieldVal.gold,
+      oreYield: yieldVal.ore,
+    );
+  }
+
+  /// Returns unequipped relics matching the batch salvage criteria without mutating state.
+  List<RelicEntity> previewBatchSalvage({
+    required Set<RelicRarity> rarities,
+    RelicSlot? slotFilter,
+    RelicSetType? setTypeFilter,
+    bool excludeRefined = true,
+  }) {
+    if (rarities.isEmpty) return const [];
+    return _relics.where((r) {
+      if (r.equippedUnitId != null) return false;
+      if (!RelicSlotArmature.activeSlots.contains(r.slot)) return false;
+      if (!rarities.contains(r.rarity)) return false;
+      if (slotFilter != null && r.slot != slotFilter) return false;
+      if (setTypeFilter != null && r.setType != setTypeFilter) return false;
+      if (excludeRefined && r.upgradeLevel > 0) return false;
+      return true;
+    }).toList();
+  }
+
+  /// Salvages all unequipped relics matching criteria in one batch.
+  RelicSalvageResult batchSalvageUnequipped({
+    required Set<RelicRarity> rarities,
+    RelicSlot? slotFilter,
+    RelicSetType? setTypeFilter,
+    bool excludeRefined = true,
+  }) {
+    final matches = previewBatchSalvage(
+      rarities: rarities,
+      slotFilter: slotFilter,
+      setTypeFilter: setTypeFilter,
+      excludeRefined: excludeRefined,
+    );
+    if (matches.isEmpty) {
+      return const RelicSalvageResult(salvagedCount: 0, goldYield: 0, oreYield: 0);
+    }
+    int totalGold = 0;
+    int totalOre = 0;
+    final removeIds = <String>{};
+    for (final r in matches) {
+      final val = previewSalvageValue(r);
+      totalGold += val.gold;
+      totalOre += val.ore;
+      removeIds.add(r.id);
+    }
+    _relics.removeWhere((r) => removeIds.contains(r.id));
+    notifyListeners();
+    return RelicSalvageResult(
+      salvagedCount: removeIds.length,
+      goldYield: totalGold,
+      oreYield: totalOre,
+    );
+  }
+
+  /// Heuristic desirability score of a relic for a specific unit archetype/commander role.
+  static double scoreRelicForUnit(RelicEntity relic, UnitEntity unit) {
+    double score = (relic.totalAttack * 2.2) +
+        (relic.totalDefense * 1.8) +
+        (relic.totalHp * 0.35) +
+        (relic.totalSpeed * 5.0) +
+        (relic.totalCritRate * 320.0) +
+        (relic.totalCritDamage * 140.0) +
+        (relic.totalCinderPerAttack * 28.0) +
+        (relic.totalAoeDamage * 260.0) +
+        (relic.totalHealShieldPower * 260.0) +
+        (relic.totalSubLifesteal * 220.0) +
+        (relic.totalArmorPenetration * 200.0) +
+        (relic.totalUltimateDamage * 150.0) +
+        (relic.totalUltimateCharge * 130.0) +
+        (relic.totalDebuffAccuracy * 120.0);
+
+    if (unit.isCommander) {
+      score += (relic.totalCinderPerAttack * 40.0) +
+          (relic.totalAoeDamage * 180.0) +
+          (relic.totalAttack * 1.0);
+    }
+    switch (unit.archetype) {
+      case Archetype.juggernaut:
+        score += (relic.totalDefense * 1.6) + (relic.totalHp * 0.35);
+      case Archetype.support:
+        score += (relic.totalHealShieldPower * 220.0) +
+            (relic.totalHp * 0.25) +
+            (relic.totalSpeed * 3.0);
+      case Archetype.assassin:
+      case Archetype.marksman:
+      case Archetype.skirmisher:
+        score += (relic.totalAttack * 1.1) +
+            (relic.totalCritRate * 160.0) +
+            (relic.totalCritDamage * 90.0);
+      case Archetype.occultist:
+        score += (relic.totalAttack * 0.9) +
+            (relic.totalAoeDamage * 160.0) +
+            (relic.totalDebuffAccuracy * 140.0);
+    }
+    return score;
+  }
+
+  static double _setRoleAffinityBonus(RelicSetType setType, UnitEntity unit) {
+    if (unit.isCommander &&
+        (setType == RelicSetType.cinderforged || setType == RelicSetType.pyrebound)) {
+      return 80.0;
+    }
+    if (unit.archetype == Archetype.support && setType == RelicSetType.sanctified) {
+      return 80.0;
+    }
+    if (unit.archetype == Archetype.juggernaut &&
+        (setType == RelicSetType.ironclad || setType == RelicSetType.dreadnought)) {
+      return 80.0;
+    }
+    return 0.0;
+  }
+
+  /// Automatically equips the highest-scoring 4-slot loadout (stats + 2-pc/4-pc set synergies)
+  /// from [unit]'s existing gear and unequipped inventory (never stealing from other units).
+  AutoEquipResult autoEquipBestForUnit(UnitEntity unit) {
+    final pool = [
+      ...getRelicsForUnit(unit.id),
+      ...unequippedRelics,
+    ];
+
+    final List<List<RelicEntity?>> slotCandidates = [];
+    for (final slot in RelicSlotArmature.activeSlots) {
+      final matches = pool.where((r) => r.slot == slot).toList()
+        ..sort((a, b) {
+          final cmp = scoreRelicForUnit(b, unit).compareTo(scoreRelicForUnit(a, unit));
+          if (cmp != 0) return cmp;
+          return (b.equippedUnitId == unit.id ? 1 : 0)
+              .compareTo(a.equippedUnitId == unit.id ? 1 : 0);
+        });
+      if (matches.isEmpty) {
+        slotCandidates.add([null]);
+      } else {
+        slotCandidates.add(matches.take(3).map<RelicEntity?>((r) => r).toList());
+      }
+    }
+
+    double bestScore = -1.0;
+    List<RelicEntity> bestSelection = [];
+
+    for (final w in slotCandidates[0]) {
+      for (final a in slotCandidates[1]) {
+        for (final t in slotCandidates[2]) {
+          for (final s in slotCandidates[3]) {
+            final chosen = <RelicEntity>[?w, ?a, ?t, ?s];
+            double totalScore = 0.0;
+            final Map<RelicSetType, int> counts = {};
+            for (final r in chosen) {
+              totalScore += scoreRelicForUnit(r, unit);
+              counts[r.setType] = (counts[r.setType] ?? 0) + 1;
+            }
+            for (final entry in counts.entries) {
+              if (entry.value >= 2) {
+                totalScore += 110.0 + _setRoleAffinityBonus(entry.key, unit);
+              }
+              if (entry.value >= 4) {
+                totalScore += 150.0;
+              }
+            }
+            if (totalScore > bestScore) {
+              bestScore = totalScore;
+              bestSelection = chosen;
+            }
+          }
+        }
+      }
+    }
+
+    final bestIds = bestSelection.map((r) => r.id).toSet();
+    bool changed = false;
+    for (int i = 0; i < _relics.length; i++) {
+      final r = _relics[i];
+      if (r.equippedUnitId == unit.id && !bestIds.contains(r.id)) {
+        _relics[i] = r.copyWith(clearEquipped: true);
+        changed = true;
+      } else if (bestIds.contains(r.id) && r.equippedUnitId != unit.id) {
+        _relics[i] = r.copyWith(equippedUnitId: unit.id);
+        changed = true;
+      }
+    }
+    if (changed) {
+      notifyListeners();
+    }
+
+    final updatedRelics = getRelicsForUnit(unit.id);
+    final bonuses = calculateBonusesForRelics(updatedRelics);
+    return AutoEquipResult(
+      equippedCount: updatedRelics.length,
+      equippedRelics: updatedRelics,
+      activeSets: bonuses.activeSetBonuses,
+    );
   }
 
   /// Upgrades / Refines an existing relic (+1 to +10 per GDD §7.3).

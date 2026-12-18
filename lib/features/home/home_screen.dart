@@ -212,10 +212,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           else
             Image.asset(
               'assets/images/UI/Main Page HUD background with less people.png',
+              cacheWidth: 1600,
               fit: BoxFit.cover,
               alignment: Alignment.center,
               errorBuilder: (_, __, ___) => Image.asset(
                 'assets/images/UI/Main page HUD background.png',
+                cacheWidth: 1600,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(color: const Color(0xFF101018)),
               ),
@@ -606,9 +608,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 height: rh,
                 child: Image.asset(
                   'assets/images/sanctuary/sanctuary_citadel_ground.jpg',
+                  cacheWidth: 1600,
                   fit: BoxFit.fill,
                   errorBuilder: (_, __, ___) => Image.asset(
                     'assets/images/UI/frontier_outpost_haven.jpg',
+                    cacheWidth: 1600,
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -1202,6 +1206,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           imageAsset,
                           width: width,
                           height: height,
+                          cacheWidth: 512,
                           fit: BoxFit.contain,
                           alignment: Alignment.bottomCenter,
                         ),
@@ -1705,6 +1710,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
               child: Image.asset(
                 iconAsset,
+                cacheWidth: 256,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => Icon(Icons.shield, color: borderColor, size: 28),
               ),

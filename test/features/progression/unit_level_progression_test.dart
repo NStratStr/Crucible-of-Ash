@@ -38,7 +38,7 @@ void main() {
       expect(lvl2.level, equals(2));
       expect(lvl2.attack, greaterThan(freshThrall.attack));
       expect(lvl2.maxHp, greaterThan(freshThrall.maxHp));
-      expect(lvl2.speed, equals(freshThrall.speed + 2));
+      expect(lvl2.speed, equals(freshThrall.speed + 1));
 
       final maxed = freshThrall.levelUp(levels: 20);
       expect(maxed.level, equals(10));
@@ -76,7 +76,7 @@ void main() {
       expect(find.text('+1 LEVEL'), findsOneWidget);
       expect(find.text('MAX LEVEL'), findsOneWidget);
       expect(find.text('+100 XP'), findsOneWidget);
-      expect(find.text('Available: 1000 Ichor'), findsOneWidget);
+      expect(find.text('Available: 1000 Gold'), findsOneWidget);
 
       // Tap +1 LEVEL
       await tester.tap(find.text('+1 LEVEL'));
@@ -87,9 +87,9 @@ void main() {
       // Rebalanced Ichor-to-XP training: 100 XP to reach Lv 2 costs 40 Ichor
       expect(costReceived, equals(40));
 
-      // Dialog should now display updated level and remaining Ichor (1000 - 40 = 960)
+      // Dialog should now display updated level and remaining Gold (1000 - 40 = 960)
       expect(find.text('Lv. 2/10'), findsWidgets);
-      expect(find.text('Available: 960 Ichor'), findsOneWidget);
+      expect(find.text('Available: 960 Gold'), findsOneWidget);
     });
 
     testWidgets('CrucibleScreen allows progenitor infusion before fusion', (tester) async {

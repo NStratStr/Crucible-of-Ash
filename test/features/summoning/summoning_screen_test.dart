@@ -17,7 +17,7 @@ void main() {
       }
     });
 
-    test('Ashen Bloodline 1x pull costs 100 Ichor and yields Gen 1-3 thrall', () {
+    test('Ashen Bloodline 1x pull costs 250 Gold and yields Gen 1-3 thrall', () {
       final deterministicRng = Random(42);
       final result = SummoningService.performSummon(
         bannerType: SummonBannerType.ashenBloodline,
@@ -28,7 +28,7 @@ void main() {
       );
 
       expect(result.summonedUnits.length, 1);
-      expect(result.ichorSpent, 100);
+      expect(result.ichorSpent, 250);
       expect(result.sigilsSpent, 0);
       expect(result.summonedUnits.first.generation, isIn([1, 2, 3]));
       expect(result.summonedUnits.first.nativeTraitId, isNotEmpty);
@@ -56,13 +56,13 @@ void main() {
       final result = SummoningService.performSummon(
         bannerType: SummonBannerType.cryptCovenant,
         count: 5,
-        currentIchor: 1000,
+        currentIchor: 2000,
         currentSigils: 5,
         rng: deterministicRng,
       );
 
       expect(result.summonedUnits.length, 5);
-      expect(result.ichorSpent, 600); // 5 * 120 Ichor
+      expect(result.ichorSpent, 1500); // 5 * 300 Gold
     });
 
     test('Throws StateError on insufficient currency', () {
@@ -70,7 +70,7 @@ void main() {
         () => SummoningService.performSummon(
           bannerType: SummonBannerType.ashenBloodline,
           count: 1,
-          currentIchor: 50, // Needs 100
+          currentIchor: 50, // Needs 250
           currentSigils: 0,
         ),
         throwsA(isA<StateError>()),
@@ -109,15 +109,14 @@ void main() {
       expect(find.text('15'), findsOneWidget);
 
       // Verify Banners
-      expect(find.text('OUTSKIRTS REFUGEE INTAKE'), findsWidgets);
-      expect(find.text('CONSECRATED SANGUINE REVIVAL'), findsOneWidget);
-      expect(find.text('CATACOMB EXCAVATION'), findsOneWidget);
+      expect(find.text('RETINUE VANGUARD RECRUITMENT'), findsWidgets);
+      expect(find.text('ELITE SIGIL CONVOCATION'), findsOneWidget);
 
       // Verify Rates info icon
       await tester.tap(find.byIcon(Icons.info_outline));
       await tester.pumpAndSettle();
       expect(find.text('CONVOCATION PROBABILITIES'), findsOneWidget);
-      expect(find.text('OUTSKIRTS REFUGEE INTAKE'), findsWidgets);
+      expect(find.text('ASHEN BLOODLINE RITE'), findsOneWidget);
 
       // Dismiss dialog
       await tester.tap(find.text('DISMISS'));
@@ -129,7 +128,7 @@ void main() {
 
       expect(recordedResult, isNotNull);
       expect(recordedResult!.summonedUnits.length, 1);
-      expect(recordedResult!.ichorSpent, 100);
+      expect(recordedResult!.ichorSpent, 250);
 
       // Card reveal modal should be visible
       expect(find.text('CLAIM THRALL'), findsOneWidget);
@@ -153,8 +152,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Switch to Consecrated Covenant tab
-      await tester.tap(find.text('CONSECRATED SANGUINE REVIVAL'));
+      // Switch to Consecrated Sigil banner tab
+      await tester.tap(find.text('ELITE SIGIL CONVOCATION').first);
       await tester.pumpAndSettle();
 
       expect(find.text('9 Bloodline Sigils'), findsOneWidget);
@@ -190,22 +189,24 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      await tester.pumpWidget(const AshenCrucibleApp());
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(const AshenCrucibleApp(enableAutoBattle: false));
+      await tester.pump(const Duration(milliseconds: 250));
 
-      // Open Citadel War Room (Home) from Campaign Map AppBar
-      final homeBtn = find.byTooltip('Citadel War Room (Home)');
-      if (homeBtn.evaluate().isNotEmpty) {
-        await tester.tap(homeBtn);
-        await tester.pumpAndSettle();
-      }
+      // Navigate to Sanctuary tab in bottom navigation
+      await tester.tap(find.text('Sanctuary').last);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Switch to War Room card view to expose Summoning Altar card cleanly
+      expect(find.text('WAR ROOM'), findsOneWidget);
+      await tester.tap(find.text('WAR ROOM'));
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Verify Summoning Altar card is present on Home Screen
       expect(find.text('SUMMONING ALTAR'), findsOneWidget);
 
       // Tap Summoning Altar card
       await tester.tap(find.text('SUMMONING ALTAR'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Verify Summoning screen modal opened
       expect(find.text('THE HOSPICE INTAKE GATES'), findsOneWidget);

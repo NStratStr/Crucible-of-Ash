@@ -589,7 +589,57 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
               ),
             ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+
+          // Armory QoL Bar (Smart Auto-Equip & Batch Salvage)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _handleAutoEquip(selectedUnit),
+                    icon: const Icon(Icons.auto_fix_high, size: 13),
+                    label: Text(
+                      'AUTO-EQUIP (${selectedUnit.name.split(" ").last.toUpperCase()})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF80CBC4),
+                      side: const BorderSide(color: Color(0xFF26A69A), width: 1.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _showBatchSalvageDialog,
+                    icon: const Icon(Icons.recycling, size: 13),
+                    label: Text(
+                      'BATCH SALVAGE (${widget.relicService.unequippedRelics.where((r) => RelicSlotArmature.activeSlots.contains(r.slot)).length})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFFF8A80),
+                      side: BorderSide(color: const Color(0xFFEF5350).withValues(alpha: 0.75), width: 1.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 6),
 
           // Slot Filter Bar
           SingleChildScrollView(
@@ -712,6 +762,214 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
       SnackBar(
         content: Text('Refined to ${upgraded.displayName}! Attributes enhanced by +20%.$milestoneMsg'),
         backgroundColor: upgraded.rarityColor,
+      ),
+    );
+  }
+
+  void _handleAutoEquip(UnitEntity unit) {
+    final beforeIds = widget.relicService.getRelicsForUnit(unit.id).map((r) => r.id).toSet();
+    final result = widget.relicService.autoEquipBestForUnit(unit);
+    final afterIds = result.equippedRelics.map((r) => r.id).toSet();
+    final bool changed = beforeIds.length != afterIds.length || !beforeIds.containsAll(afterIds);
+    GlobalAudioService().playSfx('sfx_equip', volumeMultiplier: 0.60);
+
+    final String setLabel = result.activeSets.isEmpty
+        ? 'Stats prioritized'
+        : 'Sets: ${result.activeSets.map(RelicEntity.setName).join(", ")}';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          changed
+              ? 'Auto-Equipped ${result.equippedCount}/4 slots on ${unit.name} ($setLabel).'
+              : 'Optimal loadout already equipped on ${unit.name}.',
+        ),
+        backgroundColor: const Color(0xFF1B5E20),
+      ),
+    );
+  }
+
+  void _salvageSingleRelic(RelicEntity relic) {
+    final result = widget.relicService.salvageRelic(relic.id);
+    if (result.salvagedCount == 0) return;
+    widget.onIchorChanged?.call(widget.totalIchor + result.goldYield);
+    widget.onOreChanged?.call(widget.cursedOre + result.oreYield);
+    GlobalAudioService().playSfx('sfx_shatter.wav', volumeMultiplier: 0.65);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Salvaged ${relic.displayName}: +${result.goldYield} Gold • +${result.oreYield} Cursed Ore.'),
+        backgroundColor: const Color(0xFF4E342E),
+      ),
+    );
+  }
+
+  void _showBatchSalvageDialog() {
+    final unequippedActive = widget.relicService.unequippedRelics
+        .where((r) => RelicSlotArmature.activeSlots.contains(r.slot))
+        .toList();
+    final bool hasCommon = unequippedActive.any((r) => r.rarity == RelicRarity.common && r.upgradeLevel == 0);
+    final Set<RelicRarity> selectedRarities = {
+      hasCommon ? RelicRarity.common : RelicRarity.rare,
+    };
+    bool excludeRefined = true;
+    final bool hasActiveFilter = _slotFilter != null || _setTypeFilter != null;
+    bool applyCurrentFilter = false;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final matches = widget.relicService.previewBatchSalvage(
+            rarities: selectedRarities,
+            slotFilter: applyCurrentFilter ? _slotFilter : null,
+            setTypeFilter: applyCurrentFilter ? _setTypeFilter : null,
+            excludeRefined: excludeRefined,
+          );
+          int previewGold = 0;
+          int previewOre = 0;
+          for (final r in matches) {
+            final val = RelicService.previewSalvageValue(r);
+            previewGold += val.gold;
+            previewOre += val.ore;
+          }
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF16131F),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: Color(0xFFEF5350), width: 1.3),
+            ),
+            title: const Row(
+              children: [
+                Icon(Icons.recycling, color: Color(0xFFFF8A80), size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'BATCH SALVAGE ARMORY',
+                  style: TextStyle(color: Color(0xFFFF8A80), fontSize: 13.5, fontWeight: FontWeight.w900, letterSpacing: 1.0),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Dismantle unequipped relics into Gold and Cursed Ore:',
+                    style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final rarity in [RelicRarity.common, RelicRarity.rare, RelicRarity.epic])
+                        FilterChip(
+                          label: Text(
+                            rarity.name.toUpperCase(),
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                          selected: selectedRarities.contains(rarity),
+                          selectedColor: const Color(0xFFB3261E).withValues(alpha: 0.45),
+                          backgroundColor: const Color(0xFF1E1E28),
+                          labelStyle: TextStyle(
+                            color: selectedRarities.contains(rarity) ? Colors.white : Colors.white70,
+                          ),
+                          onSelected: (checked) {
+                            setDialogState(() {
+                              if (checked) {
+                                selectedRarities.add(rarity);
+                              } else {
+                                selectedRarities.remove(rarity);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: excludeRefined,
+                    activeColor: const Color(0xFF69F0AE),
+                    title: const Text(
+                      'Protect Refined (+1+) Relics',
+                      style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                    onChanged: (val) => setDialogState(() => excludeRefined = val ?? true),
+                  ),
+                  if (hasActiveFilter)
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: applyCurrentFilter,
+                      activeColor: const Color(0xFF00E5FF),
+                      title: const Text(
+                        'Current Slot/Set Filter Only',
+                        style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                      ),
+                      onChanged: (val) => setDialogState(() => applyCurrentFilter = val ?? false),
+                    ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E0C15),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Text(
+                      '${matches.length} Relics → +$previewGold Gold • +$previewOre Cursed Ore',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFFFFD54F),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('CANCEL', style: TextStyle(color: Colors.white54)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: matches.isNotEmpty ? const Color(0xFFC62828) : Colors.grey.shade800,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: matches.isEmpty
+                    ? null
+                    : () {
+                        final res = widget.relicService.batchSalvageUnequipped(
+                          rarities: selectedRarities,
+                          slotFilter: applyCurrentFilter ? _slotFilter : null,
+                          setTypeFilter: applyCurrentFilter ? _setTypeFilter : null,
+                          excludeRefined: excludeRefined,
+                        );
+                        Navigator.of(dialogCtx).pop();
+                        if (res.salvagedCount > 0) {
+                          widget.onIchorChanged?.call(widget.totalIchor + res.goldYield);
+                          widget.onOreChanged?.call(widget.cursedOre + res.oreYield);
+                          GlobalAudioService().playSfx('sfx_shatter.wav', volumeMultiplier: 0.70);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Batch Salvaged ${res.salvagedCount} Relics: +${res.goldYield} Gold • +${res.oreYield} Cursed Ore.'),
+                              backgroundColor: const Color(0xFF4E342E),
+                            ),
+                          );
+                        }
+                      },
+                child: Text('SALVAGE ${matches.length} RELICS'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1072,6 +1330,25 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                   ),
                 ),
               ],
+              const SizedBox(height: 4),
+              Builder(builder: (_) {
+                final val = RelicService.previewSalvageValue(relic);
+                return OutlinedButton(
+                  onPressed: () => _salvageSingleRelic(relic),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: const Color(0xFFEF5350).withValues(alpha: 0.7), width: 0.9),
+                    foregroundColor: const Color(0xFFFF8A80),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                  child: Text(
+                    'SALVAGE (+${val.gold}G/+${val.ore}O)',
+                    style: const TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold),
+                  ),
+                );
+              }),
             ],
           ),
         ],

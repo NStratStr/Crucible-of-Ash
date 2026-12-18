@@ -535,7 +535,6 @@ class GeneralCommandService extends ChangeNotifier {
       case GeneralType.valeria:
       case GeneralType.vladislav:
       case GeneralType.malakor:
-      default:
         return 3;
     }
   }
@@ -777,7 +776,6 @@ class GeneralCommandService extends ChangeNotifier {
           GeneralProfile.bloodBoilOrder,
         ]; // Exactly 20 cards
       case GeneralType.vladislav:
-      default:
         return [
           GeneralProfile.getByType(GeneralType.vladislav).orders.firstWhere((o) => o.id == 'siphon_vitality'),
           GeneralProfile.getByType(GeneralType.vladislav).orders.firstWhere((o) => o.id == 'siphon_vitality'),

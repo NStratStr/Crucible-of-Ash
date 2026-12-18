@@ -2296,7 +2296,17 @@ class _UnitStatusAuraPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _UnitStatusAuraPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _UnitStatusAuraPainter oldDelegate) {
+    return oldDelegate.timestampMs != timestampMs ||
+        oldDelegate.isStunned != isStunned ||
+        oldDelegate.isStaggered != isStaggered ||
+        oldDelegate.isFrozen != isFrozen ||
+        oldDelegate.isBurning != isBurning ||
+        oldDelegate.isPoisoned != isPoisoned ||
+        oldDelegate.isBleeding != isBleeding ||
+        oldDelegate.isVulnerable != isVulnerable ||
+        oldDelegate.isHasted != isHasted;
+  }
 }
 
 /// Hand-inked dark-iron gothic seal painter replacing generic glowing magic circles.

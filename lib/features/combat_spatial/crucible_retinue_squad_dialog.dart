@@ -314,7 +314,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
                     title: '🔒 SLOT 3 LOCKED (HOSPICE T2)',
                     unitName: 'LOCKED (2/2 CAP)',
                     roleText: 'LOCKED',
-                    assetPath: companion2?.customAvatarAsset ?? 'assets/images/iron_arbalest.png',
+                    assetPath: companion2?.effectiveAvatarAsset ?? 'assets/images/marksman_base.png',
                     passiveText: 'Upgrade The Hospice to Tier II in Sanctuary Town (or clear Ch. 1) to unlock.',
                     isSelectedSlot: false,
                     isCommander: false,
@@ -327,7 +327,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
                   title: 'SLOT 3 • RETINUE COMPANION B',
                   unitName: companion2?.name ?? 'EMPTY SLOT',
                   roleText: p2 != null ? p2.friendlyArchetypeLabel.toUpperCase() : 'SELECT BELOW',
-                  assetPath: companion2?.customAvatarAsset ?? 'assets/images/grave_duelist.png',
+                  assetPath: companion2?.effectiveAvatarAsset ?? 'assets/images/grave_duelist.png',
                   passiveText: p2 != null
                       ? '🛡️ ${p2.retinuePassiveName} (${p2.retinuePassiveSummary}) • ★ ${p2.signatureSkillName}'
                       : 'Tap a companion below to assign.',
@@ -479,19 +479,27 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
         children: [
           Row(
             children: [
-              Text(
-                'AVAILABLE ARCHETYPE MINIONS (TAP TO ASSIGN TO SLOT $_selectedCompanionSlot):',
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFFFFD54F),
-                  letterSpacing: 0.8,
+              Expanded(
+                child: Text(
+                  'AVAILABLE ARCHETYPE MINIONS (TAP TO ASSIGN TO SLOT $_selectedCompanionSlot):',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFFFD54F),
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                'Currently editing: Retinue Companion Slot $_selectedCompanionSlot',
-                style: const TextStyle(fontSize: 8.5, color: Color(0xFF00E5FF), fontWeight: FontWeight.bold),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Currently editing: Retinue Companion Slot $_selectedCompanionSlot',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 8.5, color: Color(0xFF00E5FF), fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),

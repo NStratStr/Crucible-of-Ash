@@ -220,5 +220,9 @@ class _LivingAtmosphereParticlePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LivingAtmosphereParticlePainter oldDelegate) => true;
+  bool shouldRepaint(covariant _LivingAtmosphereParticlePainter oldDelegate) {
+    return oldDelegate.time != time ||
+        oldDelegate.particleColor != particleColor ||
+        oldDelegate.particles != particles;
+  }
 }

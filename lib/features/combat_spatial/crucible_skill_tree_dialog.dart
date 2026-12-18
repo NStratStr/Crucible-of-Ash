@@ -897,6 +897,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                     CrucibleSkillTreeState.portraitAssetFor(cls, state.activeGender),
                     width: 17,
                     height: 17,
+                    cacheWidth: 512,
                     fit: BoxFit.cover,
                     alignment: const Alignment(0, -0.75),
                     errorBuilder: (_, _, _) => Icon(Icons.person, size: 12, color: col),
@@ -1038,6 +1039,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
           skill.iconAsset!,
           width: size,
           height: size,
+          cacheWidth: 256,
           fit: BoxFit.contain,
           errorBuilder: (_, _, _) => Icon(
             isLocked ? Icons.lock_outline : skill.icon,
@@ -1867,7 +1869,13 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
           if (iconAsset != null)
             Opacity(
               opacity: isActive ? 1.0 : 0.45,
-              child: Image.asset(iconAsset, width: compact ? 26 : 34, height: compact ? 26 : 34, fit: BoxFit.contain),
+              child: Image.asset(
+                iconAsset,
+                width: compact ? 26 : 34,
+                height: compact ? 26 : 34,
+                cacheWidth: 256,
+                fit: BoxFit.contain,
+              ),
             )
           else
             Icon(icon, color: isActive ? color : Colors.white38, size: compact ? 18 : 22),
@@ -2265,6 +2273,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                     engine.skillTreeState.activePortraitAsset,
                     width: 44,
                     height: 44,
+                    cacheWidth: 512,
                     fit: BoxFit.cover,
                     alignment: const Alignment(0, -0.75),
                     errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Color(0xFFFF6D00), size: 30),
@@ -2372,6 +2381,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                   minion.assetPath,
                   width: 38,
                   height: 38,
+                  cacheWidth: 512,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white, size: 26),
                 ),
@@ -2562,6 +2572,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                     isCommander ? widget.engine.skillTreeState.activePortraitAsset : preview!.assetPath,
                     width: 38,
                     height: 38,
+                    cacheWidth: 512,
                     fit: BoxFit.cover,
                     alignment: isCommander ? const Alignment(0, -0.75) : Alignment.center,
                     errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Colors.white70, size: 24),
@@ -2733,6 +2744,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                             preview.assetPath,
                             width: 40,
                             height: 40,
+                            cacheWidth: 512,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white70, size: 26),
                           ),

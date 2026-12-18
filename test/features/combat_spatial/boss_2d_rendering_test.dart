@@ -46,7 +46,7 @@ void main() {
                   if (unit.id == 'gorgoroth_boss') {
                     miniatureBuildCount++;
                     builtUnitIds.add(unit.id);
-                    return Container(
+                    return SizedBox(
                       key: const Key('gorgoroth_single_miniature'),
                       width: 200,
                       height: 140,

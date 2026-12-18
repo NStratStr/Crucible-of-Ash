@@ -3,7 +3,6 @@ import 'package:ashen_crucible/features/combat/initiative_tick_manager.dart';
 import 'package:ashen_crucible/features/generals/general_command_service.dart';
 import 'package:ashen_crucible/shared/data/starter_brigades.dart';
 import 'package:ashen_crucible/shared/models/skill_entity.dart';
-import 'package:ashen_crucible/shared/models/unit_entity.dart';
 
 void main() {
   group('Lord Vladislav 6-Card Grimoire & Hand Management Tests (GDD v2.6 Sec 5 & 14.1)', () {

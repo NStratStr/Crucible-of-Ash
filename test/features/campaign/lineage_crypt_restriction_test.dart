@@ -2,20 +2,64 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ashen_crucible/core/combat_math.dart';
 import 'package:ashen_crucible/features/campaign/endgame_gauntlet_dialog.dart';
-import 'package:ashen_crucible/shared/data/starter_brigades.dart';
 import 'package:ashen_crucible/shared/models/unit_entity.dart';
 
 void main() {
   group('Lineage Crypt Squad Restriction Tests', () {
     testWidgets('Lineage Crypt Den of Fangs displays restriction status', (WidgetTester tester) async {
-      final validSquad = StarterBrigades.createPlayerSquad(); // Contains War-Hound and Gargoyle Skirmisher (2+ beasts/skirmishers)
+      tester.view.physicalSize = const Size(1000, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      const validSquad = [
+        UnitEntity(
+          id: 'beast_1',
+          speciesId: 'feral_hound',
+          name: 'Feral Warhound',
+          generation: 1,
+          archetype: Archetype.skirmisher,
+          slot: FormationSlot.front1,
+          level: 10,
+          maxLevel: 10,
+          currentHp: 600,
+          maxHp: 600,
+          attack: 120,
+          defense: 80,
+          speed: 120,
+          nativeTraitId: 'pack_instinct',
+          lineageAncestors: [],
+        ),
+        UnitEntity(
+          id: 'beast_2',
+          speciesId: 'grave_duelist',
+          name: 'Grave Duelist',
+          generation: 1,
+          archetype: Archetype.skirmisher,
+          slot: FormationSlot.front2,
+          level: 10,
+          maxLevel: 10,
+          currentHp: 520,
+          maxHp: 520,
+          attack: 135,
+          defense: 60,
+          speed: 130,
+          nativeTraitId: 'rend_flesh',
+          lineageAncestors: [],
+        ),
+      ];
 
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: Builder(
               builder: (ctx) => ElevatedButton(
-                onPressed: () => EndgameGauntletDialog.show(ctx, activeSquad: validSquad),
+                onPressed: () => EndgameGauntletDialog.show(
+                  ctx,
+                  activeSquad: validSquad,
+                  sculptorLevel: 12,
+                  completedStages: 10,
+                  maxUnlockedChapter: 3,
+                ),
                 child: const Text('OPEN'),
               ),
             ),
@@ -24,6 +68,9 @@ void main() {
       );
 
       await tester.tap(find.text('OPEN'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('LINEAGE CRYPT: DEN OF FANGS'));
       await tester.pumpAndSettle();
 
       expect(find.text('LINEAGE CRYPT: DEN OF FANGS'), findsOneWidget);
@@ -61,7 +108,13 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (ctx) => ElevatedButton(
-                onPressed: () => EndgameGauntletDialog.show(ctx, activeSquad: restrictedSquad),
+                onPressed: () => EndgameGauntletDialog.show(
+                  ctx,
+                  activeSquad: restrictedSquad,
+                  sculptorLevel: 12,
+                  completedStages: 10,
+                  maxUnlockedChapter: 3,
+                ),
                 child: const Text('OPEN'),
               ),
             ),
@@ -70,6 +123,9 @@ void main() {
       );
 
       await tester.tap(find.text('OPEN'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('LINEAGE SEALED'));
       await tester.pumpAndSettle();
 
       // Verify restriction warning badge appears
@@ -116,7 +172,13 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (ctx) => ElevatedButton(
-                onPressed: () => EndgameGauntletDialog.show(ctx, activeSquad: restrictedSquad),
+                onPressed: () => EndgameGauntletDialog.show(
+                  ctx,
+                  activeSquad: restrictedSquad,
+                  sculptorLevel: 12,
+                  completedStages: 10,
+                  maxUnlockedChapter: 3,
+                ),
                 child: const Text('OPEN'),
               ),
             ),

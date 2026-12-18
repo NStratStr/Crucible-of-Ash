@@ -161,7 +161,7 @@ void main() {
         turnMeter: 100.0,
         nativeTraitId: 'rend_flesh',
       );
-      final foe = assassinFoe.copyWith(currentHp: 1000, turnMeter: 0.0);
+      final foe = assassinFoe.copyWith(currentHp: 1000, resist: 0, turnMeter: 0.0);
 
       tickManager = InitiativeTickManager(
         initialAllies: [rendHero],
@@ -169,7 +169,10 @@ void main() {
       );
       tickManager.advanceTick();
 
-      combatService = CombatResolutionService(tickManager: tickManager);
+      combatService = CombatResolutionService(
+        tickManager: tickManager,
+        rng: Random(42),
+      );
 
       final result = combatService.executeBasicAttack(
         targetUnitId: 'enemy_assassin',

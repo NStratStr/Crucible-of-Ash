@@ -1136,3 +1136,55 @@ class CombatUnitState {
     return false;
   }
 }
+
+/// Per-unit post-battle telemetry breakdown (Damage, Healing, Shielding & Cinder).
+class CombatUnitPerformance {
+  final String unitId;
+  final String unitName;
+  final int damageDealt;
+  final int damageTaken;
+  final int healingDone;
+  final int shieldingDone;
+  final int cinderGenerated;
+  final int hpRemaining;
+  final int maxHp;
+  final bool isCommander;
+
+  const CombatUnitPerformance({
+    required this.unitId,
+    required this.unitName,
+    required this.damageDealt,
+    required this.damageTaken,
+    required this.healingDone,
+    required this.shieldingDone,
+    required this.cinderGenerated,
+    required this.hpRemaining,
+    required this.maxHp,
+    required this.isCommander,
+  });
+
+  int get supportTotal => healingDone + shieldingDone;
+}
+
+/// Aggregated post-battle summary passed from SpatialBattleScreen to AppShell victory modal.
+class BattlePerformanceSummary {
+  final int totalDamageDealt;
+  final int totalDamageTaken;
+  final int totalHealingDone;
+  final int totalShieldingDone;
+  final int totalCinderGenerated;
+  final double durationSeconds;
+  final int casualties;
+  final List<CombatUnitPerformance> unitStats;
+
+  const BattlePerformanceSummary({
+    required this.totalDamageDealt,
+    required this.totalDamageTaken,
+    required this.totalHealingDone,
+    required this.totalShieldingDone,
+    required this.totalCinderGenerated,
+    required this.durationSeconds,
+    required this.casualties,
+    required this.unitStats,
+  });
+}

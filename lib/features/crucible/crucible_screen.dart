@@ -233,21 +233,6 @@ class _CrucibleScreenState extends State<CrucibleScreen>
     setState(() => _isPerformingRitual = true);
     await _shakeController.forward(from: 0.0);
 
-    final nextGen = (max(_progenitorA!.generation, _progenitorB!.generation) + 1).clamp(1, 6);
-    final isHoundLineage = _progenitorA!.speciesId.contains('hound') || _progenitorA!.speciesId.contains('cerberus');
-    final String childName = nextGen >= 6
-        ? (isHoundLineage ? 'Apex Sovereign Cerberus Prime' : '${_progenitorA!.name.replaceAll(RegExp(r" G\d+.*| Pureblood.*"), "")} Apex Sovereign')
-        : (nextGen == 5
-            ? (isHoundLineage ? 'Ascended Cerberus Sovereign' : '${_progenitorA!.name.replaceAll(RegExp(r" G\d+.*| Pureblood.*"), "")} Ascended Sovereign')
-            : (nextGen == 4
-                ? (isHoundLineage ? 'Pureblood Cerberus Sovereign' : '${_progenitorA!.name.replaceAll(RegExp(r" G\d+.*"), "")} Pureblood Sovereign')
-                : (isHoundLineage
-                    ? 'Cerberus Progenitor G$nextGen'
-                    : '${_progenitorA!.name.replaceAll(RegExp(r" G\d+.*"), "")} Descendant G$nextGen')));
-    final String childSpeciesId = isHoundLineage
-        ? 'cerberus_hound'
-        : _progenitorA!.speciesId;
-
     // Ascend Progenitor A in-place by distilling Progenitor B:
     // Keeps Progenitor A's ID, level, name, and equipped relics while promoting Generation & grafting trait.
     final UnitEntity child = CrucibleService.ascendInPlace(

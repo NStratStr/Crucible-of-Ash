@@ -54,13 +54,13 @@ void main() {
       );
 
       // Tap on the boss node badge
-      await tester.tap(find.text('Gorgoroth the Flayed'));
+      await tester.tap(find.text('Gorgoroth, Sovereign of the Pyre'));
       await tester.pumpAndSettle();
 
       // Verify World Titan Presentation Card elements
       expect(find.text('WORLD TITAN'), findsOneWidget);
       expect(find.text('PUREBLOOD ASCENSION GATEWAY'), findsOneWidget);
-      expect(find.text('GORGOROTH THE FLAYED'), findsOneWidget);
+      expect(find.text('GORGOROTH, SOVEREIGN OF THE PYRE'), findsOneWidget);
       expect(find.text('+2 SIGIL'), findsOneWidget);
     });
   });

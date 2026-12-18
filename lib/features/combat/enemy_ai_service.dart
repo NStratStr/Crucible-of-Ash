@@ -1,4 +1,3 @@
-import 'dart:math';
 import '../../core/combat_math.dart';
 import '../../shared/models/skill_entity.dart';
 import '../../shared/models/unit_entity.dart';
@@ -10,14 +9,12 @@ class EnemyAiService {
   final InitiativeTickManager tickManager;
   final CombatResolutionService combatService;
   final GeneralCommandService commandService;
-  final Random _rng;
 
   EnemyAiService({
     required this.tickManager,
     required this.combatService,
     required this.commandService,
-    Random? rng,
-  }) : _rng = rng ?? Random();
+  });
 
   /// Checks if the current active unit is an enemy awaiting action
   bool get isEnemyTurn {
@@ -103,14 +100,10 @@ class EnemyAiService {
     if (bypassesFrontline) {
       final arcanumAllies = livingAllies.where((u) => u.isArcanum).toList();
       if (arcanumAllies.isNotEmpty) {
-        if (actingUnit != null) {
-          return _resolveDeterministicColumnTarget(
-            livingOpponents: arcanumAllies,
-            actorCol: actingUnit.columnIndex,
-          );
-        }
-        arcanumAllies.sort((a, b) => a.ehp.compareTo(b.ehp));
-        return arcanumAllies.first;
+        return _resolveDeterministicColumnTarget(
+          livingOpponents: arcanumAllies,
+          actorCol: actingUnit.columnIndex,
+        );
       }
     }
 
@@ -181,14 +174,10 @@ class EnemyAiService {
     if (bypassesFrontline) {
       final arcanumEnemies = livingEnemies.where((u) => u.isArcanum).toList();
       if (arcanumEnemies.isNotEmpty) {
-        if (actingUnit != null) {
-          return _resolveDeterministicColumnTarget(
-            livingOpponents: arcanumEnemies,
-            actorCol: actingUnit.columnIndex,
-          );
-        }
-        arcanumEnemies.sort((a, b) => a.ehp.compareTo(b.ehp));
-        return arcanumEnemies.first;
+        return _resolveDeterministicColumnTarget(
+          livingOpponents: arcanumEnemies,
+          actorCol: actingUnit.columnIndex,
+        );
       }
     }
 

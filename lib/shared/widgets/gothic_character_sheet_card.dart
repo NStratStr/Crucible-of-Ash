@@ -329,36 +329,32 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
         child: Stack(
           alignment: Alignment.topCenter,
           children: [
-            // 1. High-fidelity Iron/Obsidian Gothic Border Frame (with crisp styled fallback)
+            // 1. High-fidelity Iron/Obsidian Gothic Border Frame
             Positioned.fill(
-              child: Image.asset(
-                'assets/images/UI/character_sheet_front_${_getFactionKey()}.png',
-                fit: BoxFit.fill,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF1E1A28),
-                        Color(0xFF11121C),
-                        Color(0xFF0A0B10),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
-                      width: 2.0,
-                    ),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFF1E1A28),
+                      Color(0xFF11121C),
+                      Color(0xFF0A0B10),
+                    ],
                   ),
-                  child: Container(
-                    margin: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: factionColor.withValues(alpha: 0.30),
-                        width: 1.0,
-                      ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                    width: 2.0,
+                  ),
+                ),
+                child: Container(
+                  margin: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: factionColor.withValues(alpha: 0.30),
+                      width: 1.0,
                     ),
                   ),
                 ),
@@ -509,10 +505,12 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
                       ),
                       child: Image.asset(
                         unit.effectiveAvatarAsset,
+                        cacheWidth: 512,
                         fit: BoxFit.contain,
                         alignment: Alignment.bottomCenter,
                         errorBuilder: (_, _, _) => Image.asset(
                           _fallbackAvatarAssetForUnit(unit),
+                          cacheWidth: 512,
                           fit: BoxFit.contain,
                           alignment: Alignment.bottomCenter,
                           errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white38, size: 64),
@@ -895,25 +893,21 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
           children: [
             // 1. High-fidelity Iron Backing Frame
             Positioned.fill(
-              child: Image.asset(
-                'assets/images/UI/character_sheet_back_${_getFactionKey()}.png',
-                fit: BoxFit.fill,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF1E1A28),
-                        Color(0xFF11121C),
-                        Color(0xFF0A0B10),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
-                      width: 2.0,
-                    ),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFF1E1A28),
+                      Color(0xFF11121C),
+                      Color(0xFF0A0B10),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                    width: 2.0,
                   ),
                 ),
               ),

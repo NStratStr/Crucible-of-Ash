@@ -372,6 +372,8 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
             children: [
               if (widget.currentChapter > 1 && widget.onChapterChanged != null)
                 IconButton(
+                  key: const ValueKey('prev_chapter_button'),
+                  tooltip: 'Previous Chapter',
                   icon: Icon(Icons.chevron_left, size: 18, color: theme.secondaryColor),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
@@ -419,6 +421,8 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
               ),
               if (widget.currentChapter < widget.maxUnlockedChapter && widget.onChapterChanged != null)
                 IconButton(
+                  key: const ValueKey('next_chapter_button'),
+                  tooltip: 'Next Chapter',
                   icon: Icon(Icons.chevron_right, size: 18, color: theme.secondaryColor),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
@@ -683,6 +687,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                         opacity: 0.32,
                         child: Image.asset(
                           theme.backgroundAsset,
+                          cacheWidth: 768,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                         ),
@@ -807,6 +812,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
             opacity: 0.38,
             child: Image.asset(
               'assets/images/realm_overworld_map.jpg',
+              cacheWidth: 768,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0F0F16)),
             ),
@@ -1182,6 +1188,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                       width: double.infinity,
                       child: Image.asset(
                         stage.thumbnailAsset,
+                        cacheWidth: 768,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1E1E28)),
                       ),
@@ -2039,6 +2046,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                           opacity: canTap ? 0.95 : 0.45,
                           child: Image.asset(
                             node.customThumbnailAsset!,
+                            cacheWidth: 768,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Icon(
                               icon,
@@ -2238,6 +2246,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                             Positioned.fill(
                               child: Image.asset(
                                 _bossImageForChapter(widget.currentChapter),
+                                cacheWidth: 768,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1B1B22)),
                               ),
@@ -2314,6 +2323,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                           children: [
                             Image.asset(
                               node.customThumbnailAsset!,
+                              cacheWidth: 768,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                             ),

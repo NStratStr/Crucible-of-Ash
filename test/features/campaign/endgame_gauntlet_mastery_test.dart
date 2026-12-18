@@ -16,6 +16,9 @@ void main() {
                     EndgameTrialType.worldTitan,
                     EndgameTrialType.abyssalDescent,
                   },
+                  sculptorLevel: 12,
+                  completedStages: 10,
+                  maxUnlockedChapter: 3,
                 ),
                 child: const Text('OPEN GAUNTLET'),
               ),
@@ -47,6 +50,9 @@ void main() {
                   final res = await EndgameGauntletDialog.show(
                     ctx,
                     clearedTrials: {EndgameTrialType.worldTitan},
+                    sculptorLevel: 12,
+                    completedStages: 10,
+                    maxUnlockedChapter: 3,
                   );
                   selected = res?.type;
                 },

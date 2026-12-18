@@ -236,26 +236,33 @@ class SpatialCombatEngine extends ChangeNotifier {
     lowestAlly.hp = min(lowestAlly.maxHp, lowestAlly.hp + healAmt);
     final int restored = lowestAlly.hp - beforeHp;
     if (restored > 0) {
-      totalHealingDone += restored;
+      _recordUnitHealing(caster.id, restored);
       addLog('  ✨ [SANCTIFIED CENSER] ${caster.name} mends ${lowestAlly.name} for +$restored HP (${lowestAlly.hp}/${lowestAlly.maxHp}).');
     } else {
       lowestAlly.aegisShield += 12;
       lowestAlly.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+      _recordUnitShielding(caster.id, 12);
     }
   }
 
   void _triggerFontOfRebirth(int cindersSpent) {
     if (!skillTreeState.isFontOfRebirthActive || cindersSpent <= 0) return;
+    final String sculptorId = _primarySculptorId;
     for (final ally in playerUnits.where((u) => u.isAlive)) {
       final healAmt = max(20, (ally.maxHp * 0.12).round());
       final missingHp = ally.maxHp - ally.hp;
       if (healAmt <= missingHp) {
         ally.hp += healAmt;
+        _recordUnitHealing(sculptorId, healAmt);
       } else {
+        if (missingHp > 0) {
+          _recordUnitHealing(sculptorId, missingHp);
+        }
         ally.hp = ally.maxHp;
         final overheal = healAmt - missingHp;
         ally.aegisShield += overheal;
         ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitShielding(sculptorId, overheal);
       }
     }
     addLog('✨ [FONT OF REBIRTH] Holy ash radiates! Squad healed for 12% Max HP (Overheal -> Aegis Shield)!');
@@ -265,7 +272,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (!skillTreeState.isSeismicCataclysmActive || enemiesHit < 3) return;
     final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
     if (sculptor != null) {
-      sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 20);
+      _grantSculptorCinders(sculptor, 20);
       sculptor.currentAp = min(10000, sculptor.currentAp + 2000);
       addLog('🌋 [SEISMIC CATACLYSM] $enemiesHit foes blasted! Ash Sculptor refunds +20 Cinders & +2,000 AP tempo!');
     }
@@ -547,9 +554,78 @@ class SpatialCombatEngine extends ChangeNotifier {
   // Combat Statistics & Performance Tracking
   final Map<String, int> unitDamageDealt = {};
   final Map<String, int> unitDamageTaken = {};
+  final Map<String, int> unitHealingDone = {};
+  final Map<String, int> unitShieldingDone = {};
+  final Map<String, int> unitCinderGenerated = {};
   int totalDamageDealt = 0;
   int totalDamageTaken = 0;
   int totalHealingDone = 0;
+  int totalShieldingDone = 0;
+  int totalCinderGenerated = 0;
+
+  String get _primarySculptorId =>
+      playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull?.id ?? 'ash_sculptor';
+
+  void _recordUnitHealing(String sourceUnitId, int amount) {
+    if (amount <= 0) return;
+    totalHealingDone += amount;
+    unitHealingDone[sourceUnitId] = (unitHealingDone[sourceUnitId] ?? 0) + amount;
+  }
+
+  void _recordUnitShielding(String sourceUnitId, int amount) {
+    if (amount <= 0) return;
+    totalShieldingDone += amount;
+    unitShieldingDone[sourceUnitId] = (unitShieldingDone[sourceUnitId] ?? 0) + amount;
+  }
+
+  void _grantSculptorCinders(CombatUnitState sculptor, int amount, {String? sourceUnitId}) {
+    sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + amount);
+    if (amount <= 0) return;
+    totalCinderGenerated += amount;
+    final String key = sourceUnitId ?? sculptor.id;
+    unitCinderGenerated[key] = (unitCinderGenerated[key] ?? 0) + amount;
+  }
+
+  BattlePerformanceSummary buildPerformanceSummary() {
+    final sortedUnits = List<CombatUnitState>.from(playerUnits)
+      ..sort((a, b) {
+        if (a.isAshSculptor != b.isAshSculptor) {
+          return a.isAshSculptor ? -1 : 1;
+        }
+        final int scoreA = (unitDamageDealt[a.id] ?? 0) +
+            (unitHealingDone[a.id] ?? 0) +
+            (unitShieldingDone[a.id] ?? 0);
+        final int scoreB = (unitDamageDealt[b.id] ?? 0) +
+            (unitHealingDone[b.id] ?? 0) +
+            (unitShieldingDone[b.id] ?? 0);
+        return scoreB.compareTo(scoreA);
+      });
+    return BattlePerformanceSummary(
+      totalDamageDealt: totalDamageDealt,
+      totalDamageTaken: totalDamageTaken,
+      totalHealingDone: totalHealingDone,
+      totalShieldingDone: totalShieldingDone,
+      totalCinderGenerated: totalCinderGenerated,
+      durationSeconds: currentTick / 30.0,
+      casualties: casualtiesCount,
+      unitStats: sortedUnits
+          .map(
+            (u) => CombatUnitPerformance(
+              unitId: u.id,
+              unitName: u.name,
+              damageDealt: unitDamageDealt[u.id] ?? 0,
+              damageTaken: unitDamageTaken[u.id] ?? 0,
+              healingDone: unitHealingDone[u.id] ?? 0,
+              shieldingDone: unitShieldingDone[u.id] ?? 0,
+              cinderGenerated: unitCinderGenerated[u.id] ?? 0,
+              hpRemaining: u.hp,
+              maxHp: u.maxHp,
+              isCommander: u.isAshSculptor,
+            ),
+          )
+          .toList(),
+    );
+  }
   int bleedDetonationsCount = 0;
   int solarIgnitionsCount = 0;
   int interruptsCount = 0;
@@ -806,7 +882,8 @@ class SpatialCombatEngine extends ChangeNotifier {
       final healAmt = max(25, (ally.maxHp * 0.20).round());
       ally.hp = min(ally.maxHp, ally.hp + healAmt);
       ally.aegisShield += 15; ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
-      totalHealingDone += healAmt;
+      _recordUnitHealing(ally.id, healAmt);
+      _recordUnitShielding(ally.id, 15);
     }
     focus = min(maxFocus, focus + 1);
 
@@ -868,9 +945,14 @@ class SpatialCombatEngine extends ChangeNotifier {
     _enragedBossIds.clear();
     unitDamageDealt.clear();
     unitDamageTaken.clear();
+    unitHealingDone.clear();
+    unitShieldingDone.clear();
+    unitCinderGenerated.clear();
     totalDamageDealt = 0;
     totalDamageTaken = 0;
     totalHealingDone = 0;
+    totalShieldingDone = 0;
+    totalCinderGenerated = 0;
     bleedDetonationsCount = 0;
     solarIgnitionsCount = 0;
     interruptsCount = 0;
@@ -988,6 +1070,13 @@ class SpatialCombatEngine extends ChangeNotifier {
 
         final int spindleApBonus = spindleTier >= 3 ? 1500 : (spindleTier == 2 ? 500 : 0);
         final int spindleCinderBonus = spindleTier >= 3 ? 25 : (spindleTier == 2 ? 10 : 0);
+        final int bonusStartingCinders = isCommanderLead
+            ? (spindleCinderBonus + skillTreeState.passiveStartingCinders + relicBonuses.bonusStartingCinders)
+            : 0;
+        if (bonusStartingCinders > 0) {
+          totalCinderGenerated += bonusStartingCinders;
+          unitCinderGenerated[unitId] = (unitCinderGenerated[unitId] ?? 0) + bonusStartingCinders;
+        }
         final double spindleApRateBonus = spindleTier >= 3 ? 0.10 : 0.0;
 
         playerUnits.add(CombatUnitState(
@@ -1049,6 +1138,7 @@ class SpatialCombatEngine extends ChangeNotifier {
           ally.armor = ally.maxArmor;
           ally.aegisShield += bonusAegis;
           ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+          _recordUnitShielding(ally.id, bonusAegis);
         }
         addLog('🛡️ PLINTH BLESSING: Obsidian Bulwark (Tier $tier) grants +$bonusAegis Aegis Shield to Vanguards!');
       } else if (master.id == 'cinder_spire') {
@@ -1076,6 +1166,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (ally.chiseledTraitIds.contains('solar_resonance')) {
         ally.aegisShield += 35;
         ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitShielding(ally.id, 35);
         addLog('✨ PLINTH CHISEL: ${ally.name} resonates with Solar Filigree (+35 Aegis Shield)!');
       }
       if (ally.chiseledTraitIds.contains('colossus_sinew')) {
@@ -1239,8 +1330,9 @@ class SpatialCombatEngine extends ChangeNotifier {
         }
       });
     }
-    if (event.isHeal) {
-      totalHealingDone += event.damage > 0 ? event.damage : 100;
+    if (event.isHeal && !event.isPlayerAttacker) {
+      final int amt = event.healAmount > 0 ? event.healAmount : (event.damage > 0 ? event.damage : 100);
+      totalHealingDone += amt;
     }
     if (event.skillName.contains('Vitae Eruption') || event.skillName.contains('Bloodnova')) {
       bleedDetonationsCount++;
@@ -1264,9 +1356,14 @@ class SpatialCombatEngine extends ChangeNotifier {
     _enragedBossIds.clear();
     unitDamageDealt.clear();
     unitDamageTaken.clear();
+    unitHealingDone.clear();
+    unitShieldingDone.clear();
+    unitCinderGenerated.clear();
     totalDamageDealt = 0;
     totalDamageTaken = 0;
     totalHealingDone = 0;
+    totalShieldingDone = 0;
+    totalCinderGenerated = 0;
     bleedDetonationsCount = 0;
     currentTick = 0;
     isRunning = false;
@@ -1620,7 +1717,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         if (skillTreeState.isMoltenOverdriveActive) {
           final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
           if (sculptor != null) {
-            sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 15);
+            _grantSculptorCinders(sculptor, 15);
             sculptor.currentAp = min(SpatialCombatEngine.tickThreshold, sculptor.currentAp + 2500);
             addLog('🔥 [MOLTEN OVERDRIVE] ${enemy.name} slain! Ash Sculptor gains +15 Cinders (-> ${sculptor.crucibleCinders}/100) & +2,500 AP!');
           }
@@ -1737,7 +1834,7 @@ class SpatialCombatEngine extends ChangeNotifier {
           if (!unit.isPlayer && isVitaeBondActive) {
             final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
             if (sculptor != null) {
-              sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 3);
+              _grantSculptorCinders(sculptor, 3);
             }
           }
           dispatchAction(SpatialActionEvent(
@@ -1976,7 +2073,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         interruptsCount++;
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 12);
+          _grantSculptorCinders(sculptor, 12);
         }
         lastBannerMessage = '⚡ INTERRUPTED: ${shatteredSkill.toUpperCase()} SHATTERED (+12🔥 & VULNERABLE)!';
         addLog('⚡ TACTICAL INTERRUPT: ${enemy.name}\'s $shatteredSkill shattered! Inflicted 4s Vulnerable & +12 Cinders.');
@@ -2268,7 +2365,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (attacker != null && attacker.isPlayer && isAshenMomentumActive && target.burnDuration > 0) {
       final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
       if (sculptor != null) {
-        sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 3);
+        _grantSculptorCinders(sculptor, 3, sourceUnitId: attacker.id);
       }
     }
 
@@ -2333,12 +2430,12 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (attacker != null && attacker.isAlive && effectiveLifesteal > 0 && applied > 0) {
       final int lsHeal = max(1, (applied * effectiveLifesteal * retinueHealShieldMultiplier).round());
       attacker.hp = min(attacker.maxHp, attacker.hp + lsHeal);
-      if (attacker.isPlayer) totalHealingDone += lsHeal;
+      if (attacker.isPlayer) _recordUnitHealing(attacker.id, lsHeal);
     }
     if (target.isPlayer && (target.id.contains('footman') || target.templateId.contains('footman')) && applied > 0) {
       final sculptor = playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;
       if (sculptor != null && sculptor.isAlive) {
-        sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 3);
+        _grantSculptorCinders(sculptor, 3, sourceUnitId: target.id);
         addLog('  🛡️ [TEMPERED ANVIL] ${target.name} weathered attack: +3 Cinders to Sculptor (${sculptor.crucibleCinders}/100)!');
       }
     }
@@ -2816,7 +2913,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (chiselId == 'vampiric_sinew' && damageDealt > 0) {
         final healAmt = max(6, (damageDealt * 0.15).round());
         attacker.hp = min(attacker.maxHp, attacker.hp + healAmt);
-        if (attacker.isPlayer) totalHealingDone += healAmt;
+        if (attacker.isPlayer) _recordUnitHealing(attacker.id, healAmt);
         addLog('  🩸 [CHISEL: VAMPIRIC SINEW] ${attacker.name} siphons +$healAmt HP!');
       } else if (chiselId == 'brimstone_core') {
         target.burnDuration = max(target.burnDuration, 3 * 30);
@@ -2833,7 +2930,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         (target.bleedStacks > 0 || target.hp < target.maxHp)) {
       final titheHeal = max(5, (damageDealt * 0.12).round());
       attacker.hp = min(attacker.maxHp, attacker.hp + titheHeal);
-      totalHealingDone += titheHeal;
+      _recordUnitHealing(attacker.id, titheHeal);
       addLog('  🩸 [AURA: CRIMSON TITHE] ${attacker.name} siphons +$titheHeal HP from wounded ${target.name}!');
     }
     // Active Commander Aura: Arch-Lich Malakor's Carrion Miasma (If target died, spread +2 Poison to all enemies)
@@ -2852,7 +2949,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (t.contains('vampiric') || t.contains('siphon') || t.contains('leech')) {
       final healAmt = max(8, (damageDealt * 0.25).round());
       attacker.hp = min(attacker.maxHp, attacker.hp + healAmt);
-      if (attacker.isPlayer) totalHealingDone += healAmt;
+      if (attacker.isPlayer) _recordUnitHealing(attacker.id, healAmt);
       addLog('  🧬 [GRAFT: VAMPIRIC CONDUIT] ${attacker.name} siphons +$healAmt HP!');
       return 'VAMPIRIC CONDUIT (+$healAmt HP)';
     }
@@ -2864,6 +2961,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     }
     if (t.contains('bastion') || t.contains('carapace') || t.contains('bulwark') || t.contains('iron') || t.contains('shield')) {
       attacker.aegisShield += 20; attacker.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+      if (attacker.isPlayer) _recordUnitShielding(attacker.id, 20);
       addLog('  🧬 [GRAFT: IRON BASTION] ${attacker.name} fortifies with +20 Aegis Shield!');
       return 'IRON BASTION (+20 AEGIS)';
     }
@@ -2889,6 +2987,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     final bonusDmg = max(5, (damageDealt * 0.15).round());
     target.takeDamage(bonusDmg, ignoreArmor: true, isPhysical: true);
     attacker.aegisShield += 15; attacker.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+    if (attacker.isPlayer) _recordUnitShielding(attacker.id, 15);
     final label = attacker.graftedTraitDisplayName?.split(' (').first.toUpperCase() ?? 'CRUCIBLE GRAFT';
     addLog('  🧬 [GRAFT: $label] ${attacker.name} deals +$bonusDmg True DMG & gains +15 Aegis!');
     return '$label (+$bonusDmg DMG & +15 AEGIS)';
@@ -3116,7 +3215,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       target.bleedStacks += appliedBleed;
       final drainHeal = max(15, (dmg * 0.35).round());
       unit.hp = min(unit.maxHp, unit.hp + drainHeal);
-      if (unit.isPlayer) totalHealingDone += drainHeal;
+      if (unit.isPlayer) _recordUnitHealing(unit.id, drainHeal);
       pattern = TargetPattern.horizontalRowScythe;
       addLog('★ SIGNATURE SKILL: ${unit.name} unleashes $skillName on ${target.name} for $dmg DMG (+2 Bleed, +$drainHeal HP drained)!');
     } else if (key.contains('valeria')) {
@@ -3126,6 +3225,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       target.currentAp = max(0, target.currentAp - 1500);
       for (final ally in friendlySquad.where((u) => u.isAlive && u.currentDepth == RowDepth.front)) {
         ally.aegisShield += 25; ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        if (unit.isPlayer) _recordUnitShielding(unit.id, 25);
       }
       pattern = TargetPattern.piercingColumnSkewer;
       addLog('★ SIGNATURE SKILL: ${unit.name} unleashes $skillName for $dmg DMG, sunders 25% Armor, and shields Frontline (+25 Aegis)!');
@@ -3149,6 +3249,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       target.armor = max(0, target.armor - 20);
       unit.aegisShield += 35;
       unit.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+      if (unit.isPlayer) _recordUnitShielding(unit.id, 35);
       for (final other in opposingSquad.where((u) => u.isAlive && u.id != target.id && u.currentDepth == target.currentDepth)) {
         final shock = applyDamageToTarget(other, 30, attacker: unit, trajectory: AttackTrajectory.lobbedMagic, isPhysical: false);
         secondaryHits[other.id] = shock;
@@ -3193,6 +3294,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         lowestApAlly.currentAp = min(SpatialCombatEngine.tickThreshold, lowestApAlly.currentAp + 3000);
         lowestApAlly.aegisShield += 35;
         lowestApAlly.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        if (unit.isPlayer) _recordUnitShielding(unit.id, 35);
       }
       pattern = TargetPattern.stAshlarCross;
       addLog('★ SIGNATURE SKILL: ${unit.name} opens $skillName for $dmg DMG and grants +3,000 AP & +35 Aegis to ${lowestApAlly?.name ?? unit.name}!');
@@ -3204,6 +3306,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       for (final ally in friendlySquad.where((u) => u.isAlive)) {
         ally.aegisShield += wardAmt;
         ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        if (unit.isPlayer) _recordUnitShielding(unit.id, wardAmt);
       }
       pattern = TargetPattern.horizontalRowScythe;
       addLog('★ SIGNATURE SKILL: ${unit.name} crushes ${target.name} for $dmg DMG (1.5s Stun) and wards all allies (+$wardAmt Aegis)!');
@@ -3223,7 +3326,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (unit.isPlayer && wasBurning) {
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 6);
+          _grantSculptorCinders(sculptor, 6, sourceUnitId: unit.id);
         }
       }
       pattern = TargetPattern.piercingColumnSkewer;
@@ -3243,7 +3346,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         healAmt = max(16, (lowestAlly.maxHp * 0.12 * (unit.isPlayer ? retinueHealShieldMultiplier : 1.0)).round());
         final before = lowestAlly.hp;
         lowestAlly.hp = min(lowestAlly.maxHp, lowestAlly.hp + healAmt);
-        if (unit.isPlayer) totalHealingDone += (lowestAlly.hp - before);
+        if (unit.isPlayer) _recordUnitHealing(unit.id, lowestAlly.hp - before);
       }
       pattern = TargetPattern.stAshlarCross;
       addLog('★ SIGNATURE SKILL: ${unit.name} brews Blight Tonic for $dmg DMG (+3/+2 Poison) & mends ${lowestAlly?.name ?? unit.name} (+$healAmt HP)!');
@@ -3263,10 +3366,12 @@ class SpatialCombatEngine extends ChangeNotifier {
       unit.aegisShield += wardAmt;
       unit.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
       if (unit.isPlayer) {
+        _recordUnitShielding(unit.id, wardAmt);
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
           sculptor.aegisShield += wardAmt;
           sculptor.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+          _recordUnitShielding(unit.id, wardAmt);
         }
       }
       addLog('★ SIGNATURE SKILL: ${unit.name} [$skillName] stuns ${target.name} for $dmg DMG (1.5s Stun, +35 Stagger) and shields self & Sculptor (+$wardAmt Aegis)!');
@@ -3283,7 +3388,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (unit.isPlayer) {
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 8);
+          _grantSculptorCinders(sculptor, 8, sourceUnitId: unit.id);
         }
       }
       pattern = TargetPattern.reachMidToFront;
@@ -3326,7 +3431,10 @@ class SpatialCombatEngine extends ChangeNotifier {
         ally.hp = min(ally.maxHp, ally.hp + healAmt);
         ally.aegisShield += shieldAmt;
         ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
-        if (unit.isPlayer) totalHealingDone += (ally.hp - before);
+        if (unit.isPlayer) {
+          _recordUnitHealing(unit.id, ally.hp - before);
+          _recordUnitShielding(unit.id, shieldAmt);
+        }
       }
       if (unit.isPlayer && focus < maxFocus) {
         focus = min(maxFocus, focus + 1);
@@ -3347,12 +3455,12 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (lowestAlly != null) {
         final int before = lowestAlly.hp;
         lowestAlly.hp = min(lowestAlly.maxHp, lowestAlly.hp + siphonHeal);
-        if (unit.isPlayer) totalHealingDone += (lowestAlly.hp - before);
+        if (unit.isPlayer) _recordUnitHealing(unit.id, lowestAlly.hp - before);
       }
       if (unit.isPlayer) {
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 5);
+          _grantSculptorCinders(sculptor, 5, sourceUnitId: unit.id);
         }
         if (focus < maxFocus) focus = min(maxFocus, focus + 1);
       }
@@ -3387,7 +3495,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (unit.isPlayer && !unit.isAshSculptor && skillTreeState.isCrucibleSymbiosisActive) {
       final sc = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
       if (sc != null) {
-        sc.crucibleCinders = min(100, sc.crucibleCinders + 3);
+        _grantSculptorCinders(sc, 3, sourceUnitId: unit.id);
         addLog('⚡ [CRUCIBLE SYMBIOSIS] ${unit.name} strike channels +3 Cinders to the Sculptor (-> ${sc.crucibleCinders}/100)!');
       }
     }
@@ -3454,7 +3562,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (stalkerCritProc) {
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 4);
+          _grantSculptorCinders(sculptor, 4, sourceUnitId: unit.id);
         }
       }
       final bool isPrecisionCrit = target.bleedStacks > 0 || stalkerCritProc;
@@ -3502,7 +3610,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (unit.isPlayer && !unit.isAshSculptor && skillTreeState.isCrucibleSymbiosisActive) {
         final sc = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sc != null) {
-          sc.crucibleCinders = min(100, sc.crucibleCinders + 3);
+          _grantSculptorCinders(sc, 3, sourceUnitId: unit.id);
           addLog('⚡ [CRUCIBLE SYMBIOSIS] ${unit.name} strike channels +3 Cinders to the Sculptor (-> ${sc.crucibleCinders}/100)!');
         }
       }
@@ -3552,7 +3660,7 @@ class SpatialCombatEngine extends ChangeNotifier {
 
     // Minion Retinue Passive: Stalker Keen Edge (+15% Crit chance, +4 Cinders on Crit)
     if (isStalkerKeenEdgeActive && (Random().nextDouble() < 0.15)) {
-      sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 4);
+      _grantSculptorCinders(sculptor, 4);
       addLog('🗡️ [STALKER KEEN EDGE] The Ash Sculptor crits and channels +4 bonus Cinders -> ${sculptor.crucibleCinders}/100!');
     }
 
@@ -3565,7 +3673,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         final int mendAmt = max(10, (lowest.maxHp * 0.05 * retinueHealShieldMultiplier).round());
         final int before = lowest.hp;
         lowest.hp = min(lowest.maxHp, lowest.hp + mendAmt);
-        totalHealingDone += (lowest.hp - before);
+        _recordUnitHealing(sculptor.id, lowest.hp - before);
         addLog('💚 [SANCTIFIED 4-PC] ${lowest.name} mended for +${lowest.hp - before} HP!');
       }
     }
@@ -3578,7 +3686,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       );
       final int baseCinderGain = skillNode.rank >= 3 ? 14 : (skillNode.rank == 2 ? 12 : 10);
       final int cinderGain = baseCinderGain + sculptor.bonusCinderPerAttack;
-      sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + cinderGain);
+      _grantSculptorCinders(sculptor, cinderGain);
       final double mult = skillNode.effectiveMultiplier;
 
       if (actionType == 'cold_iron_slam' || (actionType == 'basic' && activeGen == GeneralType.valeria)) {
@@ -3591,6 +3699,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         validTarget.currentAp = max(0, validTarget.currentAp - staggerAp);
         sculptor.aegisShield += 18;
         sculptor.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitShielding(sculptor.id, 18);
         addLog('IRON SCULPTOR: Cold Iron Slam shatters ${validTarget.name} for $dmg DMG (+18 Aegis, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, -$shred Armor, -$staggerAp AP)!');
         dispatchAction(SpatialActionEvent(
           id: 'slam_${currentTick}_${sculptor.id}',
@@ -3611,7 +3720,9 @@ class SpatialCombatEngine extends ChangeNotifier {
         final dmg = applyDamageToTarget(validTarget, rawDmg, attacker: sculptor, isPhysical: true);
         final double leechPct = skillNode.rank >= 3 ? 0.26 : (skillNode.rank == 2 ? 0.22 : 0.18);
         final leechHp = (dmg * leechPct).round();
+        final int beforeHp = sculptor.hp;
         sculptor.hp = min(sculptor.maxHp, sculptor.hp + leechHp);
+        _recordUnitHealing(sculptor.id, sculptor.hp - beforeHp);
         addLog('SANGUINE SCULPTOR: Siphon Rend strikes ${validTarget.name} for $dmg DMG (+$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, leeched +$leechHp HP)!');
         dispatchAction(SpatialActionEvent(
           id: 'siphon_${currentTick}_${sculptor.id}',
@@ -3658,7 +3769,9 @@ class SpatialCombatEngine extends ChangeNotifier {
         int mendingHealAmt = 0;
         if (lowest != null) {
           mendingHealAmt = 60 + (sculptor.effectiveAttack * 0.20).round();
+          final int beforeHp = lowest.hp;
           lowest.hp = min(lowest.maxHp, lowest.hp + mendingHealAmt);
+          _recordUnitHealing(sculptor.id, lowest.hp - beforeHp);
           addLog('VITAE SCULPTOR: Mending Ash strikes ${validTarget.name} for $dmg DMG & mends ${lowest.name} for +$mendingHealAmt HP (+$cinderGain Cinders -> ${sculptor.crucibleCinders}/100)!');
         }
         dispatchAction(SpatialActionEvent(
@@ -3683,7 +3796,9 @@ class SpatialCombatEngine extends ChangeNotifier {
         final int bleedGain = skillNode.rank >= 3 ? 3 : (skillNode.rank == 2 ? 2 : 1);
         validTarget.bleedStacks += bleedGain;
         final int selfHeal = max(1, (sculptor.maxHp * 0.02).round());
+        final int beforeHp = sculptor.hp;
         sculptor.hp = min(sculptor.maxHp, sculptor.hp + selfHeal);
+        _recordUnitHealing(sculptor.id, sculptor.hp - beforeHp);
         addLog('ASH SCULPTOR: Forge Cleave strikes ${validTarget.name} for $dmg DMG (+$selfHeal HP, +$cinderGain Cinders -> ${sculptor.crucibleCinders}/100, +$bleedGain Bleed)!');
         dispatchAction(SpatialActionEvent(
           id: 'cleave_${currentTick}_${sculptor.id}',
@@ -3786,8 +3901,10 @@ class SpatialCombatEngine extends ChangeNotifier {
           }
         }
         if (skillTreeState.isPlagueContagionActive && targets.length >= 2) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 15);
+          _grantSculptorCinders(sculptor, 15);
+          final int beforeHp = sculptor.hp;
           sculptor.hp = min(sculptor.maxHp, sculptor.hp + (sculptor.maxHp * 0.08).round());
+          _recordUnitHealing(sculptor.id, sculptor.hp - beforeHp);
         }
         addLog('MIASMA SCULPTOR: Miasmic Brand plagues Column ${targetCol + 1} (${targets.length} foes hit)! ');
         dispatchAction(SpatialActionEvent(
@@ -3860,6 +3977,7 @@ class SpatialCombatEngine extends ChangeNotifier {
           ally.aegisShield += 25;
           ally.shieldAppliedMs = shieldNow;
           ally.currentAp = min(10000, ally.currentAp + 2500);
+          _recordUnitShielding(sculptor.id, 25);
         }
         addLog('SANGUINE SCULPTOR: Vein Tether hastens retinue (+2,500 AP, +25 Aegis)!');
         dispatchAction(SpatialActionEvent(
@@ -3881,6 +3999,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         for (final ally in playerUnits.where((u) => u.isAlive)) {
           ally.aegisShield += shieldAmt;
           ally.shieldAppliedMs = shieldNow;
+          _recordUnitShielding(sculptor.id, shieldAmt);
         }
         addLog('MIRE SCULPTOR: Bone Ward enchants retinue with +$shieldAmt Ossuary Shields!');
         dispatchAction(SpatialActionEvent(
@@ -3901,9 +4020,12 @@ class SpatialCombatEngine extends ChangeNotifier {
         final int shieldNow = DateTime.now().millisecondsSinceEpoch;
         sculptor.aegisShield += shieldAmt;
         sculptor.shieldAppliedMs = shieldNow;
+        _recordUnitShielding(sculptor.id, shieldAmt);
         for (final ally in playerUnits.where((u) => u.isAlive && u.id != sculptor.id)) {
-          ally.aegisShield += (shieldAmt * 0.65).round();
+          final int allyShield = (shieldAmt * 0.65).round();
+          ally.aegisShield += allyShield;
           ally.shieldAppliedMs = shieldNow;
+          _recordUnitShielding(sculptor.id, allyShield);
         }
         addLog('ASH SCULPTOR: Obsidian Bastion projects +$shieldAmt Aegis barrier across the commander retinue!');
         dispatchAction(SpatialActionEvent(
@@ -3927,7 +4049,9 @@ class SpatialCombatEngine extends ChangeNotifier {
       _triggerFontOfRebirth(25);
       for (final ally in playerUnits.where((u) => u.isAlive)) {
         final healAmt = max(60, (ally.maxHp * 0.35 + 140).round());
+        final int beforeHp = ally.hp;
         ally.hp = min(ally.maxHp, ally.hp + healAmt);
+        _recordUnitHealing(sculptor.id, ally.hp - beforeHp);
         ally.bleedStacks = 0;
         ally.burnDuration = 0;
         ally.poisonStacks = 0;
@@ -3957,7 +4081,9 @@ class SpatialCombatEngine extends ChangeNotifier {
       final livingSquad = playerUnits.where((u) => u.isAlive).toList();
       final healPerAlly = max(20, (dmg / max(1, livingSquad.length)).round());
       for (final ally in livingSquad) {
+        final int beforeHp = ally.hp;
         ally.hp = min(ally.maxHp, ally.hp + healPerAlly);
+        _recordUnitHealing(sculptor.id, ally.hp - beforeHp);
         ally.hasteDuration = max(ally.hasteDuration, 120);
       }
       addLog('VITAE SCULPTOR: Soul Transfusion siphons $dmg HP from ${validTarget.name} into retinue (+$healPerAlly HP/ally & 4s Regeneration)!');
@@ -3981,18 +4107,22 @@ class SpatialCombatEngine extends ChangeNotifier {
       _triggerFontOfRebirth(50);
       final deadAlly = playerUnits.where((u) => !u.isAlive).firstOrNull;
       if (deadAlly != null) {
-        deadAlly.hp = (deadAlly.maxHp * 0.40).round();
+        final int revivedHp = (deadAlly.maxHp * 0.40).round();
+        deadAlly.hp = revivedHp;
         deadAlly.isPetrifiedPlinth = false;
         deadAlly.isShattered = false;
         deadAlly.plinthDurability = 3;
         deadAlly.aegisShield = 40;
         deadAlly.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
         deadAlly.currentAp = 5000;
+        _recordUnitHealing(sculptor.id, revivedHp);
+        _recordUnitShielding(sculptor.id, 40);
         addLog('✨ VITAE SCULPTOR: Grace of the Martyr REVIVES ${deadAlly.name} with 40% HP & 40 Aegis Barrier!');
       } else {
         for (final ally in playerUnits.where((u) => u.isAlive)) {
           ally.aegisShield += 80;
           ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+          _recordUnitShielding(sculptor.id, 80);
         }
         addLog('VITAE SCULPTOR: Grace of the Martyr bestows +80 Aegis Barrier & -30% PRR to squad!');
       }
@@ -4039,8 +4169,10 @@ class SpatialCombatEngine extends ChangeNotifier {
         }
       }
       if (skillTreeState.isPlagueContagionActive && livingEnemies.length >= 2) {
-        sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 15);
+        _grantSculptorCinders(sculptor, 15);
+        final int beforeHp = sculptor.hp;
         sculptor.hp = min(sculptor.maxHp, sculptor.hp + (sculptor.maxHp * 0.08).round());
+        _recordUnitHealing(sculptor.id, sculptor.hp - beforeHp);
       }
       final int totalDmg = primaryDmg + secHits.values.fold<int>(0, (s, v) => s + v);
       addLog('BLOOD ALCHEMIST: Vitae Plague Nova engulfs ${livingEnemies.length} foes for $totalDmg DMG (+${baseStacks + bonusStacks} Bleed & Poison)!');
@@ -4078,11 +4210,15 @@ class SpatialCombatEngine extends ChangeNotifier {
       sculptor.armorPenetrationBonus = prevPen;
       validTarget.bleedStacks += bleedAdd;
       final int healAmt = max(25, (dmg * leechRatio).round());
+      final int selfBefore = sculptor.hp;
       sculptor.hp = min(sculptor.maxHp, sculptor.hp + healAmt);
+      _recordUnitHealing(sculptor.id, sculptor.hp - selfBefore);
       final woundedAllies = playerUnits.where((u) => u.isAlive && !u.isAshSculptor).toList()
         ..sort((a, b) => (a.hp / max(1, a.maxHp)).compareTo(b.hp / max(1, b.maxHp)));
       if (woundedAllies.isNotEmpty) {
+        final int allyBefore = woundedAllies.first.hp;
         woundedAllies.first.hp = min(woundedAllies.first.maxHp, woundedAllies.first.hp + healAmt);
+        _recordUnitHealing(sculptor.id, woundedAllies.first.hp - allyBefore);
       }
       addLog('SANGUINE SCULPTOR: Exsanguinating Lance impales ${validTarget.name} for $dmg DMG (+$bleedAdd Bleeds, +$healAmt HP leeched)!');
       dispatchAction(SpatialActionEvent(
@@ -4279,14 +4415,18 @@ class SpatialCombatEngine extends ChangeNotifier {
           }
         }
         if (skillTreeState.isPlagueContagionActive && livingEnemies.length >= 2) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 15);
+          _grantSculptorCinders(sculptor, 15);
+          final int selfBefore = sculptor.hp;
           sculptor.hp = min(sculptor.maxHp, sculptor.hp + (sculptor.maxHp * 0.08).round());
+          _recordUnitHealing(sculptor.id, sculptor.hp - selfBefore);
         }
         final int totalLeeched = primaryDmg + secHits.values.fold<int>(0, (s, v) => s + v);
         final double healPct = (vortexNode?.rank ?? 1) >= 2 ? 0.14 : 0.10;
         final squadHeal = (sculptor.maxHp * healPct).round();
         for (final ally in playerUnits.where((u) => u.isAlive)) {
+          final int beforeHp = ally.hp;
           ally.hp = min(ally.maxHp, ally.hp + squadHeal);
+          _recordUnitHealing(sculptor.id, ally.hp - beforeHp);
         }
         addLog('BLOOD ALCHEMIST: Blood Vortex harvests $totalLeeched AoE DMG across ${livingEnemies.length} foes & heals squad +$squadHeal HP!');
         dispatchAction(SpatialActionEvent(
@@ -4329,6 +4469,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         for (final ally in playerUnits.where((u) => u.isAlive)) {
           ally.aegisShield += 40;
           ally.shieldAppliedMs = shieldNow;
+          _recordUnitShielding(sculptor.id, 40);
         }
         final int totalDmg = primaryDmg + secHits.values.fold<int>(0, (s, v) => s + v);
         addLog('MIRE SCULPTOR: Ossuary Catacomb impales Column ${targetCol + 1} ($totalDmg DMG, Stunned, +40 Squad Barrier)!');
@@ -4424,7 +4565,7 @@ class SpatialCombatEngine extends ChangeNotifier {
 
     } else {
       // --- DEFAULT INTERVAL BASIC ATTACK (+4 CINDERS, CLASS-THEMED) ---
-      sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 4);
+      _grantSculptorCinders(sculptor, 4);
       final activeCls = skillTreeState.activeClass;
       final String autoSkillName = skillTreeState.activeAutoStrikeName;
       final bool isAlchemist = activeCls == SculptorClassArchetype.bloodAlchemist;
@@ -4442,9 +4583,12 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (isWarden) {
         sculptor.aegisShield += 12;
         sculptor.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitShielding(sculptor.id, 12);
       } else if (isAlchemist) {
         leechHeal = max(4, (dmg * 0.12).round());
+        final int beforeHp = sculptor.hp;
         sculptor.hp = min(sculptor.maxHp, sculptor.hp + leechHeal);
+        _recordUnitHealing(sculptor.id, sculptor.hp - beforeHp);
       }
 
       addLog('${sculptor.name}: $autoSkillName strikes ${validTarget.name} for $dmg DMG (+4 Cinders -> ${sculptor.crucibleCinders}/100)!');
@@ -4483,7 +4627,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         cinders = 5;
         perk = ' (PIERCING SPARK!)';
       }
-      sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + cinders);
+      _grantSculptorCinders(sculptor, cinders, sourceUnitId: companion.id);
       addLog('  ★ [RETINUE CONDUIT] ${companion.name} channels +$cinders Cinders$perk to the Sculptor (${sculptor.crucibleCinders}/100)!');
     }
   }
@@ -4564,7 +4708,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (stalkerCrit) {
       final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
       if (sculptor != null) {
-        sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 4);
+        _grantSculptorCinders(sculptor, 4, sourceUnitId: unit.id);
       }
     }
     final int baseDmg = stalkerCrit ? (unit.effectiveAttack * 1.35).round() : unit.effectiveAttack;
@@ -4583,6 +4727,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       final int ward = (15 * (unit.isPlayer ? retinueHealShieldMultiplier : 1.0)).round();
       unit.aegisShield += ward;
       unit.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+      if (unit.isPlayer) _recordUnitShielding(unit.id, ward);
       addLog('🛡️ ${unit.name} [$skillName] strikes ${target.name} for $dmg DMG (-12 Armor Shred, +$ward Aegis Barrier)!');
     } else if (isWarhound) {
       target.bleedStacks += 1;
@@ -4595,7 +4740,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (unit.isPlayer && !unit.isAshSculptor && skillTreeState.isCrucibleSymbiosisActive) {
       final sc = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
       if (sc != null) {
-        sc.crucibleCinders = min(100, sc.crucibleCinders + 3);
+        _grantSculptorCinders(sc, 3, sourceUnitId: unit.id);
       }
     }
     final graftProc = _applyGraftedTraitProc(unit, target, dmg);
@@ -4654,7 +4799,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       if (stalkerCrit) {
         final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
         if (sculptor != null) {
-          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 4);
+          _grantSculptorCinders(sculptor, 4, sourceUnitId: unit.id);
         }
       }
       final int rawDmg = stalkerCrit ? (unit.effectiveAttack * 1.35).round() : unit.effectiveAttack;
@@ -5511,10 +5656,12 @@ class SpatialCombatEngine extends ChangeNotifier {
         final shieldGain = (50 * (commandService?.potencyMultiplier ?? 1.0)).round();
         recipient.armor += armorGain;
         recipient.aegisShield += shieldGain; recipient.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitShielding(_primarySculptorId, shieldGain);
         if (card.id == 'stand_resolute' || card.id == 'iron_bulwark') {
           for (final ally in playerUnits.where((u) => u.isAlive && u.id != recipient.id && u.currentDepth == RowDepth.front)) {
             ally.armor += 20;
             ally.aegisShield += 30; ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+            _recordUnitShielding(_primarySculptorId, 30);
           }
         }
         lastBannerMessage = '🛡️ ${card.name.toUpperCase()}: +$armorGain Armor & +$shieldGain Aegis Shield to ${recipient.name}!';
@@ -5800,8 +5947,11 @@ class SpatialCombatEngine extends ChangeNotifier {
         final lowestAlly = playerUnits.where((u) => u.isAlive).toList()..sort((a, b) => a.hp.compareTo(b.hp));
         if (lowestAlly.isNotEmpty) {
           final target = lowestAlly.first;
+          final int beforeHp = target.hp;
           target.hp = min(target.maxHp, target.hp + 120);
           target.aegisShield += 40; target.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+          _recordUnitHealing(_primarySculptorId, target.hp - beforeHp);
+          _recordUnitShielding(_primarySculptorId, 40);
           lastBannerMessage = '✨ ${card.name.toUpperCase()}: +120 HP & +40 Shield to ${target.name}!';
           addLog('CAST: ${card.name} invigorated ${target.name} (+120 HP, +40 Shield).');
           dispatchAction(SpatialActionEvent(
@@ -5839,7 +5989,9 @@ class SpatialCombatEngine extends ChangeNotifier {
         final livingAllies = playerUnits.where((u) => u.isAlive).toList()..sort((a, b) => a.hp.compareTo(b.hp));
         final lowestAlly = livingAllies.firstOrNull;
         if (lowestAlly != null) {
+          final int beforeHp = lowestAlly.hp;
           lowestAlly.hp = min(lowestAlly.maxHp, lowestAlly.hp + dmg);
+          _recordUnitHealing(_primarySculptorId, lowestAlly.hp - beforeHp);
           addLog('  Siphon Transfusion: Restored $dmg HP to ${lowestAlly.name} (${lowestAlly.hp}/${lowestAlly.maxHp}).');
         }
 
@@ -5908,8 +6060,11 @@ class SpatialCombatEngine extends ChangeNotifier {
 
       if (card.id == 'feast_of_ruin' || card.id == 'retributive_stride') {
         for (final ally in playerUnits.where((u) => u.isAlive)) {
+          final int beforeHp = ally.hp;
           ally.hp = min(ally.maxHp, ally.hp + 35);
           ally.aegisShield += 25; ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+          _recordUnitHealing(_primarySculptorId, ally.hp - beforeHp);
+          _recordUnitShielding(_primarySculptorId, 25);
         }
       }
 
@@ -5940,6 +6095,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         final shieldGain = (400 * (commandService?.potencyMultiplier ?? 1.0)).round();
         recipient.aegisShield += shieldGain;
         recipient.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitShielding(_primarySculptorId, shieldGain);
         recipient.bleedStacks = 0;
         recipient.poisonStacks = 0;
         recipient.burnDuration = 0;
@@ -5995,6 +6151,8 @@ class SpatialCombatEngine extends ChangeNotifier {
         fallen.hp = revivedHp;
         fallen.aegisShield += 30;
         fallen.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitHealing(_primarySculptorId, revivedHp);
+        _recordUnitShielding(_primarySculptorId, 30);
         for (final ally in playerUnits.where((u) => u.isAlive && u.currentDepth == RowDepth.front)) {
           ally.armor += 30;
         }
@@ -6021,6 +6179,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         ally.armor += max(15, armorGain);
         ally.aegisShield += 25;
         ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+        _recordUnitShielding(_primarySculptorId, 25);
         buffed++;
       }
       lastBannerMessage = '☀️ HALLOWED GROUND: Consecrated $buffed Frontline Allies (+25% Armor & +25 Aegis)!';
@@ -6129,6 +6288,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         final alliesInRow = playerUnits.where((u) => u.isAlive && u.occupiedNodes.any((n) => n.row == 0)).toList();
         for (final ally in alliesInRow) {
           ally.aegisShield += 60; ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+          _recordUnitShielding(unit.id, 60);
           ally.armor = min(ally.maxArmor + 30, ally.armor + 25);
           addLog('UNBREAKABLE PHALANX: ${ally.name} warded with +60 Aegis Barrier & +25 Armor!');
         }

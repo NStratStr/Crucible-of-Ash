@@ -10,14 +10,12 @@ class PlinthService extends ChangeNotifier {
   final Set<String> _unlockedCores;
 
   PlinthService({
-    int petrifiedPlinths = 8,
-    String activeMasterPlinthId = 'obsidian_bulwark',
+    this._petrifiedPlinths = 8,
+    this._activeMasterPlinthId = 'obsidian_bulwark',
     Map<String, int>? plinthTiers,
     Map<String, String?>? socketedCores,
     Set<String>? unlockedCores,
-  })  : _petrifiedPlinths = petrifiedPlinths,
-        _activeMasterPlinthId = activeMasterPlinthId,
-        _plinthTiers = plinthTiers ?? {
+  })  : _plinthTiers = plinthTiers ?? {
           'obsidian_bulwark': 1,
           'cinder_spire': 1,
           'strigoi_runestone': 1,

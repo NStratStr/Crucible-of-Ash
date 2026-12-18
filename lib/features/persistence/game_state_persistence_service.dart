@@ -7,6 +7,9 @@ import '../campaign/endgame_gauntlet_dialog.dart';
 import '../generals/general_command_service.dart';
 
 class GameSaveData {
+  static const int currentSchemaVersion = 2;
+
+  final int schemaVersion;
   final int totalIchor;
   final int cursedOre;
   final int bloodlineSigils;
@@ -39,6 +42,7 @@ class GameSaveData {
   final int lastSavedTimestamp;
 
   const GameSaveData({
+    this.schemaVersion = currentSchemaVersion,
     required this.totalIchor,
     required this.cursedOre,
     required this.bloodlineSigils,
@@ -73,7 +77,7 @@ class GameSaveData {
 
   Map<String, dynamic> toJson() {
     return {
-      'version': 1,
+      'version': schemaVersion,
       'totalIchor': totalIchor,
       'cursedOre': cursedOre,
       'bloodlineSigils': bloodlineSigils,
@@ -107,7 +111,85 @@ class GameSaveData {
     };
   }
 
-  factory GameSaveData.fromJson(Map<String, dynamic> json) {
+  static dynamic _cloneJsonValue(dynamic value) {
+    if (value is Map) {
+      return value.map(
+        (k, v) => MapEntry(k.toString(), _cloneJsonValue(v)),
+      );
+    }
+    if (value is List) {
+      return value.map(_cloneJsonValue).toList();
+    }
+    return value;
+  }
+
+  /// Pure, idempotent schema migrator bringing legacy v1 saves cleanly up to [currentSchemaVersion].
+  static Map<String, dynamic> migrateJson(Map<String, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(
+      _cloneJsonValue(raw) as Map,
+    );
+    final int version = (json['version'] as num?)?.toInt() ?? 1;
+
+    if (version < 2) {
+      // 1. Reconcile starter units & sanitize removed iron_arbalest.png avatars
+      for (final listKey in const ['allies', 'reserveInventory']) {
+        final rawList = json[listKey];
+        if (rawList is List) {
+          for (final entry in rawList) {
+            if (entry is Map<String, dynamic>) {
+              final avatar = entry['customAvatarAsset'];
+              if (avatar is String && avatar.contains('iron_arbalest.png')) {
+                entry['customAvatarAsset'] = 'assets/images/marksman_base.png';
+              }
+              final int level = (entry['level'] as num?)?.toInt() ?? 1;
+              if (level == 1) {
+                final String? unitId = entry['id'] as String?;
+                final int? maxHp = (entry['maxHp'] as num?)?.toInt();
+                if ((unitId == 'ash_sculptor' || unitId == 'ash_sculptor_01') && maxHp != 820) {
+                  entry['maxHp'] = 820;
+                  entry['currentHp'] = 820;
+                  entry['attack'] = 135;
+                  entry['defense'] = 68;
+                } else if (unitId == 'iron_footman_starter' && maxHp != 620) {
+                  entry['maxHp'] = 620;
+                  entry['currentHp'] = 620;
+                  entry['attack'] = 100;
+                  entry['defense'] = 85;
+                } else if (unitId == 'grave_duelist_starter' && maxHp != 480) {
+                  entry['maxHp'] = 480;
+                  entry['currentHp'] = 480;
+                  entry['attack'] = 135;
+                  entry['defense'] = 48;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 2. Ensure Dungeon Catalysts & Warband Bounties defaults exist
+      json['brimSlagCores'] ??= 2;
+      json['solarIron'] ??= 2;
+      json['quicksilver'] ??= 2;
+      json['claimedBountyIds'] ??= <dynamic>[];
+
+      // 3. Ensure skillTreeJson attribute allocation counters exist
+      final rawTree = json['skillTreeJson'];
+      if (rawTree is Map<String, dynamic>) {
+        rawTree['statVitality'] ??= 0;
+        rawTree['statMight'] ??= 0;
+        rawTree['statBulwark'] ??= 0;
+        rawTree['statAgility'] ??= 0;
+      }
+
+      json['version'] = currentSchemaVersion;
+    }
+
+    return json;
+  }
+
+  factory GameSaveData.fromJson(Map<String, dynamic> rawJson) {
+    final json = migrateJson(rawJson);
     final rawGeneral = json['activeGeneralType'] as String?;
     final generalType = GeneralType.values.firstWhere(
       (g) => g.name == rawGeneral,
@@ -175,6 +257,7 @@ class GameSaveData {
     }
 
     return GameSaveData(
+      schemaVersion: (json['version'] as num?)?.toInt() ?? currentSchemaVersion,
       totalIchor: (json['totalIchor'] as num?)?.toInt() ?? 450,
       cursedOre: (json['cursedOre'] as num?)?.toInt() ?? 75,
       bloodlineSigils: (json['bloodlineSigils'] as num?)?.toInt() ?? 2,
@@ -219,13 +302,11 @@ class GameSaveData {
 
 class GameStatePersistenceService {
   static const String _storageKey = 'ashen_crucible_save_v1';
-  static SharedPreferences? _prefsInstance;
   static GameSaveData? _inMemoryFallback;
 
   static Future<SharedPreferences?> _getPrefs() async {
     try {
-      _prefsInstance ??= await SharedPreferences.getInstance();
-      return _prefsInstance;
+      return await SharedPreferences.getInstance();
     } catch (_) {
       // Fallback gracefully if SharedPreferences channels are not registered
       return null;
@@ -255,8 +336,12 @@ class GameStatePersistenceService {
         final raw = prefs.getString(_storageKey);
         if (raw != null && raw.isNotEmpty) {
           final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          final int rawVersion = (decoded['version'] as num?)?.toInt() ?? 1;
           final parsed = GameSaveData.fromJson(decoded);
           _inMemoryFallback = parsed;
+          if (rawVersion < GameSaveData.currentSchemaVersion) {
+            await prefs.setString(_storageKey, jsonEncode(parsed.toJson()));
+          }
           return parsed;
         }
       }
