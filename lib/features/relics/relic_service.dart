@@ -17,6 +17,8 @@ class UnitRelicBonuses {
   final double bonusDebuffAccuracy;
   final int bonusCinderPerAttack;
   final int bonusStartingCinders;
+  final double bonusAoeDamage;
+  final double bonusHealShieldPotency;
   final List<RelicSetType> activeSetBonuses;
 
   const UnitRelicBonuses({
@@ -33,6 +35,8 @@ class UnitRelicBonuses {
     this.bonusDebuffAccuracy = 0.0,
     this.bonusCinderPerAttack = 0,
     this.bonusStartingCinders = 0,
+    this.bonusAoeDamage = 0.0,
+    this.bonusHealShieldPotency = 0.0,
     this.activeSetBonuses = const [],
   });
 }
@@ -223,6 +227,12 @@ class RelicService extends ChangeNotifier {
       case RelicSubStatType.cinderPerAttack:
         // +1 to +3 Cinder per Basic Attack
         return (1 + _rng.nextInt(3)).toDouble();
+      case RelicSubStatType.aoeDamage:
+        // +6% to +12% AoE Skill Damage
+        return 0.06 + (_rng.nextInt(7) / 100.0);
+      case RelicSubStatType.healShieldPower:
+        // +6% to +12% Healing & Aegis Shield Potency
+        return 0.06 + (_rng.nextInt(7) / 100.0);
     }
   }
 
@@ -248,6 +258,8 @@ class RelicService extends ChangeNotifier {
     double accuracy = 0.0;
     int cinderPerAtk = 0;
     int startingCinders = 0;
+    double aoeDmg = 0.0;
+    double healPower = 0.0;
 
     final Map<RelicSetType, int> setCounts = {};
 
@@ -264,6 +276,8 @@ class RelicService extends ChangeNotifier {
       ultDmg += relic.totalUltimateDamage;
       accuracy += relic.totalDebuffAccuracy;
       cinderPerAtk += relic.totalCinderPerAttack;
+      aoeDmg += relic.totalAoeDamage;
+      healPower += relic.totalHealShieldPower;
 
       setCounts[relic.setType] = (setCounts[relic.setType] ?? 0) + 1;
     }
@@ -327,6 +341,22 @@ class RelicService extends ChangeNotifier {
       cinderPerAtk += 6;
       startingCinders += 15;
     }
+    if ((setCounts[RelicSetType.pyrebound] ?? 0) >= 2) {
+      aoeDmg += 0.20;
+      atk += 15;
+      activeSets.add(RelicSetType.pyrebound);
+    }
+    if ((setCounts[RelicSetType.pyrebound] ?? 0) >= 4) {
+      aoeDmg += 0.25;
+    }
+    if ((setCounts[RelicSetType.sanctified] ?? 0) >= 2) {
+      healPower += 0.25;
+      hp += 120;
+      activeSets.add(RelicSetType.sanctified);
+    }
+    if ((setCounts[RelicSetType.sanctified] ?? 0) >= 4) {
+      healPower += 0.25;
+    }
 
     return UnitRelicBonuses(
       bonusAttack: atk,
@@ -342,6 +372,8 @@ class RelicService extends ChangeNotifier {
       bonusDebuffAccuracy: accuracy,
       bonusCinderPerAttack: cinderPerAtk,
       bonusStartingCinders: startingCinders,
+      bonusAoeDamage: aoeDmg,
+      bonusHealShieldPotency: healPower,
       activeSetBonuses: activeSets,
     );
   }
@@ -447,13 +479,26 @@ class RelicService extends ChangeNotifier {
 
     final List<RelicSubStat> initialSubStats = [];
     final Set<RelicSubStatType> usedTypes = {};
+    final RelicSubStatType? forcedSubStat = switch (forcedSetType) {
+      RelicSetType.cinderforged => RelicSubStatType.cinderPerAttack,
+      RelicSetType.executioner => RelicSubStatType.critDamage,
+      RelicSetType.pyrebound => RelicSubStatType.aoeDamage,
+      RelicSetType.sanctified => RelicSubStatType.healShieldPower,
+      RelicSetType.ironclad => RelicSubStatType.defense,
+      RelicSetType.bloodleech => RelicSubStatType.lifesteal,
+      _ => null,
+    };
     for (int i = 0; i < initialSubStatCount; i++) {
       RelicSubStatType type;
-      int attempts = 0;
-      do {
-        type = _randomSubStatType();
-        attempts++;
-      } while (usedTypes.contains(type) && attempts < 10);
+      if (i == 0 && forcedSubStat != null) {
+        type = forcedSubStat;
+      } else {
+        int attempts = 0;
+        do {
+          type = _randomSubStatType();
+          attempts++;
+        } while (usedTypes.contains(type) && attempts < 10);
+      }
       usedTypes.add(type);
       initialSubStats.add(RelicSubStat(type: type, value: _randomSubStatValue(type)));
     }

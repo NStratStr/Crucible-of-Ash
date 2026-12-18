@@ -62,17 +62,18 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
 
   int get _forgeOreCost => widget.forgeTier >= 3 ? 19 : 25;
 
-  int get _forgeCinderIchorCost => widget.forgeTier >= 2 ? 120 : 150;
+  int _blueprintGoldCost(int baseGold) =>
+      widget.forgeTier >= 2 ? (baseGold * 0.80).round() : baseGold;
 
-  int get _forgeCinderOreCost => widget.forgeTier >= 3 ? 45 : 60;
+  int _blueprintOreCost(int baseOre) =>
+      widget.forgeTier >= 3 ? (baseOre * 0.75).round() : baseOre;
 
   int _refineOreCost(RelicEntity relic) =>
       widget.forgeTier >= 3 ? (relic.upgradeCostOre * 0.75).round().clamp(1, 9999) : relic.upgradeCostOre;
 
-  void _forgeNewRelic({RelicSetType? forcedSetType}) {
-    final bool isCinderCraft = forcedSetType == RelicSetType.cinderforged;
-    final int ichorCost = isCinderCraft ? _forgeCinderIchorCost : _forgeIchorCost;
-    final int oreCost = isCinderCraft ? _forgeCinderOreCost : _forgeOreCost;
+  void _forgeNewRelic({RelicSetType? forcedSetType, int? baseGold, int? baseOre}) {
+    final int ichorCost = baseGold != null ? _blueprintGoldCost(baseGold) : _forgeIchorCost;
+    final int oreCost = baseOre != null ? _blueprintOreCost(baseOre) : _forgeOreCost;
     if (widget.totalIchor < ichorCost) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -95,7 +96,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     widget.onIchorChanged?.call(widget.totalIchor - ichorCost);
     widget.onOreChanged?.call(widget.cursedOre - oreCost);
     final forged = widget.relicService.forgeRandomRelic(
-      rarity: isCinderCraft ? RelicRarity.rare : null,
+      rarity: forcedSetType != null ? RelicRarity.rare : null,
       chapter: widget.currentChapter,
       stageDepth: widget.completedLinearStages + 1,
       forcedSetType: forcedSetType,
@@ -224,36 +225,22 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                     ],
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () => _forgeNewRelic(),
-                      icon: const Icon(Icons.fireplace, size: 15),
-                      label: Text('FORGE ($_forgeIchorCost G / $_forgeOreCost O)', style: const TextStyle(fontSize: 10.0, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB3261E),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    ElevatedButton.icon(
-                      onPressed: () => _forgeNewRelic(forcedSetType: RelicSetType.cinderforged),
-                      icon: const Icon(Icons.local_fire_department, size: 14),
-                      label: Text('CINDERFORGED ($_forgeCinderIchorCost G / $_forgeCinderOreCost O)', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFF6D00),
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                      ),
-                    ),
-                  ],
+                ElevatedButton.icon(
+                  onPressed: () => _forgeNewRelic(),
+                  icon: const Icon(Icons.fireplace, size: 15),
+                  label: Text('RANDOM ($_forgeIchorCost G / $_forgeOreCost O)', style: const TextStyle(fontSize: 10.0, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFB3261E),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
                 ),
               ],
             ),
           ),
+
+          // Targeted Role Crafting Blueprints Bar
+          _buildRoleCraftingBar(),
 
           // Hero Selector Carousel
           SizedBox(
@@ -516,6 +503,18 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                             val: '+${bonuses.bonusCinderPerAttack} Cinder/Atk',
                             color: const Color(0xFFFF6D00),
                           ),
+                        if (bonuses.bonusAoeDamage > 0 || bonuses.activeSetBonuses.contains(RelicSetType.pyrebound))
+                          _buildSpecialAffixBadge(
+                            label: 'PYREBOUND',
+                            val: '+${(bonuses.bonusAoeDamage * 100).toStringAsFixed(0)}% AoE',
+                            color: const Color(0xFFFF7043),
+                          ),
+                        if (bonuses.bonusHealShieldPotency > 0 || bonuses.activeSetBonuses.contains(RelicSetType.sanctified))
+                          _buildSpecialAffixBadge(
+                            label: 'SANCTIFIED',
+                            val: '+${(bonuses.bonusHealShieldPotency * 100).toStringAsFixed(0)}% Heal/Ward',
+                            color: const Color(0xFF69F0AE),
+                          ),
                       ],
                     ),
                   ],
@@ -558,6 +557,8 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                 _buildSetFilterChip('DREAD (4)', RelicSetType.dreadnought, const Color(0xFF7E57C2)),
                 _buildSetFilterChip('CATACLYSM (4)', RelicSetType.cataclysm, const Color(0xFFFF5252)),
                 _buildSetFilterChip('CINDER (2/4)', RelicSetType.cinderforged, const Color(0xFFFF6D00)),
+                _buildSetFilterChip('AOE (2/4)', RelicSetType.pyrebound, const Color(0xFFFF7043)),
+                _buildSetFilterChip('HEAL (2/4)', RelicSetType.sanctified, const Color(0xFF69F0AE)),
               ],
             ),
           ),
@@ -1061,6 +1062,84 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     );
   }
 
+  Widget _buildRoleCraftingBar() {
+    const blueprints = [
+      (title: 'CINDER', sub: '+Cinder/Atk', setType: RelicSetType.cinderforged, baseGold: 150, baseOre: 60, color: Color(0xFFFF6D00), icon: Icons.local_fire_department),
+      (title: 'ATK / CRIT', sub: '+ATK & Crit DMG', setType: RelicSetType.executioner, baseGold: 140, baseOre: 50, color: Color(0xFFAB47BC), icon: Icons.colorize),
+      (title: 'AOE / BURN', sub: '+AoE DMG & Burn', setType: RelicSetType.pyrebound, baseGold: 140, baseOre: 55, color: Color(0xFFFF7043), icon: Icons.whatshot_outlined),
+      (title: 'HEAL / WARD', sub: '+Heal & Shield', setType: RelicSetType.sanctified, baseGold: 130, baseOre: 45, color: Color(0xFF69F0AE), icon: Icons.healing),
+      (title: 'TANK / DEF', sub: '+Armor & DEF', setType: RelicSetType.ironclad, baseGold: 120, baseOre: 40, color: Color(0xFF42A5F5), icon: Icons.shield),
+      (title: 'DRAIN / LEECH', sub: '+Lifesteal', setType: RelicSetType.bloodleech, baseGold: 130, baseOre: 45, color: Color(0xFFEF5350), icon: Icons.water_drop),
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: const BoxDecoration(
+        color: Color(0xFF12121A),
+        border: Border(bottom: BorderSide(color: Color(0xFF2B2B36))),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Text(
+                'CRAFT BY ROLE:',
+                style: TextStyle(color: Color(0xFFE5A93C), fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+              ),
+            ),
+            ...blueprints.map((bp) {
+              final int g = _blueprintGoldCost(bp.baseGold);
+              final int o = _blueprintOreCost(bp.baseOre);
+              return Container(
+                margin: const EdgeInsets.only(right: 6),
+                child: InkWell(
+                  onTap: () => _forgeNewRelic(
+                    forcedSetType: bp.setType,
+                    baseGold: bp.baseGold,
+                    baseOre: bp.baseOre,
+                  ),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: bp.color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: bp.color.withValues(alpha: 0.65), width: 1.0),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(bp.icon, size: 13, color: bp.color),
+                        const SizedBox(width: 5),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${bp.title} ($g G / $o O)',
+                              style: TextStyle(color: bp.color, fontSize: 8.8, fontWeight: FontWeight.w900),
+                            ),
+                            Text(
+                              bp.sub,
+                              style: const TextStyle(color: Colors.white60, fontSize: 7.8),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildRelicComparisonRow(RelicEntity candidate, String unitId) {
     final equipped = widget.relicService
         .getRelicsForUnit(unitId)
@@ -1071,6 +1150,8 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     final int dHp = candidate.totalHp - (equipped?.totalHp ?? 0);
     final int dSpd = candidate.totalSpeed - (equipped?.totalSpeed ?? 0);
     final int dCinder = candidate.totalCinderPerAttack - (equipped?.totalCinderPerAttack ?? 0);
+    final int dAoePct = ((candidate.totalAoeDamage - (equipped?.totalAoeDamage ?? 0.0)) * 100).round();
+    final int dHealPct = ((candidate.totalHealShieldPower - (equipped?.totalHealShieldPower ?? 0.0)) * 100).round();
 
     final List<Widget> chips = [];
     void addDelta(int val, String unit) {
@@ -1093,6 +1174,8 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     addDelta(dHp, 'HP');
     addDelta(dSpd, 'SPD');
     addDelta(dCinder, 'Cinder/Atk');
+    addDelta(dAoePct, '% AoE');
+    addDelta(dHealPct, '% Heal/Ward');
 
     if (chips.isEmpty) {
       return const Text(

@@ -194,7 +194,13 @@ class SpatialCombatEngine extends ChangeNotifier {
   bool get isSiegeResonatorActive => _matchesLivingCompanion(const ['arbalest', 'marksman', 'archer']);
   bool get isBloodhoundFrenzyActive => _matchesLivingCompanion(const ['warhound', 'hound', 'cerberus', 'reaver']);
 
-  double get retinueHealShieldMultiplier => isAuraOfVitalityActive ? 1.20 : 1.0;
+  double get retinueHealShieldMultiplier {
+    final double base = isAuraOfVitalityActive ? 1.20 : 1.0;
+    final double relicBonus = playerUnits
+        .where((u) => u.isAlive)
+        .fold<double>(0.0, (acc, u) => max(acc, u.bonusHealShieldPotency));
+    return base + relicBonus;
+  }
 
   List<String> get activeRetinuePassiveLabels {
     final labels = <String>[];
@@ -1000,6 +1006,8 @@ class SpatialCombatEngine extends ChangeNotifier {
           ultimateChargeBonus: relicBonuses.bonusUltimateCharge,
           lifestealBonus: relicBonuses.bonusLifesteal + (isCommanderLead ? skillTreeState.passiveLifestealBonus : 0.0),
           bonusCinderPerAttack: relicBonuses.bonusCinderPerAttack,
+          bonusAoeDamage: relicBonuses.bonusAoeDamage,
+          bonusHealShieldPotency: relicBonuses.bonusHealShieldPotency,
         ));
       }
     } else {
@@ -2195,6 +2203,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     int? attackerRow,
     bool ignoreArmor = false,
     bool isPhysical = true,
+    bool isAoe = false,
   }) {
     if (target.isPlayer && isDebugGodModeEnabled) {
       addLog('🛡️ [DEV GOD MODE] ${target.name} absorbed all incoming damage.');
@@ -2245,6 +2254,15 @@ class SpatialCombatEngine extends ChangeNotifier {
 
     if (attacker != null && attacker.armorPenetrationBonus > 0 && !ignoreArmor && target.armor > 0) {
       finalDmg *= (1.0 + attacker.armorPenetrationBonus * 0.5);
+    }
+    // Pyrebound AoE & Multi-Target Set/Sub-stat Scaling (+Burn at 4-Piece >= +45%)
+    if (attacker != null &&
+        attacker.bonusAoeDamage > 0 &&
+        (isAoe || trajectory == AttackTrajectory.lobbedMagic || trajectory == AttackTrajectory.flanking)) {
+      finalDmg *= (1.0 + attacker.bonusAoeDamage);
+      if (attacker.bonusAoeDamage >= 0.45) {
+        target.burnDuration = max(target.burnDuration, 60);
+      }
     }
     // GDD Sec 7.1: Ashen Reckoning 2.0x Damage Multiplier
     if (isAshenReckoningActive) {
@@ -3516,6 +3534,20 @@ class SpatialCombatEngine extends ChangeNotifier {
     if (isStalkerKeenEdgeActive && (Random().nextDouble() < 0.15)) {
       sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 4);
       addLog('🗡️ [STALKER KEEN EDGE] The Ash Sculptor crits and channels +4 bonus Cinders -> ${sculptor.crucibleCinders}/100!');
+    }
+
+    // Sanctified 4-Piece Set Bonus: Every skill mends lowest-HP living ally for 5% Max HP
+    if (sculptor.bonusHealShieldPotency >= 0.50) {
+      final livingAllies = playerUnits.where((u) => u.isAlive).toList()
+        ..sort((a, b) => (a.hp / max(1, a.maxHp)).compareTo(b.hp / max(1, b.maxHp)));
+      final lowest = livingAllies.firstOrNull;
+      if (lowest != null) {
+        final int mendAmt = max(10, (lowest.maxHp * 0.05 * retinueHealShieldMultiplier).round());
+        final int before = lowest.hp;
+        lowest.hp = min(lowest.maxHp, lowest.hp + mendAmt);
+        totalHealingDone += (lowest.hp - before);
+        addLog('💚 [SANCTIFIED 4-PC] ${lowest.name} mended for +${lowest.hp - before} HP!');
+      }
     }
 
     if (actionType == 'forge_cleave' || actionType == 'cleave' || actionType == 'cold_iron_slam' || actionType == 'siphon_rend' || actionType == 'corrosive_touch' || actionType == 'vitae_mending' || actionType == 'mending_ash' || actionType == 'calamity_sweep') {

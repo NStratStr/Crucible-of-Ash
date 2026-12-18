@@ -324,6 +324,8 @@ class CombatUnitState {
   double ultimateChargeBonus; // Ultimate / Focus generation
   double lifestealBonus; // Sanguine Lifesteal on strike
   int bonusCinderPerAttack; // Bonus Cinder generated per basic attack (Relic Set / Sub-stat)
+  double bonusAoeDamage; // Bonus AoE Skill DMG from Pyrebound set / sub-stats
+  double bonusHealShieldPotency; // Bonus Heal & Aegis Shield potency from Sanctified set / sub-stats
   double damageReductionMultiplier;
 
   CombatUnitState({
@@ -392,6 +394,8 @@ class CombatUnitState {
     this.ultimateChargeBonus = 0.0,
     this.lifestealBonus = 0.0,
     this.bonusCinderPerAttack = 0,
+    this.bonusAoeDamage = 0.0,
+    this.bonusHealShieldPotency = 0.0,
   })  : stagger = stagger ?? maxStagger,
         baseMaxHp = baseMaxHp ?? maxHp,
         chiseledTraitIds = chiseledTraitIds != null ? List<String>.from(chiseledTraitIds) : [],

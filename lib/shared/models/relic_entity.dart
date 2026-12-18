@@ -69,6 +69,8 @@ enum RelicSubStatType {
   defense,         // +15 to +30 DEF
   hp,              // +60 to +120 HP
   cinderPerAttack, // +1 to +3 Cinder per Basic Attack
+  aoeDamage,       // +6% to +12% AoE Skill Damage
+  healShieldPower, // +6% to +12% Healing & Aegis Shield Potency
 }
 
 @immutable
@@ -107,6 +109,10 @@ class RelicSubStat {
         return '+${value.toInt()} HP';
       case RelicSubStatType.cinderPerAttack:
         return '+${value.toInt()} Cinder/Atk';
+      case RelicSubStatType.aoeDamage:
+        return '+${(value * 100).toStringAsFixed(0)}% AoE DMG';
+      case RelicSubStatType.healShieldPower:
+        return '+${(value * 100).toStringAsFixed(0)}% Heal/Ward';
     }
   }
 
@@ -136,6 +142,10 @@ class RelicSubStat {
         return const Color(0xFFA5D6A7);
       case RelicSubStatType.cinderPerAttack:
         return const Color(0xFFFF6D00);
+      case RelicSubStatType.aoeDamage:
+        return const Color(0xFFFF7043);
+      case RelicSubStatType.healShieldPower:
+        return const Color(0xFF69F0AE);
     }
   }
 
@@ -168,6 +178,8 @@ enum RelicSetType {
   dreadnought,   // 4-pc: +30% Max HP; reflects 20% damage back to attackers
   cataclysm,     // 4-pc: +40% Ultimate Ability Damage
   cinderforged,  // 2/4-pc: +4/+10 Cinder per Attack, +15 ATK, +15 Starting Cinders (Dungeon/Quest)
+  pyrebound,     // 2/4-pc: +20%/+45% AoE Skill DMG, AoE applies 2s Burn
+  sanctified,    // 2/4-pc: +25%/+50% Heal/Ward Potency, skills mend lowest ally
 }
 
 enum RelicRarity {
@@ -310,6 +322,28 @@ class RelicEntity {
       }
     }
     return cinders;
+  }
+
+  /// Total bonus AoE damage provided by sub-stats
+  double get totalAoeDamage {
+    double aoe = 0.0;
+    for (final s in subStats) {
+      if (s.type == RelicSubStatType.aoeDamage) {
+        aoe += s.value;
+      }
+    }
+    return aoe;
+  }
+
+  /// Total bonus Healing & Shield potency provided by sub-stats
+  double get totalHealShieldPower {
+    double heal = 0.0;
+    for (final s in subStats) {
+      if (s.type == RelicSubStatType.healShieldPower) {
+        heal += s.value;
+      }
+    }
+    return heal;
   }
 
   /// Total Attack including sub-stats and +10 Masterwork resonance
@@ -509,6 +543,10 @@ class RelicEntity {
         return '4-Piece: +40% Ultimate Ability / Limit Burst strike damage';
       case RelicSetType.cinderforged:
         return '2-Piece: +4 Cinder per Basic Attack & +15 ATK | 4-Piece: +10 Cinder/Atk & +15 Starting Cinders (Dungeon/Quest Set)';
+      case RelicSetType.pyrebound:
+        return '2-Piece: +20% AoE Skill DMG & +15 ATK | 4-Piece: +45% AoE DMG & AoE hits inflict 2s Burn';
+      case RelicSetType.sanctified:
+        return '2-Piece: +25% Heal & Shield Potency & +120 HP | 4-Piece: +50% Heal/Ward & skills mend lowest ally 5% HP';
     }
   }
 
@@ -538,6 +576,10 @@ class RelicEntity {
         return 'Cataclysm (4-Piece)';
       case RelicSetType.cinderforged:
         return 'Cinderforged (2/4-Piece)';
+      case RelicSetType.pyrebound:
+        return 'Pyrebound (2/4-Piece)';
+      case RelicSetType.sanctified:
+        return 'Sanctified (2/4-Piece)';
     }
   }
 
@@ -551,6 +593,8 @@ class RelicEntity {
       case RelicSetType.soulbinder:
       case RelicSetType.hexseeker:
       case RelicSetType.cinderforged:
+      case RelicSetType.pyrebound:
+      case RelicSetType.sanctified:
         return 2;
       case RelicSetType.executioner:
       case RelicSetType.blightweaver:
@@ -586,6 +630,10 @@ class RelicEntity {
         return 'Ultimate Decimation (ideal for devastating Limit Burst finish)';
       case RelicSetType.cinderforged:
         return 'Dungeon & Quest Exclusive — Rapid Cinder Generation & Skill Cycling';
+      case RelicSetType.pyrebound:
+        return 'AoE & Cleave Specialist — Amplifies multi-target skills & applies Burn';
+      case RelicSetType.sanctified:
+        return 'Healer & Ward Specialist — Boosts healing, Aegis shields & squad sustain';
     }
   }
 
@@ -615,6 +663,10 @@ class RelicEntity {
         return const Color(0xFFFF5252);
       case RelicSetType.cinderforged:
         return const Color(0xFFFF6D00);
+      case RelicSetType.pyrebound:
+        return const Color(0xFFFF7043);
+      case RelicSetType.sanctified:
+        return const Color(0xFF69F0AE);
     }
   }
 
@@ -644,6 +696,10 @@ class RelicEntity {
         return Icons.whatshot;
       case RelicSetType.cinderforged:
         return Icons.local_fire_department;
+      case RelicSetType.pyrebound:
+        return Icons.whatshot_outlined;
+      case RelicSetType.sanctified:
+        return Icons.healing;
     }
   }
 
