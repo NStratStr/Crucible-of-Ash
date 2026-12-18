@@ -13,6 +13,10 @@ class RelicForgeScreen extends StatefulWidget {
   final int cursedOre;
   final ValueChanged<int>? onIchorChanged;
   final ValueChanged<int>? onOreChanged;
+  final int brimSlagCores;
+  final int solarIron;
+  final int quicksilver;
+  final void Function(String catalystType, int amount)? onCatalystSpent;
   final int currentChapter;
   final int completedLinearStages;
   final int forgeTier;
@@ -25,6 +29,10 @@ class RelicForgeScreen extends StatefulWidget {
     this.cursedOre = 0,
     this.onIchorChanged,
     this.onOreChanged,
+    this.brimSlagCores = 0,
+    this.solarIron = 0,
+    this.quicksilver = 0,
+    this.onCatalystSpent,
     this.currentChapter = 1,
     this.completedLinearStages = 0,
     this.forgeTier = 1,
@@ -71,7 +79,27 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
   int _refineOreCost(RelicEntity relic) =>
       widget.forgeTier >= 3 ? (relic.upgradeCostOre * 0.75).round().clamp(1, 9999) : relic.upgradeCostOre;
 
-  void _forgeNewRelic({RelicSetType? forcedSetType, int? baseGold, int? baseOre}) {
+  int _catalystStock(String? type) {
+    switch (type) {
+      case 'brimSlag':
+        return widget.brimSlagCores;
+      case 'solarIron':
+        return widget.solarIron;
+      case 'quicksilver':
+        return widget.quicksilver;
+      default:
+        return 0;
+    }
+  }
+
+  void _forgeNewRelic({
+    RelicSetType? forcedSetType,
+    int? baseGold,
+    int? baseOre,
+    String? catalystType,
+    String? catalystName,
+    int catalystCost = 0,
+  }) {
     final int ichorCost = baseGold != null ? _blueprintGoldCost(baseGold) : _forgeIchorCost;
     final int oreCost = baseOre != null ? _blueprintOreCost(baseOre) : _forgeOreCost;
     if (widget.totalIchor < ichorCost) {
@@ -92,9 +120,21 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
       );
       return;
     }
+    if (catalystCost > 0 && _catalystStock(catalystType) < catalystCost) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Requires $catalystCost $catalystName! Earn Dungeon Catalysts from Catacomb Delves, Bosses, or Sanctuary Bounties.'),
+          backgroundColor: const Color(0xFF6A1B9A),
+        ),
+      );
+      return;
+    }
 
     widget.onIchorChanged?.call(widget.totalIchor - ichorCost);
     widget.onOreChanged?.call(widget.cursedOre - oreCost);
+    if (catalystCost > 0 && catalystType != null) {
+      widget.onCatalystSpent?.call(catalystType, catalystCost);
+    }
     final forged = widget.relicService.forgeRandomRelic(
       rarity: forcedSetType != null ? RelicRarity.rare : null,
       chapter: widget.currentChapter,
@@ -102,9 +142,10 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
       forcedSetType: forcedSetType,
     );
 
+    final String catNote = catalystCost > 0 ? ' & $catalystCost $catalystName' : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Forged ${forged.name} (${forged.rarity.name.toUpperCase()})! Spent $ichorCost Gold & $oreCost Ore.'),
+        content: Text('Forged ${forged.name} (${forged.rarity.name.toUpperCase()})! Spent $ichorCost Gold, $oreCost Ore$catNote.'),
         backgroundColor: forged.rarityColor,
       ),
     );
@@ -1064,12 +1105,12 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
 
   Widget _buildRoleCraftingBar() {
     const blueprints = [
-      (title: 'CINDER', sub: '+Cinder/Atk', setType: RelicSetType.cinderforged, baseGold: 150, baseOre: 60, color: Color(0xFFFF6D00), icon: Icons.local_fire_department),
-      (title: 'ATK / CRIT', sub: '+ATK & Crit DMG', setType: RelicSetType.executioner, baseGold: 140, baseOre: 50, color: Color(0xFFAB47BC), icon: Icons.colorize),
-      (title: 'AOE / BURN', sub: '+AoE DMG & Burn', setType: RelicSetType.pyrebound, baseGold: 140, baseOre: 55, color: Color(0xFFFF7043), icon: Icons.whatshot_outlined),
-      (title: 'HEAL / WARD', sub: '+Heal & Shield', setType: RelicSetType.sanctified, baseGold: 130, baseOre: 45, color: Color(0xFF69F0AE), icon: Icons.healing),
-      (title: 'TANK / DEF', sub: '+Armor & DEF', setType: RelicSetType.ironclad, baseGold: 120, baseOre: 40, color: Color(0xFF42A5F5), icon: Icons.shield),
-      (title: 'DRAIN / LEECH', sub: '+Lifesteal', setType: RelicSetType.bloodleech, baseGold: 130, baseOre: 45, color: Color(0xFFEF5350), icon: Icons.water_drop),
+      (title: 'CINDER', sub: '+Cinder/Atk', setType: RelicSetType.cinderforged, baseGold: 150, baseOre: 60, catType: 'brimSlag', catName: 'Brim-Slag', catShort: '1 Slag', catCost: 1, color: Color(0xFFFF6D00), icon: Icons.local_fire_department),
+      (title: 'ATK / CRIT', sub: '+ATK & Crit DMG', setType: RelicSetType.executioner, baseGold: 140, baseOre: 50, catType: 'brimSlag', catName: 'Brim-Slag', catShort: '1 Slag', catCost: 1, color: Color(0xFFAB47BC), icon: Icons.colorize),
+      (title: 'AOE / BURN', sub: '+AoE DMG & Burn', setType: RelicSetType.pyrebound, baseGold: 140, baseOre: 55, catType: 'quicksilver', catName: 'Quicksilver', catShort: '1 Quicksilv', catCost: 1, color: Color(0xFFFF7043), icon: Icons.whatshot_outlined),
+      (title: 'HEAL / WARD', sub: '+Heal & Shield', setType: RelicSetType.sanctified, baseGold: 130, baseOre: 45, catType: 'solarIron', catName: 'Solar-Iron', catShort: '1 Solar', catCost: 1, color: Color(0xFF69F0AE), icon: Icons.healing),
+      (title: 'TANK / DEF', sub: '+Armor & DEF', setType: RelicSetType.ironclad, baseGold: 120, baseOre: 40, catType: 'solarIron', catName: 'Solar-Iron', catShort: '1 Solar', catCost: 1, color: Color(0xFF42A5F5), icon: Icons.shield),
+      (title: 'DRAIN / LEECH', sub: '+Lifesteal', setType: RelicSetType.bloodleech, baseGold: 130, baseOre: 45, catType: 'quicksilver', catName: 'Quicksilver', catShort: '1 Quicksilv', catCost: 1, color: Color(0xFFEF5350), icon: Icons.water_drop),
     ];
 
     return Container(
@@ -1079,63 +1120,91 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
         color: Color(0xFF12121A),
         border: Border(bottom: BorderSide(color: Color(0xFF2B2B36))),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: Text(
-                'CRAFT BY ROLE:',
-                style: TextStyle(color: Color(0xFFE5A93C), fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'DUNGEON CATALYSTS:',
+                style: TextStyle(color: Color(0xFF8E8EA0), fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
               ),
-            ),
-            ...blueprints.map((bp) {
-              final int g = _blueprintGoldCost(bp.baseGold);
-              final int o = _blueprintOreCost(bp.baseOre);
-              return Container(
-                margin: const EdgeInsets.only(right: 6),
-                child: InkWell(
-                  onTap: () => _forgeNewRelic(
-                    forcedSetType: bp.setType,
-                    baseGold: bp.baseGold,
-                    baseOre: bp.baseOre,
+              const SizedBox(width: 8),
+              Text(
+                '🔥 Brim-Slag: ${widget.brimSlagCores}   •   🛡️ Solar-Iron: ${widget.solarIron}   •   ⚗️ Quicksilver: ${widget.quicksilver}   (Farm Catacomb Delves / Bosses)',
+                style: const TextStyle(color: Color(0xFFCE93D8), fontSize: 8.5, fontWeight: FontWeight.bold),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: Text(
+                    'CRAFT SET:',
+                    style: TextStyle(color: Color(0xFFE5A93C), fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.6),
                   ),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: bp.color.withValues(alpha: 0.14),
+                ),
+                ...blueprints.map((bp) {
+                  final int g = _blueprintGoldCost(bp.baseGold);
+                  final int o = _blueprintOreCost(bp.baseOre);
+                  final bool hasCat = _catalystStock(bp.catType) >= bp.catCost;
+                  return Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    child: InkWell(
+                      onTap: () => _forgeNewRelic(
+                        forcedSetType: bp.setType,
+                        baseGold: bp.baseGold,
+                        baseOre: bp.baseOre,
+                        catalystType: bp.catType,
+                        catalystName: bp.catName,
+                        catalystCost: bp.catCost,
+                      ),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: bp.color.withValues(alpha: 0.65), width: 1.0),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(bp.icon, size: 13, color: bp.color),
-                        const SizedBox(width: 5),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: bp.color.withValues(alpha: hasCat ? 0.14 : 0.05),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: hasCat ? bp.color.withValues(alpha: 0.70) : Colors.white12,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              '${bp.title} ($g G / $o O)',
-                              style: TextStyle(color: bp.color, fontSize: 8.8, fontWeight: FontWeight.w900),
-                            ),
-                            Text(
-                              bp.sub,
-                              style: const TextStyle(color: Colors.white60, fontSize: 7.8),
+                            Icon(bp.icon, size: 13, color: hasCat ? bp.color : Colors.white38),
+                            const SizedBox(width: 5),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${bp.title} ($g G / $o O + ${bp.catShort})',
+                                  style: TextStyle(color: hasCat ? bp.color : Colors.white54, fontSize: 8.6, fontWeight: FontWeight.w900),
+                                ),
+                                Text(
+                                  bp.sub,
+                                  style: const TextStyle(color: Colors.white60, fontSize: 7.8),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

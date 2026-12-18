@@ -476,20 +476,62 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                         ),
                       ),
                       icon: const Icon(Icons.restart_alt, size: 12, color: Color(0xFFFFD54F)),
-                      label: const Text(
-                        'RESPEC',
-                        style: TextStyle(fontSize: 8.8, fontWeight: FontWeight.bold),
+                      label: Text(
+                        'RESPEC (${SpatialCombatEngine.fullRespecGoldFee}G)',
+                        style: const TextStyle(fontSize: 8.8, fontWeight: FontWeight.bold),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          engine.respecSkillsWithRefund();
-                        });
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Skill points & invested Gold/Ore refunded!'),
-                            duration: Duration(seconds: 2),
+                      onPressed: () async {
+                        const int fee = SpatialCombatEngine.fullRespecGoldFee;
+                        if (engine.unboundAshWallet < fee) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Requires $fee Gold to respec Skills & Attributes.'),
+                              backgroundColor: Color(0xFFB3261E),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                          return;
+                        }
+                        final bool? confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dCtx) => AlertDialog(
+                            backgroundColor: const Color(0xFF14131B),
+                            title: const Text(
+                              'RESPEC SKILLS & ATTRIBUTES',
+                              style: TextStyle(color: Color(0xFFFFD54F), fontSize: 13, fontWeight: FontWeight.w900),
+                            ),
+                            content: const Text(
+                              'Pay $fee Gold to refund all Skill Points, exclusive path locks, Skill Gold/Ore, and Attribute Points so you can test a new build?',
+                              style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(dCtx).pop(false),
+                                child: const Text('CANCEL', style: TextStyle(color: Colors.white54)),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE5A93C), foregroundColor: Colors.black),
+                                onPressed: () => Navigator.of(dCtx).pop(true),
+                                child: const Text('RESPEC ($fee G)', style: TextStyle(fontWeight: FontWeight.bold)),
+                              ),
+                            ],
                           ),
                         );
+                        if (confirmed != true || !mounted) return;
+                        bool ok = false;
+                        setState(() {
+                          ok = engine.respecSkillsWithRefund(respecFeeGold: fee);
+                        });
+                        if (ok) {
+                          widget.onCommanderIdentityChanged?.call();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Skills & Attributes respec complete ($fee Gold fee paid)!'),
+                              backgroundColor: Color(0xFF2E7D32),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        }
                       },
                     ),
                   ],
@@ -653,10 +695,31 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
             if (state.totalAllocatedStatPoints > 0)
               InkWell(
                 onTap: () {
+                  const int fee = SpatialCombatEngine.statResetGoldFee;
+                  if (widget.engine.unboundAshWallet < fee) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Requires $fee Gold to reset Attribute Points.'),
+                        backgroundColor: Color(0xFFB3261E),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                    return;
+                  }
+                  bool ok = false;
                   setState(() {
-                    state.resetStatPoints();
-                    widget.onCommanderIdentityChanged?.call();
+                    ok = widget.engine.resetAttributeStatsForGold(feeGold: fee);
                   });
+                  if (ok) {
+                    widget.onCommanderIdentityChanged?.call();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Attribute Points refunded ($fee Gold)!'),
+                        backgroundColor: Color(0xFF2E7D32),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
                 },
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
@@ -667,7 +730,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                     border: Border.all(color: Colors.white24),
                   ),
                   child: const Text(
-                    'RESET',
+                    'RESET (${SpatialCombatEngine.statResetGoldFee}G)',
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 8.5,

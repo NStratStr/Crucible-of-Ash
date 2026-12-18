@@ -382,18 +382,38 @@ class SpatialCombatEngine extends ChangeNotifier {
     return true;
   }
 
-  void respecSkillsWithRefund() {
+  static const int fullRespecGoldFee = 150;
+  static const int statResetGoldFee = 50;
+
+  bool respecSkillsWithRefund({int respecFeeGold = 0}) {
+    if (respecFeeGold > 0 && unboundAshWallet < respecFeeGold) {
+      return false;
+    }
     skillTreeState.respecAllPoints();
-    if (_spentSkillGold > 0 || _spentSkillOre > 0) {
-      final int refundGold = _spentSkillGold;
-      final int refundOre = _spentSkillOre;
-      unboundAshWallet += refundGold;
-      distilledVitaeWallet += refundOre;
-      _spentSkillGold = 0;
-      _spentSkillOre = 0;
-      onSpendCurrencies?.call(refundGold, refundOre);
+    final int refundGold = _spentSkillGold;
+    final int refundOre = _spentSkillOre;
+    final int netGoldDelta = refundGold - respecFeeGold;
+    unboundAshWallet = max(0, unboundAshWallet + netGoldDelta);
+    distilledVitaeWallet += refundOre;
+    _spentSkillGold = 0;
+    _spentSkillOre = 0;
+    if (netGoldDelta != 0 || refundOre != 0) {
+      onSpendCurrencies?.call(netGoldDelta, refundOre);
     }
     notifyListeners();
+    return true;
+  }
+
+  bool resetAttributeStatsForGold({int feeGold = statResetGoldFee}) {
+    if (skillTreeState.totalAllocatedStatPoints <= 0) return false;
+    if (feeGold > 0 && unboundAshWallet < feeGold) return false;
+    if (feeGold > 0) {
+      unboundAshWallet -= feeGold;
+      onSpendCurrencies?.call(-feeGold, 0);
+    }
+    skillTreeState.resetStatPoints();
+    notifyListeners();
+    return true;
   }
 
   static const int minionUpgradeGoldCost = 120;

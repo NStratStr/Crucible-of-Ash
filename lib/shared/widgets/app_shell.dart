@@ -3084,13 +3084,42 @@ class _AppShellState extends State<AppShell> {
               _launchDelveCombat(room, squadWithHp);
             },
             onExtractionConfirmed: ({required ichor, required ore, required sigils, required plinthShards}) {
+              final int delveCatalystRoll = (ichor + ore) % 3;
+              int addSlag = 0;
+              int addSolar = 0;
+              int addQuick = 0;
+              if (sigils > 0 || ore >= 40) {
+                addSlag = 1;
+                addSolar = 1;
+                addQuick = 1;
+              } else if (ore >= 15 || ichor >= 80) {
+                if (delveCatalystRoll == 0) addSlag = 1;
+                if (delveCatalystRoll == 1) addSolar = 1;
+                if (delveCatalystRoll == 2) addQuick = 1;
+              }
               setState(() {
                 _totalIchor += ichor;
                 _cursedOre += ore;
                 _bloodlineSigils += sigils;
+                _brimSlagCores += addSlag;
+                _solarIron += addSolar;
+                _quicksilver += addQuick;
                 _plinthService.addShards(plinthShards);
               });
               _saveCurrentState();
+              if (addSlag + addSolar + addQuick > 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Dungeon Catalysts Extracted: '
+                      '${addSlag > 0 ? "+$addSlag Brim-Slag " : ""}'
+                      '${addSolar > 0 ? "+$addSolar Solar-Iron " : ""}'
+                      '${addQuick > 0 ? "+$addQuick Quicksilver" : ""}',
+                    ),
+                    backgroundColor: const Color(0xFF6A1B9A),
+                  ),
+                );
+              }
             },
             onClose: () => Navigator.of(ctx).pop(),
           ),
@@ -4051,6 +4080,17 @@ class _AppShellState extends State<AppShell> {
                       currentChapter: _currentChapter,
                       completedLinearStages: _completedLinearStages,
                       forgeTier: _forgeTier,
+                      brimSlagCores: _brimSlagCores,
+                      solarIron: _solarIron,
+                      quicksilver: _quicksilver,
+                      onCatalystSpent: (type, amount) {
+                        setState(() {
+                          if (type == 'brimSlag') _brimSlagCores = max(0, _brimSlagCores - amount);
+                          if (type == 'solarIron') _solarIron = max(0, _solarIron - amount);
+                          if (type == 'quicksilver') _quicksilver = max(0, _quicksilver - amount);
+                        });
+                        _saveCurrentState();
+                      },
                     ),
                   ),
                   // Tab 4: Sanctuary & Summoning Hub
