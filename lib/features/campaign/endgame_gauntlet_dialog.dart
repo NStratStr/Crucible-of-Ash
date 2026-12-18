@@ -127,6 +127,74 @@ extension DungeonDifficultyTierMeta on DungeonDifficultyTier {
         return const Color(0xFFFF5252);
     }
   }
+
+  int get requiredSculptorLevel {
+    switch (this) {
+      case DungeonDifficultyTier.initiate:
+        return 1;
+      case DungeonDifficultyTier.standard:
+        return 3;
+      case DungeonDifficultyTier.tormentI:
+        return 5;
+      case DungeonDifficultyTier.tormentII:
+        return 8;
+      case DungeonDifficultyTier.tormentIII:
+        return 12;
+    }
+  }
+
+  int get requiredStages {
+    switch (this) {
+      case DungeonDifficultyTier.initiate:
+        return 0;
+      case DungeonDifficultyTier.standard:
+        return 4;
+      case DungeonDifficultyTier.tormentI:
+        return 8;
+      case DungeonDifficultyTier.tormentII:
+      case DungeonDifficultyTier.tormentIII:
+        return 10;
+    }
+  }
+
+  int get requiredChapter {
+    switch (this) {
+      case DungeonDifficultyTier.initiate:
+      case DungeonDifficultyTier.standard:
+      case DungeonDifficultyTier.tormentI:
+        return 1;
+      case DungeonDifficultyTier.tormentII:
+        return 2;
+      case DungeonDifficultyTier.tormentIII:
+        return 3;
+    }
+  }
+
+  String get requirementLabel {
+    switch (this) {
+      case DungeonDifficultyTier.initiate:
+        return 'Lv.1+';
+      case DungeonDifficultyTier.standard:
+        return 'Lv.3 & Stage 1-4';
+      case DungeonDifficultyTier.tormentI:
+        return 'Lv.5 & Stage 1-8';
+      case DungeonDifficultyTier.tormentII:
+        return 'Lv.8 & Ch.2';
+      case DungeonDifficultyTier.tormentIII:
+        return 'Lv.12 & Ch.3';
+    }
+  }
+
+  bool isUnlocked({
+    required int sculptorLevel,
+    required int completedStages,
+    required int maxUnlockedChapter,
+  }) {
+    if (sculptorLevel < requiredSculptorLevel) return false;
+    if (maxUnlockedChapter > requiredChapter) return true;
+    if (maxUnlockedChapter < requiredChapter) return false;
+    return requiredChapter > 1 || completedStages >= requiredStages;
+  }
 }
 
 enum EndgameTrialType {
@@ -147,6 +215,10 @@ class EndgameTrialDefinition {
   final String rewardsText;
   final IconData icon;
   final Color themeColor;
+  final int requiredSculptorLevel;
+  final int requiredStages;
+  final int requiredChapter;
+  final String requirementLabel;
 
   const EndgameTrialDefinition({
     required this.type,
@@ -157,17 +229,38 @@ class EndgameTrialDefinition {
     required this.rewardsText,
     required this.icon,
     required this.themeColor,
+    this.requiredSculptorLevel = 1,
+    this.requiredStages = 0,
+    this.requiredChapter = 1,
+    this.requirementLabel = 'Lv.1+',
   });
+
+  bool isUnlocked({
+    required int sculptorLevel,
+    required int completedStages,
+    required int maxUnlockedChapter,
+  }) {
+    if (sculptorLevel < requiredSculptorLevel) return false;
+    if (maxUnlockedChapter > requiredChapter) return true;
+    if (maxUnlockedChapter < requiredChapter) return false;
+    return requiredChapter > 1 || completedStages >= requiredStages;
+  }
 }
 
 class EndgameGauntletDialog extends StatefulWidget {
   final List<UnitEntity>? activeSquad;
   final Set<EndgameTrialType> clearedTrials;
+  final int sculptorLevel;
+  final int completedStages;
+  final int maxUnlockedChapter;
 
   const EndgameGauntletDialog({
     super.key,
     this.activeSquad,
     this.clearedTrials = const {},
+    this.sculptorLevel = 1,
+    this.completedStages = 0,
+    this.maxUnlockedChapter = 1,
   });
 
   static const List<EndgameTrialDefinition> trials = [
@@ -180,6 +273,10 @@ class EndgameGauntletDialog extends StatefulWidget {
       rewardsText: 'Solar-Iron (Relic Forge) • Legendary Relic • +2,000 Gold',
       icon: Icons.shield,
       themeColor: Color(0xFFD32F2F),
+      requiredSculptorLevel: 4,
+      requiredStages: 7,
+      requiredChapter: 1,
+      requirementLabel: 'Lv.4 & Stage 1-7',
     ),
     EndgameTrialDefinition(
       type: EndgameTrialType.lineageCrypt,
@@ -190,6 +287,10 @@ class EndgameGauntletDialog extends StatefulWidget {
       rewardsText: 'Brim-Slag Cores (Great Crucible) • +800 Gold • +800 Brigade XP',
       icon: Icons.pets,
       themeColor: Color(0xFFFB8C00),
+      requiredSculptorLevel: 2,
+      requiredStages: 3,
+      requiredChapter: 1,
+      requirementLabel: 'Lv.2 & Stage 1-3',
     ),
     EndgameTrialDefinition(
       type: EndgameTrialType.deathlessCrypt,
@@ -200,6 +301,10 @@ class EndgameGauntletDialog extends StatefulWidget {
       rewardsText: 'Quicksilver (Quicksilver Spindle) • +900 Gold • +2 Bloodline Sigils',
       icon: Icons.brightness_3,
       themeColor: Color(0xFF7E57C2),
+      requiredSculptorLevel: 3,
+      requiredStages: 5,
+      requiredChapter: 1,
+      requirementLabel: 'Lv.3 & Stage 1-5',
     ),
     EndgameTrialDefinition(
       type: EndgameTrialType.abyssalDescent,
@@ -210,6 +315,10 @@ class EndgameGauntletDialog extends StatefulWidget {
       rewardsText: 'Epic Relic • +1,200 Gold • +1,000 Brigade XP',
       icon: Icons.dark_mode,
       themeColor: Color(0xFF8E24AA),
+      requiredSculptorLevel: 5,
+      requiredStages: 8,
+      requiredChapter: 1,
+      requirementLabel: 'Lv.5 & Stage 1-8',
     ),
     EndgameTrialDefinition(
       type: EndgameTrialType.abyssalDescentII,
@@ -220,6 +329,10 @@ class EndgameGauntletDialog extends StatefulWidget {
       rewardsText: 'Epic/Legendary Relic • +1,600 Gold • +2 Bloodline Sigils',
       icon: Icons.grain,
       themeColor: Color(0xFF5E35B1),
+      requiredSculptorLevel: 8,
+      requiredStages: 10,
+      requiredChapter: 2,
+      requirementLabel: 'Lv.8 & Ch.2',
     ),
     EndgameTrialDefinition(
       type: EndgameTrialType.abyssalDescentIII,
@@ -230,6 +343,10 @@ class EndgameGauntletDialog extends StatefulWidget {
       rewardsText: 'Guaranteed Legendary Relic • +2,500 Gold • +3 Bloodline Sigils',
       icon: Icons.brightness_auto,
       themeColor: Color(0xFFB71C1C),
+      requiredSculptorLevel: 12,
+      requiredStages: 10,
+      requiredChapter: 3,
+      requirementLabel: 'Lv.12 & Ch.3',
     ),
   ];
 
@@ -237,6 +354,9 @@ class EndgameGauntletDialog extends StatefulWidget {
     BuildContext context, {
     List<UnitEntity>? activeSquad,
     Set<EndgameTrialType> clearedTrials = const {},
+    int sculptorLevel = 1,
+    int completedStages = 0,
+    int maxUnlockedChapter = 1,
   }) {
     return showModalBottomSheet<({EndgameTrialType type, DungeonDifficultyTier tier})>(
       context: context,
@@ -245,6 +365,9 @@ class EndgameGauntletDialog extends StatefulWidget {
       builder: (_) => EndgameGauntletDialog(
         activeSquad: activeSquad,
         clearedTrials: clearedTrials,
+        sculptorLevel: sculptorLevel,
+        completedStages: completedStages,
+        maxUnlockedChapter: maxUnlockedChapter,
       ),
     );
   }
@@ -270,6 +393,33 @@ class _EndgameGauntletDialogState extends State<EndgameGauntletDialog> {
   }
 
   void _onEngageTrial(BuildContext context, EndgameTrialDefinition trial) {
+    final bool progUnlocked = trial.isUnlocked(
+      sculptorLevel: widget.sculptorLevel,
+      completedStages: widget.completedStages,
+      maxUnlockedChapter: widget.maxUnlockedChapter,
+    );
+    if (!progUnlocked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${trial.title} requires ${trial.requirementLabel} (Your Sculptor: Lv.${widget.sculptorLevel})!'),
+          backgroundColor: const Color(0xFF37474F),
+        ),
+      );
+      return;
+    }
+    if (!_selectedTier.isUnlocked(
+      sculptorLevel: widget.sculptorLevel,
+      completedStages: widget.completedStages,
+      maxUnlockedChapter: widget.maxUnlockedChapter,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_selectedTier.label} tier requires ${_selectedTier.requirementLabel}!'),
+          backgroundColor: const Color(0xFF37474F),
+        ),
+      );
+      return;
+    }
     if (trial.type == EndgameTrialType.lineageCrypt) {
       final count = _beastAndSkirmisherCount;
       if (count < 2) {
@@ -458,31 +608,67 @@ class _EndgameGauntletDialogState extends State<EndgameGauntletDialog> {
                   child: Row(
                     children: DungeonDifficultyTier.values.map((tier) {
                       final bool isSelected = _selectedTier == tier;
+                      final bool tierUnlocked = tier.isUnlocked(
+                        sculptorLevel: widget.sculptorLevel,
+                        completedStages: widget.completedStages,
+                        maxUnlockedChapter: widget.maxUnlockedChapter,
+                      );
                       return Padding(
                         padding: EdgeInsets.only(right: tier != DungeonDifficultyTier.tormentIII ? 6 : 0),
                         child: InkWell(
-                          onTap: () => setState(() => _selectedTier = tier),
+                          onTap: () {
+                            if (!tierUnlocked) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('${tier.label} tier requires ${tier.requirementLabel} (Your Sculptor: Lv.${widget.sculptorLevel})!'),
+                                  backgroundColor: const Color(0xFF37474F),
+                                ),
+                              );
+                              return;
+                            }
+                            setState(() => _selectedTier = tier);
+                          },
                           borderRadius: BorderRadius.circular(6),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                             decoration: BoxDecoration(
-                              color: isSelected ? tier.color.withValues(alpha: 0.18) : const Color(0xFF0C0B10),
+                              color: isSelected
+                                  ? tier.color.withValues(alpha: 0.18)
+                                  : (tierUnlocked ? const Color(0xFF0C0B10) : const Color(0xFF08080C)),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: isSelected ? tier.color : Colors.white12,
+                                color: isSelected ? tier.color : (tierUnlocked ? Colors.white24 : Colors.white10),
                                 width: isSelected ? 1.5 : 0.8,
                               ),
                             ),
-                            child: Center(
-                              child: Text(
-                                tier.label,
-                                style: TextStyle(
-                                  color: isSelected ? tier.color : Colors.white54,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!tierUnlocked) ...[
+                                  const Icon(Icons.lock_outline, size: 11, color: Colors.white38),
+                                  const SizedBox(width: 4),
+                                ],
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tier.label,
+                                      style: TextStyle(
+                                        color: isSelected ? tier.color : (tierUnlocked ? Colors.white70 : Colors.white38),
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                    if (!tierUnlocked)
+                                      Text(
+                                        tier.requirementLabel,
+                                        style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 7.5, fontWeight: FontWeight.bold),
+                                      ),
+                                  ],
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ),
@@ -673,6 +859,12 @@ class _EndgameGauntletDialogState extends State<EndgameGauntletDialog> {
     final int beastCount = _beastAndSkirmisherCount;
     final int undeadCount = _undeadAndOccultistCount;
     final bool lineageRestricted = (isLineageCrypt && beastCount < 2) || (isDeathlessCrypt && undeadCount < 2);
+    final bool progLocked = !trial.isUnlocked(
+      sculptorLevel: widget.sculptorLevel,
+      completedStages: widget.completedStages,
+      maxUnlockedChapter: widget.maxUnlockedChapter,
+    );
+    final bool isBlocked = lineageRestricted || progLocked;
     final bool isConquered = clearedTrials.contains(trial.type);
 
     return Container(
@@ -883,19 +1075,21 @@ class _EndgameGauntletDialogState extends State<EndgameGauntletDialog> {
               width: double.infinity,
               child: ElevatedButton.icon(
                 icon: Icon(
-                  lineageRestricted
+                  isBlocked
                       ? Icons.lock_outline
                       : (isConquered ? Icons.emoji_events : Icons.sports_kabaddi),
                   size: 16,
                 ),
                 label: Text(
-                  lineageRestricted
-                      ? (isDeathlessCrypt ? 'SEPULCHRE SEALED' : 'LINEAGE SEALED')
-                      : (isConquered ? 'REPLAY CONQUERED TRIAL' : 'ENGAGE TRIAL'),
+                  progLocked
+                      ? 'REQUIRES ${trial.requirementLabel.toUpperCase()}'
+                      : (lineageRestricted
+                          ? (isDeathlessCrypt ? 'SEPULCHRE SEALED' : 'LINEAGE SEALED')
+                          : (isConquered ? 'REPLAY CONQUERED TRIAL' : 'ENGAGE TRIAL')),
                   style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: lineageRestricted
+                  backgroundColor: isBlocked
                       ? const Color(0xFF424242)
                       : (isConquered ? const Color(0xFF2E7D32) : trial.themeColor),
                   foregroundColor: Colors.white,

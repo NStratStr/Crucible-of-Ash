@@ -20,6 +20,7 @@ class RelicForgeScreen extends StatefulWidget {
   final int currentChapter;
   final int completedLinearStages;
   final int forgeTier;
+  final int sculptorLevel;
 
   const RelicForgeScreen({
     super.key,
@@ -36,6 +37,7 @@ class RelicForgeScreen extends StatefulWidget {
     this.currentChapter = 1,
     this.completedLinearStages = 0,
     this.forgeTier = 1,
+    this.sculptorLevel = 1,
   });
 
   @override
@@ -46,6 +48,23 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
   String? _selectedUnitId;
   RelicSlot? _slotFilter;
   RelicSetType? _setTypeFilter;
+  int _selectedCraftTier = 1; // 1: Rare (Lv.1+), 2: Epic (Lv.5+), 3: Legendary (Lv.10+)
+
+  bool _isCraftTierUnlocked(int tier) {
+    if (tier == 1) return true;
+    if (tier == 2) return widget.sculptorLevel >= 5;
+    return widget.sculptorLevel >= 10;
+  }
+
+  RelicRarity _rarityForCraftTier(int tier) {
+    if (tier >= 3) return RelicRarity.legendary;
+    if (tier == 2) return RelicRarity.epic;
+    return RelicRarity.rare;
+  }
+
+  double _craftTierCostMult(int tier) => tier >= 3 ? 3.0 : (tier == 2 ? 2.0 : 1.0);
+
+  int _craftTierCatalystCost(int tier, int baseCost) => baseCost * tier;
 
   @override
   void initState() {
@@ -100,8 +119,15 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     String? catalystName,
     int catalystCost = 0,
   }) {
-    final int ichorCost = baseGold != null ? _blueprintGoldCost(baseGold) : _forgeIchorCost;
-    final int oreCost = baseOre != null ? _blueprintOreCost(baseOre) : _forgeOreCost;
+    final bool isRoleCraft = forcedSetType != null;
+    final int activeTier = isRoleCraft ? _selectedCraftTier : 1;
+    final int ichorCost = baseGold != null
+        ? (_blueprintGoldCost(baseGold) * _craftTierCostMult(activeTier)).round()
+        : _forgeIchorCost;
+    final int oreCost = baseOre != null
+        ? (_blueprintOreCost(baseOre) * _craftTierCostMult(activeTier)).round()
+        : _forgeOreCost;
+    final int effectiveCatCost = isRoleCraft ? _craftTierCatalystCost(activeTier, catalystCost) : catalystCost;
     if (widget.totalIchor < ichorCost) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -120,10 +146,10 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
       );
       return;
     }
-    if (catalystCost > 0 && _catalystStock(catalystType) < catalystCost) {
+    if (effectiveCatCost > 0 && _catalystStock(catalystType) < effectiveCatCost) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Requires $catalystCost $catalystName! Earn Dungeon Catalysts from Catacomb Delves, Bosses, or Sanctuary Bounties.'),
+          content: Text('Requires $effectiveCatCost $catalystName! Earn Dungeon Catalysts from Catacomb Delves, Bosses, or Sanctuary Bounties.'),
           backgroundColor: const Color(0xFF6A1B9A),
         ),
       );
@@ -132,17 +158,17 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
 
     widget.onIchorChanged?.call(widget.totalIchor - ichorCost);
     widget.onOreChanged?.call(widget.cursedOre - oreCost);
-    if (catalystCost > 0 && catalystType != null) {
-      widget.onCatalystSpent?.call(catalystType, catalystCost);
+    if (effectiveCatCost > 0 && catalystType != null) {
+      widget.onCatalystSpent?.call(catalystType, effectiveCatCost);
     }
     final forged = widget.relicService.forgeRandomRelic(
-      rarity: forcedSetType != null ? RelicRarity.rare : null,
+      rarity: isRoleCraft ? _rarityForCraftTier(activeTier) : null,
       chapter: widget.currentChapter,
       stageDepth: widget.completedLinearStages + 1,
       forcedSetType: forcedSetType,
     );
 
-    final String catNote = catalystCost > 0 ? ' & $catalystCost $catalystName' : '';
+    final String catNote = effectiveCatCost > 0 ? ' & $effectiveCatCost $catalystName' : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Forged ${forged.name} (${forged.rarity.name.toUpperCase()})! Spent $ichorCost Gold, $oreCost Ore$catNote.'),
@@ -1131,12 +1157,84 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                 style: TextStyle(color: Color(0xFF8E8EA0), fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
               ),
               const SizedBox(width: 8),
-              Text(
-                '🔥 Brim-Slag: ${widget.brimSlagCores}   •   🛡️ Solar-Iron: ${widget.solarIron}   •   ⚗️ Quicksilver: ${widget.quicksilver}   (Farm Catacomb Delves / Bosses)',
-                style: const TextStyle(color: Color(0xFFCE93D8), fontSize: 8.5, fontWeight: FontWeight.bold),
-                overflow: TextOverflow.ellipsis,
+              Expanded(
+                child: Text(
+                  '🔥 Brim-Slag: ${widget.brimSlagCores}   •   🛡️ Solar-Iron: ${widget.solarIron}   •   ⚗️ Quicksilver: ${widget.quicksilver}   (Farm Catacomb Delves / Bosses)',
+                  style: const TextStyle(color: Color(0xFFCE93D8), fontSize: 8.5, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 5),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                Text(
+                  'GEAR TIER (SCULPTOR LV.${widget.sculptorLevel}):',
+                  style: const TextStyle(color: Color(0xFF8E8EA0), fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                ),
+                const SizedBox(width: 8),
+                for (final t in [
+                  (tier: 1, label: 'TIER I • RARE (Lv.1)', reqLv: 1, color: const Color(0xFF42A5F5)),
+                  (tier: 2, label: 'TIER II • EPIC (Lv.5)', reqLv: 5, color: const Color(0xFFAB47BC)),
+                  (tier: 3, label: 'TIER III • LEGENDARY (Lv.10)', reqLv: 10, color: const Color(0xFFFFB300)),
+                ]) ...[
+                  Builder(
+                    builder: (context) {
+                      final bool unlocked = _isCraftTierUnlocked(t.tier);
+                      final bool isSelected = _selectedCraftTier == t.tier;
+                      return GestureDetector(
+                        onTap: () {
+                          if (!unlocked) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('${t.label} unlocks at Ash Sculptor Lv. ${t.reqLv} (Current: Lv. ${widget.sculptorLevel})!'),
+                                backgroundColor: const Color(0xFF37474F),
+                              ),
+                            );
+                            return;
+                          }
+                          setState(() => _selectedCraftTier = t.tier);
+                        },
+                        child: Container(
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? t.color.withValues(alpha: 0.22)
+                                : (unlocked ? const Color(0xFF1A1B24) : const Color(0xFF101016)),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: isSelected ? t.color : (unlocked ? Colors.white24 : Colors.white10),
+                              width: isSelected ? 1.3 : 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!unlocked) ...[
+                                const Icon(Icons.lock_outline, size: 11, color: Colors.white38),
+                                const SizedBox(width: 4),
+                              ],
+                              Text(
+                                t.label,
+                                style: TextStyle(
+                                  color: isSelected ? t.color : (unlocked ? Colors.white70 : Colors.white38),
+                                  fontSize: 8.3,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 5),
           SingleChildScrollView(
@@ -1151,9 +1249,11 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                   ),
                 ),
                 ...blueprints.map((bp) {
-                  final int g = _blueprintGoldCost(bp.baseGold);
-                  final int o = _blueprintOreCost(bp.baseOre);
-                  final bool hasCat = _catalystStock(bp.catType) >= bp.catCost;
+                  final int g = (_blueprintGoldCost(bp.baseGold) * _craftTierCostMult(_selectedCraftTier)).round();
+                  final int o = (_blueprintOreCost(bp.baseOre) * _craftTierCostMult(_selectedCraftTier)).round();
+                  final int catNeed = _craftTierCatalystCost(_selectedCraftTier, bp.catCost);
+                  final bool hasCat = _catalystStock(bp.catType) >= catNeed;
+                  final String catText = '${catNeed}x ${bp.catName.split("-").first}';
                   return Container(
                     margin: const EdgeInsets.only(right: 6),
                     child: InkWell(
@@ -1186,7 +1286,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  '${bp.title} ($g G / $o O + ${bp.catShort})',
+                                  '${bp.title} ($g G / $o O + $catText)',
                                   style: TextStyle(color: hasCat ? bp.color : Colors.white54, fontSize: 8.6, fontWeight: FontWeight.w900),
                                 ),
                                 Text(

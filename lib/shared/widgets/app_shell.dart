@@ -3218,6 +3218,9 @@ class _AppShellState extends State<AppShell> {
       context,
       activeSquad: _tickManager.allies,
       clearedTrials: _clearedGauntletTrials,
+      sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      completedStages: _completedLinearStages,
+      maxUnlockedChapter: _maxUnlockedChapter,
     );
     if (!mounted || selection == null) return;
     final trial = selection.type;
@@ -4080,6 +4083,7 @@ class _AppShellState extends State<AppShell> {
                       currentChapter: _currentChapter,
                       completedLinearStages: _completedLinearStages,
                       forgeTier: _forgeTier,
+                      sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
                       brimSlagCores: _brimSlagCores,
                       solarIron: _solarIron,
                       quicksilver: _quicksilver,

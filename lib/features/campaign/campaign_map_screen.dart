@@ -1730,7 +1730,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
     final bool isCh1 = widget.currentChapter == 1;
     final bool delveUnlocked = !isCh1 || widget.completedLinearStages >= 4;
     final bool quarryUnlocked = !isCh1 || widget.completedLinearStages >= 5;
-    final bool gauntletUnlocked = !isCh1 || widget.completedLinearStages >= 8;
+    final bool gauntletUnlocked = !isCh1 || widget.completedLinearStages >= 3;
 
     Widget buildDungeonCard({
       required BuildContext dialogCtx,
@@ -1878,7 +1878,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                     icon: Icons.workspace_premium,
                     accent: const Color(0xFFFF80AB),
                     unlocked: gauntletUnlocked,
-                    lockHint: 'Unlocks after Stage 1-8',
+                    lockHint: 'Unlocks after Stage 1-3',
                     onLaunch: widget.onOpenEndgameGauntlet,
                   ),
                 ],
