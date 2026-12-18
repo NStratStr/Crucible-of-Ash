@@ -329,6 +329,7 @@ class DelveService extends ChangeNotifier {
     required bool healSquad,
     required bool stokeTorch,
     required bool takeBoon,
+    bool scavengeSpoils = false,
     DelveBoon? chosenBoon,
     required List<UnitEntity> squad,
   }) {
@@ -344,6 +345,10 @@ class DelveService extends ChangeNotifier {
       }
     } else if (stokeTorch) {
       torchlight = min(100, torchlight + 45);
+    } else if (scavengeSpoils) {
+      torchlight = max(0, torchlight - 15);
+      accumulatedIchor += 60;
+      accumulatedOre += 25;
     } else if (takeBoon && chosenBoon != null) {
       // Blood sacrifice: costs 20% of current HP for all units
       for (final unit in squad) {

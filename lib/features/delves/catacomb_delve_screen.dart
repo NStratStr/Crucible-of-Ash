@@ -394,6 +394,26 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                       _showSnackBar('Sacrifice accepted! Acquired boon: ${chosen.name}');
                     },
                   ),
+                  const SizedBox(height: 10),
+                  // Option 4: Risky Shrine Reliquary Scavenge
+                  _buildShrineOptionCard(
+                    title: 'SCAVENGE SHRINE RELIQUARY',
+                    subtitle: 'Spend 15 Torchlight to harvest +60 Gold & +25 Cursed Ore into your Loot Sack.',
+                    icon: Icons.diamond_outlined,
+                    accentColor: const Color(0xFF26A69A),
+                    onTap: () {
+                      _service.restAtShrine(
+                        healSquad: false,
+                        stokeTorch: false,
+                        takeBoon: false,
+                        scavengeSpoils: true,
+                        squad: squad,
+                      );
+                      _service.completeRoom(room.id);
+                      Navigator.of(ctx).pop();
+                      _showSnackBar('Scavenged +60 Gold & +25 Cursed Ore (-15 Torchlight)!');
+                    },
+                  ),
                   const SizedBox(height: 16),
                 ],
               ),
@@ -1050,11 +1070,14 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
   Widget _buildRoomNodeCard(DelveRoom room) {
     final bool isAvailable = room.isAvailable;
     final bool isCleared = room.isCleared;
+    final bool isHiddenFog = !isCleared &&
+        room.type != DelveRoomType.catacombArchon &&
+        room.type != DelveRoomType.extractionStone;
 
     final Color borderColor = isCleared
         ? Colors.white24
         : isAvailable
-            ? room.color
+            ? (isHiddenFog ? const Color(0xFF80D8FF) : room.color)
             : const Color(0xFF263238);
 
     final Color bgColor = isCleared
@@ -1063,7 +1086,9 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
             ? const Color(0xFF131C28)
             : const Color(0xFF070A0E);
 
-    return InkWell(
+    return Opacity(
+      opacity: (!isCleared && !isAvailable) ? 0.30 : 1.0,
+      child: InkWell(
       onTap: () => _handleRoomSelected(room),
       borderRadius: BorderRadius.circular(10),
       child: Container(
@@ -1077,7 +1102,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
           boxShadow: isAvailable
               ? [
                   BoxShadow(
-                    color: room.color.withValues(alpha: 0.25),
+                    color: (isHiddenFog ? const Color(0xFF80D8FF) : room.color).withValues(alpha: 0.25),
                     blurRadius: 10,
                     spreadRadius: 1,
                   ),
@@ -1090,14 +1115,16 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
             Row(
               children: [
                 Icon(
-                  isCleared ? Icons.check_circle : room.icon,
+                  isCleared
+                      ? Icons.check_circle
+                      : (isHiddenFog ? Icons.help_outline : room.icon),
                   size: 18,
                   color: isCleared ? const Color(0xFF69F0AE) : borderColor,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    room.typeLabel,
+                    isHiddenFog ? 'UNKNOWN (?)' : room.typeLabel,
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.bold,
@@ -1111,7 +1138,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              room.title,
+              isHiddenFog ? 'Unexplored Chamber' : room.title,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -1120,7 +1147,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
-            if (room.eliteAffix != null && !isCleared) ...[
+            if (room.eliteAffix != null && !isCleared && !isHiddenFog) ...[
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1143,10 +1170,10 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '+${room.rewardIchor} Gold',
-                  style: const TextStyle(fontSize: 9, color: Color(0xFFFFD54F)),
+                  isHiddenFog ? '??? Spoils' : '+${room.rewardIchor} Gold',
+                  style: TextStyle(fontSize: 9, color: isHiddenFog ? Colors.white38 : const Color(0xFFFFD54F)),
                 ),
-                if (room.rewardSigils > 0)
+                if (room.rewardSigils > 0 && !isHiddenFog)
                   Text(
                     '+${room.rewardSigils} Sigil',
                     style: const TextStyle(fontSize: 9, color: Color(0xFFFF80AB)),
@@ -1155,6 +1182,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1264,13 +1292,28 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
         children: [
           // Loot Sack summary
           Expanded(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _buildLootPill(Icons.monetization_on, '${_service.accumulatedIchor}', const Color(0xFFFFD54F)),
-                const SizedBox(width: 8),
-                _buildLootPill(Icons.diamond_outlined, '${_service.accumulatedOre}', const Color(0xFF26A69A)),
-                const SizedBox(width: 8),
-                _buildLootPill(Icons.military_tech, '${_service.accumulatedSigils}', const Color(0xFFFF80AB)),
+                const Text(
+                  'UNBANKED LOOT BAG (50% LOST ON WIPE)',
+                  style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: Color(0xFFFFB74D), letterSpacing: 0.5),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    _buildLootPill(Icons.monetization_on, '${_service.accumulatedIchor}', const Color(0xFFFFD54F)),
+                    const SizedBox(width: 8),
+                    _buildLootPill(Icons.diamond_outlined, '${_service.accumulatedOre}', const Color(0xFF26A69A)),
+                    const SizedBox(width: 8),
+                    _buildLootPill(Icons.military_tech, '${_service.accumulatedSigils}', const Color(0xFFFF80AB)),
+                    if (_service.accumulatedRelics.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      _buildLootPill(Icons.shield, '${_service.accumulatedRelics.length} Relic', const Color(0xFF80D8FF)),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),

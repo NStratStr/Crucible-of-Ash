@@ -25,6 +25,7 @@ import '../../features/combat_spatial/models/crucible_skill_tree_models.dart';
 import '../../features/crucible/crucible_screen.dart';
 import '../../features/generals/general_command_service.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/home/sanctuary_bounty_dialog.dart';
 import '../../features/summoning/summoning_screen.dart';
 import '../../features/settings/settings_dialog.dart';
 import '../../features/persistence/game_state_persistence_service.dart';
@@ -103,6 +104,7 @@ class _AppShellState extends State<AppShell> {
   int _lastLoadedTimestamp = 0;
   final Map<String, int> _stageStars = {};
   final Set<String> _claimedThreeStarStages = {};
+  final Set<String> _claimedBountyIds = {};
   bool _hasCompletedAwakening = false;
   CrucibleSkillTreeState _crucibleSkillTreeState = CrucibleSkillTreeState();
 
@@ -125,7 +127,6 @@ class _AppShellState extends State<AppShell> {
   Archetype _codexSelectedArchetype = Archetype.juggernaut;
   bool _isInitialized = false;
   bool _isAscensionDialogOpen = false;
-  final Set<String> _claimedBountyIds = {};
 
   // Dungeon / Catacomb Delve Run Loot Sack (Risk & Reward 100% Extract vs 50% Wipe)
   int _dungeonDelveIchor = 0;
@@ -455,6 +456,8 @@ class _AppShellState extends State<AppShell> {
         _stageStars.addAll(saved.stageStars);
         _claimedThreeStarStages.clear();
         _claimedThreeStarStages.addAll(saved.claimedThreeStarStages);
+        _claimedBountyIds.clear();
+        _claimedBountyIds.addAll(saved.claimedBountyIds);
         _hasCompletedAwakening = saved.hasCompletedAwakening;
         _clearedGauntletTrials.clear();
         _clearedGauntletTrials.addAll(saved.clearedGauntletTrials);
@@ -618,6 +621,7 @@ class _AppShellState extends State<AppShell> {
         completedStagesByChapter: Map.from(_completedStagesByChapter),
         stageStars: _stageStars,
         claimedThreeStarStages: _claimedThreeStarStages,
+        claimedBountyIds: _claimedBountyIds,
         hasCompletedAwakening: _hasCompletedAwakening,
         allies: _tickManager.allies,
         reserveInventory: _inventory,
@@ -3336,6 +3340,58 @@ class _AppShellState extends State<AppShell> {
     _saveCurrentState();
   }
 
+  int get _claimableSanctuaryBountyCount {
+    final int refinedCount = _relicService.allRelics.where((r) => r.upgradeLevel > 0).length;
+    final bool hasTier2 = _crucibleTier >= 2 || _forgeTier >= 2 || _hospiceTier >= 2 || _spindleTier >= 2;
+    return SanctuaryBountyDialog.buildBounties(
+      completedStages: _completedLinearStages,
+      sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      refinedRelicCount: refinedCount,
+      hasTier2Building: hasTier2,
+    ).where((b) => b.isCompleted && !_claimedBountyIds.contains(b.id)).length;
+  }
+
+  void _openSanctuaryBounties() {
+    final int refinedCount = _relicService.allRelics.where((r) => r.upgradeLevel > 0).length;
+    final bool hasTier2 = _crucibleTier >= 2 || _forgeTier >= 2 || _hospiceTier >= 2 || _spindleTier >= 2;
+    SanctuaryBountyDialog.show(
+      context,
+      completedStages: _completedLinearStages,
+      sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      refinedRelicCount: refinedCount,
+      hasTier2Building: hasTier2,
+      claimedBountyIds: _claimedBountyIds,
+      onClaimBounty: (bounty) {
+        String rewardMsg = bounty.rewardSummary;
+        setState(() {
+          _claimedBountyIds.add(bounty.id);
+          _totalIchor += bounty.gold;
+          _cursedOre += bounty.ore;
+          _bloodlineSigils += bounty.sigils;
+          _brimSlagCores += bounty.brimSlag;
+          _solarIron += bounty.solarIron;
+          _quicksilver += bounty.quicksilver;
+        });
+        if (bounty.grantCinderforgedRelic) {
+          final forged = _relicService.forgeRandomRelic(
+            rarity: RelicRarity.epic,
+            chapter: _currentChapter,
+            stageDepth: _completedLinearStages + 1,
+            forcedSetType: RelicSetType.cinderforged,
+          );
+          rewardMsg = '${forged.displayName} + ${bounty.gold} Gold';
+        }
+        _saveCurrentState();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Bounty Claimed: ${bounty.title} ($rewardMsg)'),
+            backgroundColor: const Color(0xFF2E7D32),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildSanctuaryTab() {
     return HomeScreen(
       showCloseButton: false,
@@ -3350,6 +3406,8 @@ class _AppShellState extends State<AppShell> {
       hospiceTier: _hospiceTier,
       spindleTier: _spindleTier,
       onUpgradeFacility: _upgradeSanctuaryFacility,
+      onOpenBounties: _openSanctuaryBounties,
+      claimableBountyCount: _claimableSanctuaryBountyCount,
       activeGeneral: _activeGeneralType,
       currentChapter: _currentChapter,
       currentAscension: _currentAscension,
@@ -3520,6 +3578,7 @@ class _AppShellState extends State<AppShell> {
         _completedStagesByChapter.clear();
         _stageStars.clear();
         _claimedThreeStarStages.clear();
+        _claimedBountyIds.clear();
         _hasCompletedAwakening = false;
         _clearedGauntletTrials.clear();
         _activeNode = null;

@@ -891,7 +891,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                     ),
                     child: Center(
                       child: Text(
-                        '🪨 ${occupant.plinthDurability}/3',
+                        occupant.isAshSculptor ? '💀 FALLEN' : '🪨 ${occupant.plinthDurability}/3',
                         style: const TextStyle(fontSize: 7.5, color: Color(0xFFCFD8DC), fontWeight: FontWeight.bold),
                       ),
                     ),

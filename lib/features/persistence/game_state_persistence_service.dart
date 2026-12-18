@@ -34,6 +34,7 @@ class GameSaveData {
   final Map<GeneralType, List<String>> customGrimoires;
   final Map<String, int> stageStars;
   final Set<String> claimedThreeStarStages;
+  final Set<String> claimedBountyIds;
   final Map<String, dynamic>? skillTreeJson;
   final int lastSavedTimestamp;
 
@@ -65,6 +66,7 @@ class GameSaveData {
     this.customGrimoires = const {},
     this.stageStars = const {},
     this.claimedThreeStarStages = const {},
+    this.claimedBountyIds = const {},
     this.skillTreeJson,
     required this.lastSavedTimestamp,
   });
@@ -99,6 +101,7 @@ class GameSaveData {
       'customGrimoires': customGrimoires.map((k, v) => MapEntry(k.name, v)),
       'stageStars': stageStars,
       'claimedThreeStarStages': claimedThreeStarStages.toList(),
+      'claimedBountyIds': claimedBountyIds.toList(),
       'skillTreeJson': skillTreeJson,
       'lastSavedTimestamp': lastSavedTimestamp,
     };
@@ -202,6 +205,9 @@ class GameSaveData {
           ) ??
           const {},
       claimedThreeStarStages: ((json['claimedThreeStarStages'] as List<dynamic>?) ?? [])
+          .map((e) => e.toString())
+          .toSet(),
+      claimedBountyIds: ((json['claimedBountyIds'] as List<dynamic>?) ?? [])
           .map((e) => e.toString())
           .toSet(),
       skillTreeJson: json['skillTreeJson'] as Map<String, dynamic>?,

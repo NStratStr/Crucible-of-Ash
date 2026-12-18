@@ -37,6 +37,8 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenCatacombDelves;
   final VoidCallback? onOpenSkillTree;
   final VoidCallback? onOpenRetinueSquad;
+  final VoidCallback? onOpenBounties;
+  final int claimableBountyCount;
   final int unspentSkillPoints;
   final bool guideFirstSkillUpgrade;
   final void Function({
@@ -78,6 +80,8 @@ class HomeScreen extends StatefulWidget {
     this.onOpenCatacombDelves,
     this.onOpenSkillTree,
     this.onOpenRetinueSquad,
+    this.onOpenBounties,
+    this.claimableBountyCount = 0,
     this.unspentSkillPoints = 0,
     this.guideFirstSkillUpgrade = false,
     this.onUpgradeFacility,
@@ -1027,6 +1031,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ),
                         ),
                       ),
+                      if (widget.onOpenBounties != null)
+                        _buildQuickActionBtn(
+                          'BOUNTIES',
+                          Icons.assignment_turned_in,
+                          widget.claimableBountyCount > 0 ? const Color(0xFFFFD54F) : const Color(0xFFE0E0E8),
+                          widget.onOpenBounties!,
+                          badgeText: widget.claimableBountyCount > 0 ? '${widget.claimableBountyCount}' : null,
+                          badgeColor: const Color(0xFFFFD54F),
+                        ),
                     ],
                   ),
                 ),

@@ -62,12 +62,17 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
 
   int get _forgeOreCost => widget.forgeTier >= 3 ? 19 : 25;
 
+  int get _forgeCinderIchorCost => widget.forgeTier >= 2 ? 120 : 150;
+
+  int get _forgeCinderOreCost => widget.forgeTier >= 3 ? 45 : 60;
+
   int _refineOreCost(RelicEntity relic) =>
       widget.forgeTier >= 3 ? (relic.upgradeCostOre * 0.75).round().clamp(1, 9999) : relic.upgradeCostOre;
 
-  void _forgeNewRelic() {
-    final int ichorCost = _forgeIchorCost;
-    final int oreCost = _forgeOreCost;
+  void _forgeNewRelic({RelicSetType? forcedSetType}) {
+    final bool isCinderCraft = forcedSetType == RelicSetType.cinderforged;
+    final int ichorCost = isCinderCraft ? _forgeCinderIchorCost : _forgeIchorCost;
+    final int oreCost = isCinderCraft ? _forgeCinderOreCost : _forgeOreCost;
     if (widget.totalIchor < ichorCost) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -80,7 +85,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     if (widget.cursedOre < oreCost) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Insufficient Cursed Ore! Requires $oreCost Cursed Ore from expedition skirmishes.'),
+          content: Text('Insufficient Cursed Ore! Requires $oreCost Cursed Ore from Dungeons & Skirmishes.'),
           backgroundColor: const Color(0xFF00695C),
         ),
       );
@@ -90,8 +95,10 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     widget.onIchorChanged?.call(widget.totalIchor - ichorCost);
     widget.onOreChanged?.call(widget.cursedOre - oreCost);
     final forged = widget.relicService.forgeRandomRelic(
+      rarity: isCinderCraft ? RelicRarity.rare : null,
       chapter: widget.currentChapter,
       stageDepth: widget.completedLinearStages + 1,
+      forcedSetType: forcedSetType,
     );
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -217,15 +224,32 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                     ],
                   ),
                 ),
-                ElevatedButton.icon(
-                  onPressed: _forgeNewRelic,
-                  icon: const Icon(Icons.fireplace, size: 16),
-                  label: Text('FORGE ($_forgeIchorCost G / $_forgeOreCost O)', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFB3261E),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => _forgeNewRelic(),
+                      icon: const Icon(Icons.fireplace, size: 15),
+                      label: Text('FORGE ($_forgeIchorCost G / $_forgeOreCost O)', style: const TextStyle(fontSize: 10.0, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFB3261E),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    ElevatedButton.icon(
+                      onPressed: () => _forgeNewRelic(forcedSetType: RelicSetType.cinderforged),
+                      icon: const Icon(Icons.local_fire_department, size: 14),
+                      label: Text('CINDERFORGED ($_forgeCinderIchorCost G / $_forgeCinderOreCost O)', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF6D00),
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -891,6 +915,8 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                   _formatRelicStats(relic),
                   style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.5, fontWeight: FontWeight.w600),
                 ),
+                const SizedBox(height: 2),
+                _buildRelicComparisonRow(relic, targetUnitId),
                 if (relic.subStats.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Wrap(
@@ -1031,6 +1057,60 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
             ],
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _buildRelicComparisonRow(RelicEntity candidate, String unitId) {
+    final equipped = widget.relicService
+        .getRelicsForUnit(unitId)
+        .where((r) => r.slot == candidate.slot)
+        .firstOrNull;
+    final int dAtk = candidate.totalAttack - (equipped?.totalAttack ?? 0);
+    final int dDef = candidate.totalDefense - (equipped?.totalDefense ?? 0);
+    final int dHp = candidate.totalHp - (equipped?.totalHp ?? 0);
+    final int dSpd = candidate.totalSpeed - (equipped?.totalSpeed ?? 0);
+    final int dCinder = candidate.totalCinderPerAttack - (equipped?.totalCinderPerAttack ?? 0);
+
+    final List<Widget> chips = [];
+    void addDelta(int val, String unit) {
+      if (val == 0) return;
+      final bool pos = val > 0;
+      chips.add(
+        Text(
+          '${pos ? "+" : ""}$val $unit',
+          style: TextStyle(
+            color: pos ? const Color(0xFF69F0AE) : const Color(0xFFFF8A80),
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+    }
+
+    addDelta(dAtk, 'ATK');
+    addDelta(dDef, 'DEF');
+    addDelta(dHp, 'HP');
+    addDelta(dSpd, 'SPD');
+    addDelta(dCinder, 'Cinder/Atk');
+
+    if (chips.isEmpty) {
+      return const Text(
+        'vs Equipped: Equal base stats',
+        style: TextStyle(color: Colors.white38, fontSize: 8.5),
+      );
+    }
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          equipped == null ? 'Equip Gain:' : 'vs Equipped:',
+          style: const TextStyle(color: Colors.white54, fontSize: 8.5, fontWeight: FontWeight.w600),
+        ),
+        ...chips,
       ],
     );
   }

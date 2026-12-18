@@ -182,13 +182,15 @@ class SpatialCombatEngine extends ChangeNotifier {
     });
   }
 
-  bool get isBulwarkOathActive => _matchesLivingCompanion(const ['footman', 'sentinel', 'juggernaut', 'dreadnought', 'valeria']);
+  bool get isBulwarkOathActive => _matchesLivingCompanion(const ['footman', 'sentinel', 'juggernaut', 'dreadnought', 'valeria', 'ossuary_golem', 'golem']);
   bool get isStalkerKeenEdgeActive => _matchesLivingCompanion(const ['duelist', 'sanguine_blade', 'flayer']);
   bool get isReaverFerocityActive => _matchesLivingCompanion(const ['reaver']);
-  bool get isGraveCarapaceActive => _matchesLivingCompanion(const ['sentinel', 'juggernaut', 'dreadnought']);
+  bool get isGraveCarapaceActive => _matchesLivingCompanion(const ['sentinel', 'juggernaut', 'dreadnought', 'ossuary_golem', 'golem']);
+  bool get isStonewardBastionActive => _matchesLivingCompanion(const ['ossuary_golem', 'golem']);
+  bool get isAshenMomentumActive => _matchesLivingCompanion(const ['pyre_lancer', 'lancer']);
   bool get isVitaeBondActive => _matchesLivingCompanion(const ['scribe', 'sorcerer', 'archon', 'blood_initiate', 'cinder_witch']);
   bool get isTemporalWeftActive => _matchesLivingCompanion(const ['chanter']);
-  bool get isAuraOfVitalityActive => _matchesLivingCompanion(const ['medicus', 'cleric', 'alchemist', 'priestess', 'sun_smith']);
+  bool get isAuraOfVitalityActive => _matchesLivingCompanion(const ['medicus', 'cleric', 'alchemist', 'priestess', 'sun_smith', 'plague_apothecary', 'apothecary']);
   bool get isSiegeResonatorActive => _matchesLivingCompanion(const ['arbalest', 'marksman', 'archer']);
   bool get isBloodhoundFrenzyActive => _matchesLivingCompanion(const ['warhound', 'hound', 'cerberus', 'reaver']);
 
@@ -197,6 +199,8 @@ class SpatialCombatEngine extends ChangeNotifier {
   List<String> get activeRetinuePassiveLabels {
     final labels = <String>[];
     if (isBulwarkOathActive) labels.add('BULWARK OATH');
+    if (isStonewardBastionActive) labels.add('STONEWARD BASTION');
+    if (isAshenMomentumActive) labels.add('ASHEN MOMENTUM');
     if (isStalkerKeenEdgeActive) labels.add("STALKER'S EDGE");
     if (isSiegeResonatorActive) labels.add('SIEGE RESONATOR');
     if (isAuraOfVitalityActive) labels.add('SANCTIFIED CENSER');
@@ -212,7 +216,8 @@ class SpatialCombatEngine extends ChangeNotifier {
         key.contains('alchemist') ||
         key.contains('medicus') ||
         key.contains('priestess') ||
-        key.contains('sun_smith');
+        key.contains('sun_smith') ||
+        key.contains('apothecary');
     if (!isSupportHealer) return;
 
     final allies = playerUnits.where((u) => u.isAlive).toList()
@@ -2230,6 +2235,14 @@ class SpatialCombatEngine extends ChangeNotifier {
       }
     }
 
+    // Retinue Passive: Ashen Momentum (+3 Cinders to Sculptor when hitting burning foes)
+    if (attacker != null && attacker.isPlayer && isAshenMomentumActive && target.burnDuration > 0) {
+      final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
+      if (sculptor != null) {
+        sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 3);
+      }
+    }
+
     if (attacker != null && attacker.armorPenetrationBonus > 0 && !ignoreArmor && target.armor > 0) {
       finalDmg *= (1.0 + attacker.armorPenetrationBonus * 0.5);
     }
@@ -3145,6 +3158,57 @@ class SpatialCombatEngine extends ChangeNotifier {
       }
       pattern = TargetPattern.stAshlarCross;
       addLog('★ SIGNATURE SKILL: ${unit.name} opens $skillName for $dmg DMG and grants +3,000 AP & +35 Aegis to ${lowestApAlly?.name ?? unit.name}!');
+    } else if (key.contains('ossuary_golem') || key.contains('golem')) {
+      final rawDmg = (unit.effectiveAttack * 1.45).round();
+      dmg = applyDamageToTarget(target, rawDmg, attacker: unit, isPhysical: true);
+      target.stunDuration = max(target.stunDuration, 45);
+      final int wardAmt = (20 * (unit.isPlayer ? retinueHealShieldMultiplier : 1.0)).round();
+      for (final ally in friendlySquad.where((u) => u.isAlive)) {
+        ally.aegisShield += wardAmt;
+        ally.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+      }
+      pattern = TargetPattern.horizontalRowScythe;
+      addLog('★ SIGNATURE SKILL: ${unit.name} crushes ${target.name} for $dmg DMG (1.5s Stun) and wards all allies (+$wardAmt Aegis)!');
+    } else if (key.contains('pyre_lancer') || key.contains('lancer')) {
+      final bool wasBurning = target.burnDuration > 0;
+      final rawDmg = (unit.effectiveAttack * 1.55).round();
+      dmg = applyDamageToTarget(target, rawDmg, attacker: unit, trajectory: AttackTrajectory.flanking, isPhysical: true);
+      target.burnDuration = max(target.burnDuration, 90);
+      final targetCol = target.occupiedNodes.firstOrNull?.column;
+      if (targetCol != null) {
+        for (final colFoe in opposingSquad.where((u) => u.isAlive && u.id != target.id && u.occupiedNodes.any((n) => n.column == targetCol))) {
+          final pierceDmg = applyDamageToTarget(colFoe, (rawDmg * 0.70).round(), attacker: unit, trajectory: AttackTrajectory.flanking, isPhysical: true);
+          colFoe.burnDuration = max(colFoe.burnDuration, 90);
+          secondaryHits[colFoe.id] = pierceDmg;
+        }
+      }
+      if (unit.isPlayer && wasBurning) {
+        final sculptor = playerUnits.where((u) => u.isAshSculptor && u.isAlive).firstOrNull;
+        if (sculptor != null) {
+          sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 6);
+        }
+      }
+      pattern = TargetPattern.piercingColumnSkewer;
+      addLog('★ SIGNATURE SKILL: ${unit.name} impales ${target.name} for $dmg DMG (3s Column Burn${wasBurning ? ", +6 Cinders" : ""})!');
+    } else if (key.contains('plague_apothecary') || key.contains('apothecary')) {
+      final rawDmg = (unit.effectiveAttack * 1.30).round();
+      dmg = applyDamageToTarget(target, rawDmg, attacker: unit, trajectory: AttackTrajectory.lobbedMagic, isPhysical: false);
+      target.poisonStacks += 3;
+      for (final other in opposingSquad.where((u) => u.isAlive && u.id != target.id).take(2)) {
+        other.poisonStacks += 2;
+      }
+      final allies = friendlySquad.where((u) => u.isAlive).toList()
+        ..sort((a, b) => (a.hp / max(1, a.maxHp)).compareTo(b.hp / max(1, b.maxHp)));
+      final lowestAlly = allies.firstOrNull;
+      int healAmt = 0;
+      if (lowestAlly != null) {
+        healAmt = max(16, (lowestAlly.maxHp * 0.12 * (unit.isPlayer ? retinueHealShieldMultiplier : 1.0)).round());
+        final before = lowestAlly.hp;
+        lowestAlly.hp = min(lowestAlly.maxHp, lowestAlly.hp + healAmt);
+        if (unit.isPlayer) totalHealingDone += (lowestAlly.hp - before);
+      }
+      pattern = TargetPattern.stAshlarCross;
+      addLog('★ SIGNATURE SKILL: ${unit.name} brews Blight Tonic for $dmg DMG (+3/+2 Poison) & mends ${lowestAlly?.name ?? unit.name} (+$healAmt HP)!');
     } else if (key.contains('iron_footman') || key.contains('footman') || key.contains('sentinel') || key.contains('juggernaut') || key.contains('dreadnought')) {
       final rawDmg = (unit.effectiveAttack * 1.45).round();
       dmg = applyDamageToTarget(target, rawDmg, attacker: unit, isPhysical: true);

@@ -6801,10 +6801,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     if (unit.isPetrifiedPlinth) {
       list.add(UnitStatusBadgeData(
         id: 'plinth',
-        name: 'Petrified Plinth',
-        icon: '🪨',
-        summary: '${unit.plinthDurability}/3',
-        detail: 'Petrified Plinth: Downed unit petrified into solid stone (${unit.plinthDurability}/3 hits remaining to shatter).',
+        name: unit.isAshSculptor ? 'Fallen Sculptor' : 'Petrified Plinth',
+        icon: unit.isAshSculptor ? '💀' : '🪨',
+        summary: unit.isAshSculptor ? 'FALLEN' : 'FALLEN (${unit.plinthDurability}/3)',
+        detail: 'Unit is fallen (${unit.plinthDurability}/3 plinth hits remaining) and cannot attack or cast skills until battle ends.',
         color: const Color(0xFF90A4AE),
         bg: const Color(0xFF1C2429),
         isBuff: false,
@@ -7045,7 +7045,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
     String hpLabel;
     if (visuallyPetrified) {
-      hpLabel = '🪨 ${unit.plinthDurability}/3';
+      hpLabel = unit.isAshSculptor ? '💀 FALLEN' : '🪨 FALLEN (${unit.plinthDurability}/3)';
     } else if (visuallyDowned) {
       hpLabel = '💀 DOWNED';
     } else if (isEnemy) {
