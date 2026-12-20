@@ -155,7 +155,9 @@ void main() {
         findsOneWidget,
       );
 
-      // Tap RANDOM FORGE button
+      // Switch to dedicated Crafting Anvil tab and tap RANDOM FORGE button
+      await tester.tap(find.text('CRAFTING ANVIL'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('RANDOM (100 G / 25 O)'));
       await tester.pumpAndSettle();
 

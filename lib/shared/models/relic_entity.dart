@@ -7,6 +7,7 @@ enum RelicSlot {
   offhand,   // Slot 4: Ancillary Guard / Plinth Bulwark
   talisman,  // Slot 5: Catalyst Talisman / Anima Focus
   sigil,     // Slot 6: Sovereign Sigil / Crest
+  totem,     // Slot 7: Ash Totem / Relic Idol (Hybrid Attribute & Synergy Focus)
 }
 
 extension RelicSlotArmature on RelicSlot {
@@ -15,6 +16,7 @@ extension RelicSlotArmature on RelicSlot {
     RelicSlot.armor,
     RelicSlot.talisman,
     RelicSlot.sigil,
+    RelicSlot.totem,
   ];
 
   /// Master GDD §7.3 Armature Relic Gear Slot Names
@@ -32,6 +34,8 @@ extension RelicSlotArmature on RelicSlot {
         return 'Catalyst Talisman / Focus';
       case RelicSlot.sigil:
         return 'Sovereign Sigil / Crest';
+      case RelicSlot.totem:
+        return 'Ash Totem / Relic Idol';
     }
   }
 
@@ -49,6 +53,8 @@ extension RelicSlotArmature on RelicSlot {
         return 'Critical Power & Focus';
       case RelicSlot.sigil:
         return 'All Attributes & Synergy';
+      case RelicSlot.totem:
+        return 'Hybrid Power, Speed & Set Completion';
     }
   }
 
@@ -189,6 +195,186 @@ enum RelicRarity {
   legendary,
 }
 
+enum RelicJewelType {
+  emberRuby,      // +24 ATK, +3% Crit Rate
+  ironheartOnyx,  // +180 HP, +18 DEF
+  cinderOpal,     // +2 Cinder/Atk, +12 ATK
+  verdigrisJade,  // +8 SPD, +8% AoE DMG
+  sanctuaryPearl, // +12% Heal/Ward, +120 HP
+}
+
+extension RelicJewelInfo on RelicJewelType {
+  String get displayName {
+    switch (this) {
+      case RelicJewelType.emberRuby:
+        return 'Ember Ruby';
+      case RelicJewelType.ironheartOnyx:
+        return 'Ironheart Onyx';
+      case RelicJewelType.cinderOpal:
+        return 'Cinder Opal';
+      case RelicJewelType.verdigrisJade:
+        return 'Verdigris Jade';
+      case RelicJewelType.sanctuaryPearl:
+        return 'Sanctuary Pearl';
+    }
+  }
+
+  String get statSummary {
+    switch (this) {
+      case RelicJewelType.emberRuby:
+        return '+24 ATK • +3% Crit';
+      case RelicJewelType.ironheartOnyx:
+        return '+180 HP • +18 DEF';
+      case RelicJewelType.cinderOpal:
+        return '+2 Cinder/Atk • +12 ATK';
+      case RelicJewelType.verdigrisJade:
+        return '+8 SPD • +8% AoE';
+      case RelicJewelType.sanctuaryPearl:
+        return '+12% Heal/Ward • +120 HP';
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case RelicJewelType.emberRuby:
+        return const Color(0xFFFF5252);
+      case RelicJewelType.ironheartOnyx:
+        return const Color(0xFF90CAF9);
+      case RelicJewelType.cinderOpal:
+        return const Color(0xFFFF9100);
+      case RelicJewelType.verdigrisJade:
+        return const Color(0xFF26C6DA);
+      case RelicJewelType.sanctuaryPearl:
+        return const Color(0xFF69F0AE);
+    }
+  }
+
+  IconData get icon => Icons.diamond;
+
+  int get goldCost => 120;
+  int get oreCost => 20;
+
+  List<RelicSubStat> get bonusSubStats {
+    switch (this) {
+      case RelicJewelType.emberRuby:
+        return const [
+          RelicSubStat(type: RelicSubStatType.attack, value: 24),
+          RelicSubStat(type: RelicSubStatType.critRate, value: 0.03),
+        ];
+      case RelicJewelType.ironheartOnyx:
+        return const [
+          RelicSubStat(type: RelicSubStatType.hp, value: 180),
+          RelicSubStat(type: RelicSubStatType.defense, value: 18),
+        ];
+      case RelicJewelType.cinderOpal:
+        return const [
+          RelicSubStat(type: RelicSubStatType.cinderPerAttack, value: 2),
+          RelicSubStat(type: RelicSubStatType.attack, value: 12),
+        ];
+      case RelicJewelType.verdigrisJade:
+        return const [
+          RelicSubStat(type: RelicSubStatType.speed, value: 8),
+          RelicSubStat(type: RelicSubStatType.aoeDamage, value: 0.08),
+        ];
+      case RelicJewelType.sanctuaryPearl:
+        return const [
+          RelicSubStat(type: RelicSubStatType.healShieldPower, value: 0.12),
+          RelicSubStat(type: RelicSubStatType.hp, value: 120),
+        ];
+    }
+  }
+}
+
+enum RelicInscriptionType {
+  ashenEdge,       // +28 ATK, +6% Armor Pen
+  vanguardsWard,   // +20 DEF, +140 HP
+  cruciblePulse,   // +2 Cinder/Atk, +10% Ult Charge
+  sanguineLeech,   // +7% Lifesteal, +15 ATK
+  cataclysmicRune, // +10% AoE DMG, +12% Crit DMG
+}
+
+extension RelicInscriptionInfo on RelicInscriptionType {
+  String get displayName {
+    switch (this) {
+      case RelicInscriptionType.ashenEdge:
+        return 'Ashen Edge';
+      case RelicInscriptionType.vanguardsWard:
+        return "Vanguard's Ward";
+      case RelicInscriptionType.cruciblePulse:
+        return 'Crucible Pulse';
+      case RelicInscriptionType.sanguineLeech:
+        return 'Sanguine Leech';
+      case RelicInscriptionType.cataclysmicRune:
+        return 'Cataclysmic Rune';
+    }
+  }
+
+  String get statSummary {
+    switch (this) {
+      case RelicInscriptionType.ashenEdge:
+        return '+28 ATK • +6% Armor Pen';
+      case RelicInscriptionType.vanguardsWard:
+        return '+20 DEF • +140 HP';
+      case RelicInscriptionType.cruciblePulse:
+        return '+2 Cinder/Atk • +10% Ult Charge';
+      case RelicInscriptionType.sanguineLeech:
+        return '+7% Lifesteal • +15 ATK';
+      case RelicInscriptionType.cataclysmicRune:
+        return '+10% AoE • +12% Crit DMG';
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case RelicInscriptionType.ashenEdge:
+        return const Color(0xFFFF8A65);
+      case RelicInscriptionType.vanguardsWard:
+        return const Color(0xFF64B5F6);
+      case RelicInscriptionType.cruciblePulse:
+        return const Color(0xFFFFD54F);
+      case RelicInscriptionType.sanguineLeech:
+        return const Color(0xFFEF5350);
+      case RelicInscriptionType.cataclysmicRune:
+        return const Color(0xFFE040FB);
+    }
+  }
+
+  IconData get icon => Icons.auto_fix_high;
+
+  int get goldCost => 160;
+  int get oreCost => 30;
+
+  List<RelicSubStat> get bonusSubStats {
+    switch (this) {
+      case RelicInscriptionType.ashenEdge:
+        return const [
+          RelicSubStat(type: RelicSubStatType.attack, value: 28),
+          RelicSubStat(type: RelicSubStatType.armorPenetration, value: 0.06),
+        ];
+      case RelicInscriptionType.vanguardsWard:
+        return const [
+          RelicSubStat(type: RelicSubStatType.defense, value: 20),
+          RelicSubStat(type: RelicSubStatType.hp, value: 140),
+        ];
+      case RelicInscriptionType.cruciblePulse:
+        return const [
+          RelicSubStat(type: RelicSubStatType.cinderPerAttack, value: 2),
+          RelicSubStat(type: RelicSubStatType.ultimateCharge, value: 0.10),
+        ];
+      case RelicInscriptionType.sanguineLeech:
+        return const [
+          RelicSubStat(type: RelicSubStatType.lifesteal, value: 0.07),
+          RelicSubStat(type: RelicSubStatType.attack, value: 15),
+        ];
+      case RelicInscriptionType.cataclysmicRune:
+        return const [
+          RelicSubStat(type: RelicSubStatType.aoeDamage, value: 0.10),
+          RelicSubStat(type: RelicSubStatType.critDamage, value: 0.12),
+        ];
+    }
+  }
+}
+
 @immutable
 class RelicEntity {
   final String id;
@@ -204,7 +390,9 @@ class RelicEntity {
   final List<RelicSubStat> subStats;
   final String description;
   final String? equippedUnitId;
-  final int upgradeLevel; // 0 to 5
+  final int upgradeLevel; // 0 to 10
+  final RelicJewelType? socketedJewel;
+  final RelicInscriptionType? inscription;
 
   const RelicEntity({
     required this.id,
@@ -221,7 +409,15 @@ class RelicEntity {
     required this.description,
     this.equippedUnitId,
     this.upgradeLevel = 0,
+    this.socketedJewel,
+    this.inscription,
   });
+
+  List<RelicSubStat> get _allEffectiveSubStats => [
+    ...subStats,
+    if (socketedJewel != null) ...socketedJewel!.bonusSubStats,
+    if (inscription != null) ...inscription!.bonusSubStats,
+  ];
 
   String get displayName {
     if (upgradeLevel >= 10) {
@@ -236,10 +432,10 @@ class RelicEntity {
   bool get isMasterwork => upgradeLevel >= 10;
   bool get canUpgrade => upgradeLevel < 10;
 
-  /// Effective Crit Rate including both base weapon/item crit and all sub-stat rolls
+  /// Effective Crit Rate including both base weapon/item crit and all sub-stat/jewel/enchant rolls
   double get totalCritRate {
     double crit = bonusCritRate;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.critRate) {
         crit += s.value;
       }
@@ -247,10 +443,10 @@ class RelicEntity {
     return crit;
   }
 
-  /// Total Crit Damage provided by sub-stats
+  /// Total Crit Damage provided by sub-stats, jewels, and inscriptions
   double get totalCritDamage {
     double critDmg = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.critDamage) {
         critDmg += s.value;
       }
@@ -258,10 +454,10 @@ class RelicEntity {
     return critDmg;
   }
 
-  /// Total Lifesteal provided by sub-stats
+  /// Total Lifesteal provided by sub-stats, jewels, and inscriptions
   double get totalSubLifesteal {
     double ls = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.lifesteal) {
         ls += s.value;
       }
@@ -269,10 +465,10 @@ class RelicEntity {
     return ls;
   }
 
-  /// Total Armor Penetration provided by sub-stats
+  /// Total Armor Penetration provided by sub-stats, jewels, and inscriptions
   double get totalArmorPenetration {
     double pen = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.armorPenetration) {
         pen += s.value;
       }
@@ -280,10 +476,10 @@ class RelicEntity {
     return pen;
   }
 
-  /// Total Ultimate Charge Rate provided by sub-stats
+  /// Total Ultimate Charge Rate provided by sub-stats, jewels, and inscriptions
   double get totalUltimateCharge {
     double charge = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.ultimateCharge) {
         charge += s.value;
       }
@@ -291,10 +487,10 @@ class RelicEntity {
     return charge;
   }
 
-  /// Total Ultimate Damage bonus provided by sub-stats
+  /// Total Ultimate Damage bonus provided by sub-stats, jewels, and inscriptions
   double get totalUltimateDamage {
     double ultDmg = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.ultimateDamage) {
         ultDmg += s.value;
       }
@@ -302,10 +498,10 @@ class RelicEntity {
     return ultDmg;
   }
 
-  /// Total Debuff Accuracy provided by sub-stats
+  /// Total Debuff Accuracy provided by sub-stats, jewels, and inscriptions
   double get totalDebuffAccuracy {
     double acc = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.debuffAccuracy) {
         acc += s.value;
       }
@@ -313,10 +509,10 @@ class RelicEntity {
     return acc;
   }
 
-  /// Total bonus Cinder per basic attack provided by sub-stats
+  /// Total bonus Cinder per basic attack provided by sub-stats, jewels, and inscriptions
   int get totalCinderPerAttack {
     int cinders = 0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.cinderPerAttack) {
         cinders += s.value.round();
       }
@@ -324,10 +520,10 @@ class RelicEntity {
     return cinders;
   }
 
-  /// Total bonus AoE damage provided by sub-stats
+  /// Total bonus AoE damage provided by sub-stats, jewels, and inscriptions
   double get totalAoeDamage {
     double aoe = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.aoeDamage) {
         aoe += s.value;
       }
@@ -335,10 +531,10 @@ class RelicEntity {
     return aoe;
   }
 
-  /// Total bonus Healing & Shield potency provided by sub-stats
+  /// Total bonus Healing & Shield potency provided by sub-stats, jewels, and inscriptions
   double get totalHealShieldPower {
     double heal = 0.0;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.healShieldPower) {
         heal += s.value;
       }
@@ -346,10 +542,10 @@ class RelicEntity {
     return heal;
   }
 
-  /// Total Attack including sub-stats and +10 Masterwork resonance
+  /// Total Attack including sub-stats, jewels, inscriptions, and +10 Masterwork resonance
   int get totalAttack {
     int atk = bonusAttack;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.attack) {
         atk += s.value.toInt();
       }
@@ -360,10 +556,10 @@ class RelicEntity {
     return atk;
   }
 
-  /// Total Defense including sub-stats and +10 Masterwork resonance
+  /// Total Defense including sub-stats, jewels, inscriptions, and +10 Masterwork resonance
   int get totalDefense {
     int def = bonusDefense;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.defense) {
         def += s.value.toInt();
       }
@@ -374,10 +570,10 @@ class RelicEntity {
     return def;
   }
 
-  /// Total HP including sub-stats and +10 Masterwork resonance
+  /// Total HP including sub-stats, jewels, inscriptions, and +10 Masterwork resonance
   int get totalHp {
     int hp = bonusHp;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.hp) {
         hp += s.value.toInt();
       }
@@ -388,10 +584,10 @@ class RelicEntity {
     return hp;
   }
 
-  /// Total Speed including sub-stats and +10 Masterwork resonance
+  /// Total Speed including sub-stats, jewels, inscriptions, and +10 Masterwork resonance
   int get totalSpeed {
     int spd = bonusSpeed;
-    for (final s in subStats) {
+    for (final s in _allEffectiveSubStats) {
       if (s.type == RelicSubStatType.speed) {
         spd += s.value.toInt();
       }
@@ -468,6 +664,10 @@ class RelicEntity {
     String? equippedUnitId,
     bool clearEquipped = false,
     int? upgradeLevel,
+    RelicJewelType? socketedJewel,
+    bool clearJewel = false,
+    RelicInscriptionType? inscription,
+    bool clearInscription = false,
   }) {
     return RelicEntity(
       id: id ?? this.id,
@@ -484,7 +684,34 @@ class RelicEntity {
       description: description ?? this.description,
       equippedUnitId: clearEquipped ? null : (equippedUnitId ?? this.equippedUnitId),
       upgradeLevel: upgradeLevel ?? this.upgradeLevel,
+      socketedJewel: clearJewel ? null : (socketedJewel ?? this.socketedJewel),
+      inscription: clearInscription ? null : (inscription ?? this.inscription),
     );
+  }
+
+  static bool isFivePieceCraftedSet(RelicSetType type) {
+    switch (type) {
+      case RelicSetType.cinderforged:
+      case RelicSetType.pyrebound:
+      case RelicSetType.sanctified:
+      case RelicSetType.ironclad:
+      case RelicSetType.bloodleech:
+      case RelicSetType.executioner:
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  static int setMinPieces(RelicSetType type) {
+    switch (type) {
+      case RelicSetType.blightweaver:
+      case RelicSetType.dreadnought:
+      case RelicSetType.cataclysm:
+        return 4;
+      default:
+        return 2;
+    }
   }
 
   Color get rarityColor {
@@ -514,15 +741,17 @@ class RelicEntity {
         return Icons.auto_awesome;
       case RelicSlot.sigil:
         return Icons.token;
+      case RelicSlot.totem:
+        return Icons.temple_buddhist;
     }
   }
 
   static String setBonusDescription(RelicSetType type) {
     switch (type) {
       case RelicSetType.bloodleech:
-        return '2-Piece: +15% Lifesteal on all physical & skill strikes';
+        return '2pc: +15% Lifesteal • 3pc: +20 ATK, +5% Crit • 4pc: +25% Lifesteal, +40 ATK • 5pc: +35% Lifesteal, +65 ATK, +15% Crit DMG';
       case RelicSetType.ironclad:
-        return '2-Piece: +20% Armor Defense & +25 Flat Defense';
+        return '2pc: +20% DEF (+25) • 3pc: +180 HP, +15 DEF • 4pc: +400 HP, +40 DEF • 5pc: +700 HP, +75 DEF, +10% Heal/Ward';
       case RelicSetType.tempest:
         return '2-Piece: +12 Initiative Speed for faster turn ticks';
       case RelicSetType.shadowstalker:
@@ -534,7 +763,7 @@ class RelicEntity {
       case RelicSetType.hexseeker:
         return '2-Piece: +20% Debuff Infliction Accuracy';
       case RelicSetType.executioner:
-        return '4-Piece: +30% Critical Damage & +10% Critical Strike Chance';
+        return '2pc: +8% Crit, +15 ATK • 3pc: +15% Crit DMG, +10% Armor Pen • 4pc: +45% Crit DMG, +18% Crit • 5pc: +70% Crit DMG, +25% Armor Pen, +40 ATK';
       case RelicSetType.blightweaver:
         return '4-Piece: +15% ATK (+20 Flat); strikes inflict 3-turn Blight poison; +30% damage vs Blighted foes';
       case RelicSetType.dreadnought:
@@ -542,20 +771,20 @@ class RelicEntity {
       case RelicSetType.cataclysm:
         return '4-Piece: +40% Ultimate Ability / Limit Burst strike damage';
       case RelicSetType.cinderforged:
-        return '2-Piece: +4 Cinder per Basic Attack & +15 ATK | 4-Piece: +10 Cinder/Atk & +15 Starting Cinders (Dungeon/Quest Set)';
+        return '2pc: +4 Cinder/Atk, +15 ATK • 3pc: +15 ATK, +8% Ult Charge • 4pc: +10 Cinder/Atk, +15 Start Cinders • 5pc: +14 Cinder/Atk, +25 Start Cinders, +15% AoE';
       case RelicSetType.pyrebound:
-        return '2-Piece: +20% AoE Skill DMG & +15 ATK | 4-Piece: +45% AoE DMG & AoE hits inflict 2s Burn';
+        return '2pc: +20% AoE, +15 ATK • 3pc: +15 ATK, +6% Crit • 4pc: +45% AoE, Burn • 5pc: +65% AoE, +15% Crit DMG, +2 Cinder/Atk';
       case RelicSetType.sanctified:
-        return '2-Piece: +25% Heal & Shield Potency & +120 HP | 4-Piece: +50% Heal/Ward & skills mend lowest ally 5% HP';
+        return '2pc: +25% Heal/Ward, +120 HP • 3pc: +20 DEF, +8% Ult Charge • 4pc: +50% Heal/Ward, Mend • 5pc: +70% Heal/Ward, +220 HP, +2 Cinder/Atk';
     }
   }
 
   static String setName(RelicSetType type) {
     switch (type) {
       case RelicSetType.bloodleech:
-        return 'Bloodleech (2-Piece)';
+        return 'Bloodleech (2-5pc)';
       case RelicSetType.ironclad:
-        return 'Ironclad Bastion (2-Piece)';
+        return 'Ironclad Bastion (2-5pc)';
       case RelicSetType.tempest:
         return 'Tempest Weaver (2-Piece)';
       case RelicSetType.shadowstalker:
@@ -567,7 +796,7 @@ class RelicEntity {
       case RelicSetType.hexseeker:
         return 'Hexseeker (2-Piece)';
       case RelicSetType.executioner:
-        return 'Executioner (4-Piece)';
+        return 'Executioner (2-5pc)';
       case RelicSetType.blightweaver:
         return 'Blightweaver (4-Piece)';
       case RelicSetType.dreadnought:
@@ -575,11 +804,11 @@ class RelicEntity {
       case RelicSetType.cataclysm:
         return 'Cataclysm (4-Piece)';
       case RelicSetType.cinderforged:
-        return 'Cinderforged (2/4-Piece)';
+        return 'Cinderforged (2-5pc)';
       case RelicSetType.pyrebound:
-        return 'Pyrebound (2/4-Piece)';
+        return 'Pyrebound (2-5pc)';
       case RelicSetType.sanctified:
-        return 'Sanctified (2/4-Piece)';
+        return 'Sanctified (2-5pc)';
     }
   }
 
@@ -595,8 +824,8 @@ class RelicEntity {
       case RelicSetType.cinderforged:
       case RelicSetType.pyrebound:
       case RelicSetType.sanctified:
-        return 2;
       case RelicSetType.executioner:
+        return 2;
       case RelicSetType.blightweaver:
       case RelicSetType.dreadnought:
       case RelicSetType.cataclysm:
@@ -719,10 +948,14 @@ class RelicEntity {
       'description': description,
       'equippedUnitId': equippedUnitId,
       'upgradeLevel': upgradeLevel,
+      if (socketedJewel != null) 'socketedJewel': socketedJewel!.name,
+      if (inscription != null) 'inscription': inscription!.name,
     };
   }
 
   factory RelicEntity.fromJson(Map<String, dynamic> json) {
+    final jewelName = json['socketedJewel'] as String?;
+    final inscName = json['inscription'] as String?;
     return RelicEntity(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -750,6 +983,12 @@ class RelicEntity {
       description: json['description'] as String? ?? '',
       equippedUnitId: json['equippedUnitId'] as String?,
       upgradeLevel: (json['upgradeLevel'] as num?)?.toInt() ?? 0,
+      socketedJewel: jewelName == null
+          ? null
+          : RelicJewelType.values.where((j) => j.name == jewelName).firstOrNull,
+      inscription: inscName == null
+          ? null
+          : RelicInscriptionType.values.where((i) => i.name == inscName).firstOrNull,
     );
   }
 }

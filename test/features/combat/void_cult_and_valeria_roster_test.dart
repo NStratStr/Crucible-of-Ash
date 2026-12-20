@@ -50,8 +50,8 @@ void main() {
       final banner = SummoningService.banners[SummonBannerType.voidCovenant]!;
       expect(banner.title, equals('VOID INCURSION & RIFT GLASS'));
       expect(banner.usesSigils, isTrue);
-      expect(banner.singleCost, equals(1));
-      expect(banner.multiCost, equals(9));
+      expect(banner.singleCost, equals(2));
+      expect(banner.multiCost, equals(18));
       expect(banner.gen1Rate + banner.gen2Rate + banner.gen3Rate, closeTo(1.0, 0.001));
 
       final result = SummoningService.performSummon(

@@ -49,6 +49,8 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
   RelicSlot? _slotFilter;
   RelicSetType? _setTypeFilter;
   int _selectedCraftTier = 1; // 1: Rare (Lv.1+), 2: Epic (Lv.5+), 3: Legendary (Lv.10+)
+  int _activeTab = 0; // 0: Armory & Equip, 1: Crafting Anvil, 2: Jewels & Enchants
+  String? _selectedBenchRelicId;
 
   bool _isCraftTierUnlocked(int tier) {
     if (tier == 1) return true;
@@ -235,150 +237,90 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
       ),
       body: Column(
         children: [
-          // Forge Banner
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: Color(0xFF181820),
-              border: Border(bottom: BorderSide(color: Color(0xFF2B2B36))),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+          // 3-Tab Workshop Selector
+          _buildForgeTabBar(),
+
+          // Hero Selector Carousel (shared across Armory & Jewels/Enchants)
+          if (_activeTab != 1)
+            SizedBox(
+              height: 52,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                itemCount: widget.brigadeUnits.length,
+                itemBuilder: (context, index) {
+                  final unit = widget.brigadeUnits[index];
+                  final isSelected = unit.id == _selectedUnitId;
+
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedUnitId = unit.id),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFFB3261E).withValues(alpha: 0.25) : const Color(0xFF1E1E26),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: isSelected ? const Color(0xFFB3261E) : const Color(0xFF2B2B36),
+                          width: isSelected ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
-                            'ANVIL OF BLOOD & OBSIDIAN',
-                            style: TextStyle(color: Color(0xFFE5A93C), fontWeight: FontWeight.bold, fontSize: 12),
+                          Container(
+                            width: 22,
+                            height: 22,
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected ? const Color(0xFFE5A93C) : Colors.white24,
+                                width: 1,
+                              ),
+                            ),
+                            child: ClipOval(
+                              child: Image.asset(unit.effectiveAvatarAsset, fit: BoxFit.cover),
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          InkWell(
-                            onTap: () => RelicSetCodexDialog.show(context, currentChapter: widget.currentChapter),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: const Color(0xFFD4AF37), width: 0.8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Icon(Icons.info_outline, color: Color(0xFFFFD54F), size: 11),
-                                  SizedBox(width: 3),
-                                  Text(
-                                    'SET CODEX',
-                                    style: TextStyle(
-                                      color: Color(0xFFFFD54F),
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          Text(
+                            unit.name,
+                            style: TextStyle(
+                              color: isSelected ? Colors.white : Colors.white60,
+                              fontSize: 11,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Refine & equip 4 relic types (Weapon, Armor, Talisman, Sigil). Form 2-pc or 4-pc set synergies.',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10),
-                      ),
-                    ],
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: () => _forgeNewRelic(),
-                  icon: const Icon(Icons.fireplace, size: 15),
-                  label: Text('RANDOM ($_forgeIchorCost G / $_forgeOreCost O)', style: const TextStyle(fontSize: 10.0, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFB3261E),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Targeted Role Crafting Blueprints Bar
-          _buildRoleCraftingBar(),
-
-          // Hero Selector Carousel
-          SizedBox(
-            height: 52,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              itemCount: widget.brigadeUnits.length,
-              itemBuilder: (context, index) {
-                final unit = widget.brigadeUnits[index];
-                final isSelected = unit.id == _selectedUnitId;
-
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedUnitId = unit.id),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFFB3261E).withValues(alpha: 0.25) : const Color(0xFF1E1E26),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: isSelected ? const Color(0xFFB3261E) : const Color(0xFF2B2B36),
-                        width: isSelected ? 1.5 : 1.0,
-                      ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 22,
-                          height: 22,
-                          margin: const EdgeInsets.only(right: 6),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isSelected ? const Color(0xFFE5A93C) : Colors.white24,
-                              width: 1,
-                            ),
-                          ),
-                          child: ClipOval(
-                            child: Image.asset(unit.effectiveAvatarAsset, fit: BoxFit.cover),
-                          ),
-                        ),
-                        Text(
-                          unit.name,
-                          style: TextStyle(
-                            color: isSelected ? Colors.white : Colors.white60,
-                            fontSize: 11,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
 
-          // Equipped Relic Slots (4 Slots: Weapon, Armor, Talisman, Sigil)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: RelicSlotArmature.activeSlots.map((slot) {
-                final relic = equippedRelics.where((r) => r.slot == slot).firstOrNull;
-                return Expanded(
-                  child: _buildEquipmentSlotCard(slot: slot, relic: relic, unitId: selectedUnit.id),
-                );
-              }).toList(),
+          if (_activeTab == 1)
+            Expanded(child: _buildCraftingAnvilTab())
+          else if (_activeTab == 2)
+            Expanded(child: _buildJewelsAndEnchantsTab(selectedUnit, equippedRelics))
+          else ...[
+            // Equipped Relic Slots (4 Slots: Weapon, Armor, Talisman, Sigil)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: RelicSlotArmature.activeSlots.map((slot) {
+                  final relic = equippedRelics.where((r) => r.slot == slot).firstOrNull;
+                  return Expanded(
+                    child: _buildEquipmentSlotCard(
+                      slot: slot,
+                      relic: relic,
+                      unitId: selectedUnit.id,
+                      equippedRelics: equippedRelics,
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
-          ),
 
           // Total Unit Combat Attributes & Gear Loadout Overview
           Container(
@@ -615,6 +557,40 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                     ),
                   ),
                 ),
+                if (equippedRelics.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final count = widget.relicService.unequipAllForUnit(selectedUnit.id);
+                        if (count > 0) {
+                          GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.45);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Unequipped $count relic${count == 1 ? '' : 's'} from ${selectedUnit.name}.'),
+                              backgroundColor: const Color(0xFF37474F),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.eject_rounded, size: 13),
+                      label: const Text(
+                        'UNEQUIP ALL',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFFFD54F),
+                        side: BorderSide(color: const Color(0xFFFFD54F).withValues(alpha: 0.65), width: 1.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
@@ -663,8 +639,8 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
               children: [
                 _buildSetFilterChip('ALL SETS', null, const Color(0xFFB3261E)),
                 _buildSetFilterChip('BLOOD (2)', RelicSetType.bloodleech, const Color(0xFFEF5350)),
-                _buildSetFilterChip('IRON (2)', RelicSetType.ironclad, const Color(0xFF90A4AE)),
-                _buildSetFilterChip('TEMP (2)', RelicSetType.tempest, const Color(0xFF29B6F6)),
+                _buildSetFilterChip('IRON (2)', RelicSetType.ironclad, const Color(0xFF42A5F5)),
+                _buildSetFilterChip('TEMP (2)', RelicSetType.tempest, const Color(0xFF26C6DA)),
                 _buildSetFilterChip('SHADOW (2)', RelicSetType.shadowstalker, const Color(0xFFFFB300)),
                 _buildSetFilterChip('PIERCE (2)', RelicSetType.bonepiercer, const Color(0xFFE040FB)),
                 _buildSetFilterChip('SOUL (2)', RelicSetType.soulbinder, const Color(0xFFFFD54F)),
@@ -687,7 +663,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
             child: unequipped.isEmpty
                 ? Center(
                     child: Text(
-                      'No unequipped ${_slotFilter != null ? _slotFilter!.name.toUpperCase() : ""} ${_setTypeFilter != null ? RelicEntity.setName(_setTypeFilter!) : ""} relics in inventory.\nForge more using Gold above!',
+                      'No unequipped ${_slotFilter != null ? _slotFilter!.name.toUpperCase() : ""} ${_setTypeFilter != null ? RelicEntity.setName(_setTypeFilter!) : ""} relics in inventory.\nOpen the CRAFTING ANVIL tab to forge more!',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white38, fontSize: 11),
                     ),
@@ -698,10 +674,15 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final relic = unequipped[index];
-                      return _buildInventoryRelicCard(relic: relic, targetUnitId: selectedUnit.id);
+                      return _buildInventoryRelicCard(
+                        relic: relic,
+                        targetUnitId: selectedUnit.id,
+                        equippedRelics: equippedRelics,
+                      );
                     },
                   ),
           ),
+          ],
         ],
       ),
     );
@@ -978,13 +959,24 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     required RelicSlot slot,
     required RelicEntity? relic,
     required String unitId,
+    required List<RelicEntity> equippedRelics,
   }) {
     final bool hasRelic = relic != null;
+    final Color setColor = hasRelic ? RelicEntity.setAccentColor(relic.setType) : const Color(0xFF2B2B36);
+    final int setCount = hasRelic
+        ? equippedRelics.where((r) => r.setType == relic.setType).length
+        : 0;
+    final bool isCrafted5 = hasRelic && RelicEntity.isFivePieceCraftedSet(relic.setType);
+    final int setNeed = hasRelic
+        ? (isCrafted5 ? 5 : RelicEntity.setMinPieces(relic.setType))
+        : 2;
+    final bool setActive = hasRelic && setCount >= (isCrafted5 ? 2 : setNeed);
 
     return GestureDetector(
       onTap: () {
         if (hasRelic) {
-          // Quick view of equipped relic details and set bonus
+          final jewelLine = relic.socketedJewel != null ? '\nJewel: ${relic.socketedJewel!.displayName} (${relic.socketedJewel!.statSummary})' : '';
+          final inscLine = relic.inscription != null ? '\nEnchant: ${relic.inscription!.displayName} (${relic.inscription!.statSummary})' : '';
           final subStatsText = relic.subStats.isNotEmpty
               ? '\nSub-Stars: ${relic.subStats.map((s) => "★ ${s.displayLabel}").join(" • ")}'
               : '';
@@ -993,8 +985,8 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
             SnackBar(
               content: Text(
                 '${relic.displayName} (${relic.rarity.name.toUpperCase()}): ${_formatRelicStats(relic)}'
-                '$subStatsText\n'
-                'Set: ${RelicEntity.setName(relic.setType)} — ${RelicEntity.setBonusDescription(relic.setType)}',
+                '$subStatsText$jewelLine$inscLine\n'
+                'Set: ${RelicEntity.setName(relic.setType)} ($setCount/$setNeed) — ${RelicEntity.setBonusDescription(relic.setType)}',
               ),
               backgroundColor: const Color(0xFF1E1E2C),
               duration: const Duration(seconds: 4),
@@ -1005,94 +997,190 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
         }
       },
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.all(8),
+        margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           color: const Color(0xFF181820),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: hasRelic ? relic.rarityColor : const Color(0xFF2B2B36),
-            width: hasRelic ? 1.5 : 1.0,
+            color: hasRelic ? relic.rarityColor.withValues(alpha: 0.85) : const Color(0xFF2B2B36),
+            width: hasRelic ? 1.4 : 1.0,
           ),
         ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(
-                  relic?.slotIcon ??
-                      (slot == RelicSlot.weapon
-                          ? Icons.colorize
-                          : (slot == RelicSlot.armor
-                              ? Icons.shield
-                              : (slot == RelicSlot.offhand
-                                  ? Icons.security
-                                  : (slot == RelicSlot.boots
-                                      ? Icons.directions_walk
-                                      : (slot == RelicSlot.talisman ? Icons.auto_awesome : Icons.token))))),
-                  size: 14,
-                  color: hasRelic ? relic.rarityColor : Colors.white38,
-                ),
-                Text(
-                  hasRelic && relic.upgradeLevel > 0
-                      ? '+${relic.upgradeLevel}'
-                      : slot.name.substring(0, 3).toUpperCase(),
-                  style: TextStyle(
-                    color: hasRelic && relic.upgradeLevel > 0 ? const Color(0xFFE5A93C) : const Color(0xFF8E8EA0),
-                    fontSize: 8,
-                    fontWeight: FontWeight.bold,
+        clipBehavior: Clip.antiAlias,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Bold left Set-Group color bar
+              Container(width: 4, color: hasRelic ? setColor : Colors.white10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(7, 7, 7, 7),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                relic?.slotIcon ??
+                                    (slot == RelicSlot.weapon
+                                        ? Icons.colorize
+                                        : (slot == RelicSlot.armor
+                                            ? Icons.shield
+                                            : (slot == RelicSlot.offhand
+                                                ? Icons.security
+                                                : (slot == RelicSlot.boots
+                                                    ? Icons.directions_walk
+                                                    : (slot == RelicSlot.talisman
+                                                        ? Icons.auto_awesome
+                                                        : (slot == RelicSlot.totem ? Icons.temple_buddhist : Icons.token)))))),
+                                size: 13,
+                                color: hasRelic ? setColor : Colors.white38,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                slot.name.toUpperCase(),
+                                style: const TextStyle(
+                                  color: Color(0xFF8E8EA0),
+                                  fontSize: 7.2,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (hasRelic && relic.upgradeLevel > 0)
+                            Text(
+                              '+${relic.upgradeLevel}',
+                              style: const TextStyle(
+                                color: Color(0xFFE5A93C),
+                                fontSize: 8,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        hasRelic ? relic.displayName : 'EMPTY SLOT',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: hasRelic ? Colors.white : Colors.white30,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 9.2,
+                        ),
+                      ),
+                      if (hasRelic) ...[
+                        const SizedBox(height: 3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: setColor.withValues(alpha: setActive ? 0.24 : 0.12),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: setActive ? const Color(0xFF69F0AE) : setColor.withValues(alpha: 0.65),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(RelicEntity.setIcon(relic.setType), size: 9, color: setColor),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  isCrafted5 && setCount >= 5
+                                      ? '${RelicEntity.setName(relic.setType).split(' ').first} FULL 5/5'
+                                      : '${RelicEntity.setName(relic.setType).split(' ').first} $setCount/$setNeed',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: setActive ? const Color(0xFF69F0AE) : setColor,
+                                    fontSize: 7.3,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (relic.socketedJewel != null || relic.inscription != null) ...[
+                          const SizedBox(height: 3),
+                          Wrap(
+                            spacing: 3,
+                            runSpacing: 2,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              if (relic.socketedJewel != null)
+                                Icon(Icons.diamond, size: 11, color: relic.socketedJewel!.color),
+                              if (relic.inscription != null)
+                                Icon(Icons.auto_fix_high, size: 11, color: relic.inscription!.color),
+                            ],
+                          ),
+                        ],
+                      ],
+                      const SizedBox(height: 5),
+                      if (hasRelic)
+                        Row(
+                          children: [
+                            if (relic.canUpgrade) ...[
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => _refineRelic(relic),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE5A93C).withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(color: const Color(0xFFE5A93C).withValues(alpha: 0.65), width: 0.7),
+                                    ),
+                                    child: const Text(
+                                      'REFINE',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Color(0xFFE5A93C), fontSize: 7.0, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(
+                              child: InkWell(
+                                onTap: () {
+                                  GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.45);
+                                  widget.relicService.unequipRelic(relic.id);
+                                },
+                                borderRadius: BorderRadius.circular(4),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEF5350).withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: const Color(0xFFEF5350).withValues(alpha: 0.75), width: 0.7),
+                                  ),
+                                  child: const Text(
+                                    'UNEQUIP',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Color(0xFFFF8A80), fontSize: 7.0, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        const Text('TAP TO FILTER', style: TextStyle(color: Colors.white24, fontSize: 7.5)),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              hasRelic ? relic.displayName : 'EMPTY',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: hasRelic ? Colors.white : Colors.white30,
-                fontWeight: FontWeight.bold,
-                fontSize: 9.5,
-              ),
-            ),
-            if (hasRelic) ...[
-              const SizedBox(height: 2),
-              Text(
-                RelicEntity.setName(relic.setType).split(' ').first,
-                style: TextStyle(
-                  color: RelicEntity.setAccentColor(relic.setType),
-                  fontSize: 8,
-                  fontWeight: FontWeight.w600,
-                ),
-                overflow: TextOverflow.ellipsis,
               ),
             ],
-            const SizedBox(height: 4),
-            if (hasRelic)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  if (relic.canUpgrade)
-                    GestureDetector(
-                      onTap: () => _refineRelic(relic),
-                      child: const Text('REFINE',
-                          style: TextStyle(color: Color(0xFFE5A93C), fontSize: 7.5, fontWeight: FontWeight.bold)),
-                    ),
-                  GestureDetector(
-                    onTap: () {
-        GlobalAudioService().playSfx('sfx_equip', volumeMultiplier: 0.55);
-        widget.relicService.unequipRelic(relic.id);
-      },
-                    child: const Text('REMOVE',
-                        style: TextStyle(color: Color(0xFFEF5350), fontSize: 7.5, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              )
-            else
-              const Text('UNSLOTTED', style: TextStyle(color: Colors.white24, fontSize: 8)),
-          ],
+          ),
         ),
       ),
     );
@@ -1161,197 +1249,279 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
   Widget _buildInventoryRelicCard({
     required RelicEntity relic,
     required String targetUnitId,
+    required List<RelicEntity> equippedRelics,
   }) {
+    final Color setColor = RelicEntity.setAccentColor(relic.setType);
+    final int setCount = equippedRelics.where((r) => r.setType == relic.setType).length;
+    final bool isCrafted5 = RelicEntity.isFivePieceCraftedSet(relic.setType);
+    final int setNeed = isCrafted5 ? 5 : RelicEntity.setMinPieces(relic.setType);
+    final bool completesOrActive = isCrafted5 ? (setCount + 1) >= 2 : (setCount + 1) >= setNeed;
+
     return Container(
-      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: const Color(0xFF181820),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: relic.rarityColor.withValues(alpha: 0.6)),
+        border: Border.all(color: relic.rarityColor.withValues(alpha: 0.65)),
       ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: relic.rarityColor.withValues(alpha: 0.2),
-            child: Icon(relic.slotIcon, color: relic.rarityColor, size: 20),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Bold left Set-Group color bar
+            Container(width: 4, color: setColor),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        relic.displayName,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                        overflow: TextOverflow.ellipsis,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: setColor.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: setColor.withValues(alpha: 0.65), width: 1.2),
+                          ),
+                          child: Icon(relic.slotIcon, color: setColor, size: 20),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          relic.slot.name.toUpperCase(),
+                          style: const TextStyle(color: Colors.white54, fontSize: 7.0, fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  relic.displayName,
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: relic.rarityColor.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                                child: Text(
+                                  relic.rarity.name.toUpperCase(),
+                                  style: TextStyle(color: relic.rarityColor, fontSize: 7.5, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              if (relic.upgradeLevel > 0) ...[
+                                const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE5A93C).withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(3),
+                                    border: Border.all(color: const Color(0xFFE5A93C), width: 0.5),
+                                  ),
+                                  child: Text(
+                                    '+${relic.upgradeLevel}',
+                                    style: const TextStyle(color: Color(0xFFE5A93C), fontSize: 7.5, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          // Set Group Pill showing live hero synergy progress
+                          Wrap(
+                            spacing: 5,
+                            runSpacing: 3,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: setColor.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: setColor.withValues(alpha: 0.75), width: 0.9),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(RelicEntity.setIcon(relic.setType), size: 10, color: setColor),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      '${RelicEntity.setName(relic.setType)} • $setCount/$setNeed${(isCrafted5 && setCount >= 5) ? " FULL" : (setCount >= (isCrafted5 ? 2 : setNeed) ? " ACTIVE" : (completesOrActive ? " (+1 ACTIVE)" : ""))}',
+                                      style: TextStyle(
+                                        color: setCount >= (isCrafted5 ? 2 : setNeed) ? const Color(0xFF69F0AE) : setColor,
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (relic.socketedJewel != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: relic.socketedJewel!.color.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: relic.socketedJewel!.color.withValues(alpha: 0.65), width: 0.7),
+                                  ),
+                                  child: Text(
+                                    '💎 ${relic.socketedJewel!.displayName}',
+                                    style: TextStyle(color: relic.socketedJewel!.color, fontSize: 7.5, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              if (relic.inscription != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: relic.inscription!.color.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: relic.inscription!.color.withValues(alpha: 0.65), width: 0.7),
+                                  ),
+                                  child: Text(
+                                    '✦ ${relic.inscription!.displayName}',
+                                    style: TextStyle(color: relic.inscription!.color, fontSize: 7.5, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            RelicEntity.setBonusDescription(relic.setType),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 8.8),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _formatRelicStats(relic),
+                            style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.5, fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 2),
+                          _buildRelicComparisonRow(relic, targetUnitId),
+                          if (relic.subStats.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Wrap(
+                              spacing: 4,
+                              runSpacing: 2,
+                              children: relic.subStats.map((s) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: s.displayColor.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: s.displayColor.withValues(alpha: 0.5), width: 0.8),
+                                  ),
+                                  child: Text(
+                                    '★ ${s.displayLabel}',
+                                    style: TextStyle(
+                                      color: s.displayColor,
+                                      fontSize: 8.0,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: relic.rarityColor.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Text(
-                        relic.rarity.name.toUpperCase(),
-                        style: TextStyle(color: relic.rarityColor, fontSize: 7.5, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    if (relic.upgradeLevel > 0) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE5A93C).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(3),
-                          border: Border.all(color: const Color(0xFFE5A93C), width: 0.5),
-                        ),
-                        child: Text(
-                          '+${relic.upgradeLevel}',
-                          style: const TextStyle(color: Color(0xFFE5A93C), fontSize: 7.5, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Icon(RelicEntity.setIcon(relic.setType), size: 11, color: const Color(0xFFE5A93C)),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        'Set: ${RelicEntity.setName(relic.setType)}',
-                        style: const TextStyle(color: Color(0xFFE5A93C), fontSize: 9.5, fontWeight: FontWeight.bold),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  RelicEntity.setBonusDescription(relic.setType),
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 9.0),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _formatRelicStats(relic),
-                  style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.5, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                _buildRelicComparisonRow(relic, targetUnitId),
-                if (relic.subStats.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 2,
-                    children: relic.subStats.map((s) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: s.displayColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: s.displayColor.withValues(alpha: 0.5), width: 0.8),
-                        ),
-                        child: Text(
-                          '★ ${s.displayLabel}',
-                          style: TextStyle(
-                            color: s.displayColor,
-                            fontSize: 8.0,
-                            fontWeight: FontWeight.bold,
+                    Column(
+                      children: [
+                        ElevatedButton(
+                          onPressed: () {
+                            GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.45);
+                            widget.relicService.equipRelic(relicId: relic.id, unitId: targetUnitId);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF2B2B36),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                           ),
+                          child: const Text('EQUIP', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                         ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Column(
-            children: [
-              ElevatedButton(
-                onPressed: () {
-                  GlobalAudioService().playSfx('sfx_equip', volumeMultiplier: 0.55);
-        widget.relicService.equipRelic(relicId: relic.id, unitId: targetUnitId);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2B2B36),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                        if (relic.isMasterwork) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD54F).withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: const Color(0xFFFFD54F), width: 0.8),
+                            ),
+                            child: const Text(
+                              '★ MASTER (+10)',
+                              style: TextStyle(color: Color(0xFFFFD54F), fontSize: 7.5, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ] else if (relic.canUpgradeForChapter(widget.currentChapter)) ...[
+                          const SizedBox(height: 4),
+                          OutlinedButton(
+                            onPressed: () => _refineRelic(relic),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFFE5A93C), width: 1),
+                              foregroundColor: const Color(0xFFE5A93C),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                            ),
+                            child: Text(
+                              'REFINE (${relic.upgradeCostIchor}G / ${_refineOreCost(relic)}O)',
+                              style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ] else ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white10,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'CH.${widget.currentChapter} CAP (+${RelicEntity.maxRefinementTierForChapter(widget.currentChapter)})',
+                              style: const TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        Builder(builder: (_) {
+                          final val = RelicService.previewSalvageValue(relic);
+                          return OutlinedButton(
+                            onPressed: () => _salvageSingleRelic(relic),
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: const Color(0xFFEF5350).withValues(alpha: 0.7), width: 0.9),
+                              foregroundColor: const Color(0xFFFF8A80),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                            ),
+                            child: Text(
+                              'SALVAGE (+${val.gold}G/+${val.ore}O)',
+                              style: const TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ],
                 ),
-                child: const Text('EQUIP', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
               ),
-              if (relic.isMasterwork) ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFD54F).withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: const Color(0xFFFFD54F), width: 0.8),
-                  ),
-                  child: const Text(
-                    '★ MASTER (+10)',
-                    style: TextStyle(color: Color(0xFFFFD54F), fontSize: 7.5, fontWeight: FontWeight.w900),
-                  ),
-                ),
-              ] else if (relic.canUpgradeForChapter(widget.currentChapter)) ...[
-                const SizedBox(height: 4),
-                OutlinedButton(
-                  onPressed: () => _refineRelic(relic),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFE5A93C), width: 1),
-                    foregroundColor: const Color(0xFFE5A93C),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                  ),
-                  child: Text(
-                    'REFINE (${relic.upgradeCostIchor}G / ${_refineOreCost(relic)}O)',
-                    style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ] else ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white10,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'CH.${widget.currentChapter} CAP (+${RelicEntity.maxRefinementTierForChapter(widget.currentChapter)})',
-                    style: const TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 4),
-              Builder(builder: (_) {
-                final val = RelicService.previewSalvageValue(relic);
-                return OutlinedButton(
-                  onPressed: () => _salvageSingleRelic(relic),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: const Color(0xFFEF5350).withValues(alpha: 0.7), width: 0.9),
-                    foregroundColor: const Color(0xFFFF8A80),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                  ),
-                  child: Text(
-                    'SALVAGE (+${val.gold}G/+${val.ore}O)',
-                    style: const TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1406,7 +1576,550 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
     );
   }
 
-  Widget _buildRoleCraftingBar() {
+  Widget _buildForgeTabBar() {
+    const tabs = [
+      (idx: 0, label: 'ARMORY & EQUIP', icon: Icons.shield, color: Color(0xFFE5A93C)),
+      (idx: 1, label: 'CRAFTING ANVIL', icon: Icons.fireplace, color: Color(0xFFFF7043)),
+      (idx: 2, label: 'JEWELS & ENCHANTS', icon: Icons.diamond, color: Color(0xFF26C6DA)),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: const BoxDecoration(
+        color: Color(0xFF15151E),
+        border: Border(bottom: BorderSide(color: Color(0xFF2B2B36))),
+      ),
+      child: Row(
+        children: tabs.map((t) {
+          final bool active = _activeTab == t.idx;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _activeTab = t.idx),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+                decoration: BoxDecoration(
+                  color: active ? t.color.withValues(alpha: 0.18) : const Color(0xFF1C1C26),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: active ? t.color : const Color(0xFF2B2B36),
+                    width: active ? 1.4 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(t.icon, size: 14, color: active ? t.color : Colors.white54),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        t.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: active ? t.color : Colors.white60,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildCraftingAnvilTab() {
+    const blueprints = [
+      (title: 'CINDERFORGED', sub: '+Cinder/Atk & Skill Cycling', setType: RelicSetType.cinderforged, baseGold: 150, baseOre: 60, catType: 'brimSlag', catName: 'Brim-Slag', catCost: 1, color: Color(0xFFFF6D00), icon: Icons.local_fire_department),
+      (title: 'EXECUTIONER', sub: '+ATK & Crit DMG Burst', setType: RelicSetType.executioner, baseGold: 140, baseOre: 50, catType: 'brimSlag', catName: 'Brim-Slag', catCost: 1, color: Color(0xFFAB47BC), icon: Icons.colorize),
+      (title: 'PYREBOUND', sub: '+AoE DMG & Burn Spread', setType: RelicSetType.pyrebound, baseGold: 140, baseOre: 55, catType: 'quicksilver', catName: 'Quicksilver', catCost: 1, color: Color(0xFFFF7043), icon: Icons.whatshot_outlined),
+      (title: 'SANCTIFIED', sub: '+Heal & Aegis Shield Power', setType: RelicSetType.sanctified, baseGold: 130, baseOre: 45, catType: 'solarIron', catName: 'Solar-Iron', catCost: 1, color: Color(0xFF69F0AE), icon: Icons.healing),
+      (title: 'IRONCLAD', sub: '+Armor, DEF & Vanguard Ward', setType: RelicSetType.ironclad, baseGold: 120, baseOre: 40, catType: 'solarIron', catName: 'Solar-Iron', catCost: 1, color: Color(0xFF42A5F5), icon: Icons.shield),
+      (title: 'BLOODLEECH', sub: '+Lifesteal & Drain Sustain', setType: RelicSetType.bloodleech, baseGold: 130, baseOre: 45, catType: 'quicksilver', catName: 'Quicksilver', catCost: 1, color: Color(0xFFEF5350), icon: Icons.water_drop),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        // Anvil Header + Random Forge CTA
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF181822),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE5A93C).withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.fireplace, color: Color(0xFFFF7043), size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'ANVIL OF BLOOD & OBSIDIAN',
+                          style: TextStyle(color: Color(0xFFE5A93C), fontWeight: FontWeight.bold, fontSize: 12.5),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => RelicSetCodexDialog.show(context, currentChapter: widget.currentChapter),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: const Color(0xFFD4AF37), width: 0.8),
+                            ),
+                            child: const Text(
+                              'SET CODEX',
+                              style: TextStyle(color: Color(0xFFFFD54F), fontSize: 8.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    const Text(
+                      'Forge targeted set gear with Dungeon Catalysts, or roll a random relic below.',
+                      style: TextStyle(color: Colors.white60, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _forgeNewRelic(),
+                icon: const Icon(Icons.fireplace, size: 14),
+                label: Text(
+                  'RANDOM ($_forgeIchorCost G / $_forgeOreCost O)',
+                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFB3261E),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Catalyst Stock + Gear Tier Selector
+        _buildRoleCraftingBar(includeBlueprints: false),
+        const SizedBox(height: 10),
+
+        const Padding(
+          padding: EdgeInsets.only(bottom: 6),
+          child: Text(
+            'TARGETED SET BLUEPRINTS',
+            style: TextStyle(color: Color(0xFFE5A93C), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+          ),
+        ),
+
+        ...blueprints.map((bp) {
+          final int g = (_blueprintGoldCost(bp.baseGold) * _craftTierCostMult(_selectedCraftTier)).round();
+          final int o = (_blueprintOreCost(bp.baseOre) * _craftTierCostMult(_selectedCraftTier)).round();
+          final int catNeed = _craftTierCatalystCost(_selectedCraftTier, bp.catCost);
+          final bool hasCat = _catalystStock(bp.catType) >= catNeed;
+          final bool isCrafted5 = RelicEntity.isFivePieceCraftedSet(bp.setType);
+          final int setMin = RelicEntity.setMinPieces(bp.setType);
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF181820),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: bp.color.withValues(alpha: hasCat ? 0.65 : 0.25)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(width: 4, color: bp.color),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: bp.color.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: bp.color.withValues(alpha: 0.6)),
+                            ),
+                            child: Icon(bp.icon, color: bp.color, size: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      bp.title,
+                                      style: TextStyle(color: bp.color, fontWeight: FontWeight.w900, fontSize: 11.5),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: bp.color.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                      child: Text(
+                                        isCrafted5 ? '2-5 PC SET' : '$setMin-PC SET',
+                                        style: TextStyle(color: bp.color, fontSize: 7.5, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  RelicEntity.setBonusDescription(bp.setType),
+                                  style: const TextStyle(color: Colors.white70, fontSize: 9.2),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Cost: $g Gold • $o Ore • ${catNeed}x ${bp.catName}',
+                                  style: TextStyle(
+                                    color: hasCat ? const Color(0xFFFFD54F) : Colors.white38,
+                                    fontSize: 8.8,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: () => _forgeNewRelic(
+                              forcedSetType: bp.setType,
+                              baseGold: bp.baseGold,
+                              baseOre: bp.baseOre,
+                              catalystType: bp.catType,
+                              catalystName: bp.catName,
+                              catalystCost: bp.catCost,
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: hasCat ? bp.color : const Color(0xFF2B2B36),
+                              foregroundColor: Colors.black,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            ),
+                            child: Text(
+                              'FORGE',
+                              style: TextStyle(
+                                color: hasCat ? Colors.black : Colors.white54,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildJewelsAndEnchantsTab(UnitEntity selectedUnit, List<RelicEntity> equippedRelics) {
+    final allPickable = [
+      ...equippedRelics,
+      ...widget.relicService.unequippedRelics.where((r) => RelicSlotArmature.activeSlots.contains(r.slot)),
+    ];
+    if (allPickable.isEmpty) {
+      return const Center(
+        child: Text(
+          'No relics available yet. Forge a relic in the CRAFTING ANVIL tab first!',
+          style: TextStyle(color: Colors.white54, fontSize: 12),
+        ),
+      );
+    }
+
+    final targetRelic = allPickable.where((r) => r.id == _selectedBenchRelicId).firstOrNull ?? allPickable.first;
+    final setColor = RelicEntity.setAccentColor(targetRelic.setType);
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        const Text(
+          '1. SELECT RELIC TO SOCKET OR ENCHANT',
+          style: TextStyle(color: Color(0xFF26C6DA), fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.7),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 54,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: allPickable.length,
+            itemBuilder: (ctx, i) {
+              final r = allPickable[i];
+              final selected = r.id == targetRelic.id;
+              final sc = RelicEntity.setAccentColor(r.setType);
+              return GestureDetector(
+                onTap: () => setState(() => _selectedBenchRelicId = r.id),
+                child: Container(
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: selected ? sc.withValues(alpha: 0.2) : const Color(0xFF181820),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: selected ? sc : const Color(0xFF2B2B36), width: selected ? 1.5 : 1.0),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(r.slotIcon, size: 15, color: sc),
+                      const SizedBox(width: 6),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            r.displayName,
+                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                          Row(
+                            children: [
+                              Text(
+                                r.equippedUnitId == selectedUnit.id ? 'EQUIPPED' : 'BAG',
+                                style: const TextStyle(color: Colors.white54, fontSize: 7.5, fontWeight: FontWeight.w700),
+                              ),
+                              if (r.socketedJewel != null) ...[
+                                const SizedBox(width: 4),
+                                Icon(Icons.diamond, size: 9, color: r.socketedJewel!.color),
+                              ],
+                              if (r.inscription != null) ...[
+                                const SizedBox(width: 2),
+                                Icon(Icons.auto_fix_high, size: 9, color: r.inscription!.color),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Selected Relic Current Status Card
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF181822),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: setColor.withValues(alpha: 0.7)),
+          ),
+          child: Row(
+            children: [
+              Icon(targetRelic.slotIcon, color: setColor, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${targetRelic.displayName} • ${RelicEntity.setName(targetRelic.setType)}',
+                      style: TextStyle(color: setColor, fontWeight: FontWeight.bold, fontSize: 11.5),
+                    ),
+                    const SizedBox(height: 3),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          targetRelic.socketedJewel != null
+                              ? '💎 Jewel: ${targetRelic.socketedJewel!.displayName}'
+                              : '💎 Jewel: Empty Socket',
+                          style: TextStyle(
+                            color: targetRelic.socketedJewel?.color ?? Colors.white38,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          targetRelic.inscription != null
+                              ? '✦ Enchant: ${targetRelic.inscription!.displayName}'
+                              : '✦ Enchant: None Etched',
+                          style: TextStyle(
+                            color: targetRelic.inscription?.color ?? Colors.white38,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        const Text(
+          '2. SOCKET RUNIC JEWEL (120 GOLD / 20 ORE)',
+          style: TextStyle(color: Color(0xFFFFD54F), fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.7),
+        ),
+        const SizedBox(height: 6),
+        ...RelicJewelType.values.map((jewel) {
+          final bool active = targetRelic.socketedJewel == jewel;
+          final bool canAfford = widget.totalIchor >= jewel.goldCost && widget.cursedOre >= jewel.oreCost;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF181820),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: active ? jewel.color : jewel.color.withValues(alpha: 0.35), width: active ? 1.5 : 1.0),
+            ),
+            child: Row(
+              children: [
+                Icon(jewel.icon, color: jewel.color, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(jewel.displayName, style: TextStyle(color: jewel.color, fontWeight: FontWeight.bold, fontSize: 11)),
+                      Text(jewel.statSummary, style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
+                    ],
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: active
+                      ? null
+                      : () {
+                          if (!canAfford) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Requires ${jewel.goldCost} Gold & ${jewel.oreCost} Cursed Ore to socket ${jewel.displayName}.'),
+                                backgroundColor: const Color(0xFFB3261E),
+                              ),
+                            );
+                            return;
+                          }
+                          widget.onIchorChanged?.call(widget.totalIchor - jewel.goldCost);
+                          widget.onOreChanged?.call(widget.cursedOre - jewel.oreCost);
+                          widget.relicService.socketJewel(relicId: targetRelic.id, jewel: jewel);
+                          GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.6);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Socketed ${jewel.displayName} into ${targetRelic.displayName}! (${jewel.statSummary})'),
+                              backgroundColor: const Color(0xFF1B5E20),
+                            ),
+                          );
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: active ? Colors.white12 : jewel.color,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  ),
+                  child: Text(
+                    active ? 'ACTIVE' : 'SOCKET',
+                    style: TextStyle(color: active ? Colors.white54 : Colors.black, fontSize: 9.5, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 12),
+
+        const Text(
+          '3. ETCH INSCRIPTION / ENCHANTMENT (160 GOLD / 30 ORE)',
+          style: TextStyle(color: Color(0xFFE040FB), fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: 0.7),
+        ),
+        const SizedBox(height: 6),
+        ...RelicInscriptionType.values.map((insc) {
+          final bool active = targetRelic.inscription == insc;
+          final bool canAfford = widget.totalIchor >= insc.goldCost && widget.cursedOre >= insc.oreCost;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF181820),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: active ? insc.color : insc.color.withValues(alpha: 0.35), width: active ? 1.5 : 1.0),
+            ),
+            child: Row(
+              children: [
+                Icon(insc.icon, color: insc.color, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(insc.displayName, style: TextStyle(color: insc.color, fontWeight: FontWeight.bold, fontSize: 11)),
+                      Text(insc.statSummary, style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
+                    ],
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: active
+                      ? null
+                      : () {
+                          if (!canAfford) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Requires ${insc.goldCost} Gold & ${insc.oreCost} Cursed Ore to etch ${insc.displayName}.'),
+                                backgroundColor: const Color(0xFFB3261E),
+                              ),
+                            );
+                            return;
+                          }
+                          widget.onIchorChanged?.call(widget.totalIchor - insc.goldCost);
+                          widget.onOreChanged?.call(widget.cursedOre - insc.oreCost);
+                          widget.relicService.etchInscription(relicId: targetRelic.id, inscription: insc);
+                          GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.65);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Etched ${insc.displayName} onto ${targetRelic.displayName}! (${insc.statSummary})'),
+                              backgroundColor: const Color(0xFF4A148C),
+                            ),
+                          );
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: active ? Colors.white12 : insc.color,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  ),
+                  child: Text(
+                    active ? 'ACTIVE' : 'ETCH',
+                    style: TextStyle(color: active ? Colors.white54 : Colors.black, fontSize: 9.5, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildRoleCraftingBar({bool includeBlueprints = true}) {
     const blueprints = [
       (title: 'CINDER', sub: '+Cinder/Atk', setType: RelicSetType.cinderforged, baseGold: 150, baseOre: 60, catType: 'brimSlag', catName: 'Brim-Slag', catShort: '1 Slag', catCost: 1, color: Color(0xFFFF6D00), icon: Icons.local_fire_department),
       (title: 'ATK / CRIT', sub: '+ATK & Crit DMG', setType: RelicSetType.executioner, baseGold: 140, baseOre: 50, catType: 'brimSlag', catName: 'Brim-Slag', catShort: '1 Slag', catCost: 1, color: Color(0xFFAB47BC), icon: Icons.colorize),
@@ -1513,74 +2226,76 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 5),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(right: 8),
-                  child: Text(
-                    'CRAFT SET:',
-                    style: TextStyle(color: Color(0xFFE5A93C), fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+          if (includeBlueprints) ...[
+            const SizedBox(height: 5),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(right: 8),
+                    child: Text(
+                      'CRAFT SET:',
+                      style: TextStyle(color: Color(0xFFE5A93C), fontSize: 9.0, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                    ),
                   ),
-                ),
-                ...blueprints.map((bp) {
-                  final int g = (_blueprintGoldCost(bp.baseGold) * _craftTierCostMult(_selectedCraftTier)).round();
-                  final int o = (_blueprintOreCost(bp.baseOre) * _craftTierCostMult(_selectedCraftTier)).round();
-                  final int catNeed = _craftTierCatalystCost(_selectedCraftTier, bp.catCost);
-                  final bool hasCat = _catalystStock(bp.catType) >= catNeed;
-                  final String catText = '${catNeed}x ${bp.catName.split("-").first}';
-                  return Container(
-                    margin: const EdgeInsets.only(right: 6),
-                    child: InkWell(
-                      onTap: () => _forgeNewRelic(
-                        forcedSetType: bp.setType,
-                        baseGold: bp.baseGold,
-                        baseOre: bp.baseOre,
-                        catalystType: bp.catType,
-                        catalystName: bp.catName,
-                        catalystCost: bp.catCost,
-                      ),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: bp.color.withValues(alpha: hasCat ? 0.14 : 0.05),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: hasCat ? bp.color.withValues(alpha: 0.70) : Colors.white12,
-                            width: 1.0,
+                  ...blueprints.map((bp) {
+                    final int g = (_blueprintGoldCost(bp.baseGold) * _craftTierCostMult(_selectedCraftTier)).round();
+                    final int o = (_blueprintOreCost(bp.baseOre) * _craftTierCostMult(_selectedCraftTier)).round();
+                    final int catNeed = _craftTierCatalystCost(_selectedCraftTier, bp.catCost);
+                    final bool hasCat = _catalystStock(bp.catType) >= catNeed;
+                    final String catText = '${catNeed}x ${bp.catName.split("-").first}';
+                    return Container(
+                      margin: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        onTap: () => _forgeNewRelic(
+                          forcedSetType: bp.setType,
+                          baseGold: bp.baseGold,
+                          baseOre: bp.baseOre,
+                          catalystType: bp.catType,
+                          catalystName: bp.catName,
+                          catalystCost: bp.catCost,
+                        ),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: bp.color.withValues(alpha: hasCat ? 0.14 : 0.05),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: hasCat ? bp.color.withValues(alpha: 0.70) : Colors.white12,
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(bp.icon, size: 13, color: hasCat ? bp.color : Colors.white38),
+                              const SizedBox(width: 5),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${bp.title} ($g G / $o O + $catText)',
+                                    style: TextStyle(color: hasCat ? bp.color : Colors.white54, fontSize: 8.6, fontWeight: FontWeight.w900),
+                                  ),
+                                  Text(
+                                    bp.sub,
+                                    style: const TextStyle(color: Colors.white60, fontSize: 7.8),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(bp.icon, size: 13, color: hasCat ? bp.color : Colors.white38),
-                            const SizedBox(width: 5),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${bp.title} ($g G / $o O + $catText)',
-                                  style: TextStyle(color: hasCat ? bp.color : Colors.white54, fontSize: 8.6, fontWeight: FontWeight.w900),
-                                ),
-                                Text(
-                                  bp.sub,
-                                  style: const TextStyle(color: Colors.white60, fontSize: 7.8),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
                       ),
-                    ),
-                  );
-                }),
-              ],
+                    );
+                  }),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

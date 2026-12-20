@@ -171,6 +171,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('CRAFTING ANVIL'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('TIER II • EPIC (Lv.5)'));
       await tester.pumpAndSettle();
       expect(find.textContaining('unlocks at Ash Sculptor Lv. 5'), findsOneWidget);
@@ -188,6 +190,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('CRAFTING ANVIL'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('TIER III • LEGENDARY (Lv.10)'));
       await tester.pumpAndSettle();
       expect(find.textContaining('unlocks at Ash Sculptor Lv. 10'), findsNothing);

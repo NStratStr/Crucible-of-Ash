@@ -824,8 +824,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 imgHeight: hospiceH,
                 child: _buildSanctuaryBuildingNode(
                   id: 'hospice',
-                  title: 'HOSPICE & ALTAR',
-                  subtitle: 'Summoning & Squad Slot 3',
+                  title: 'SUMMONING ALTAR',
+                  subtitle: 'Summon Heroes & Squad Cap',
                   imageAsset: 'assets/images/sanctuary/sanctuary_summoning_altar.png',
                   glowColor: const Color(0xFFFFD54F),
                   width: hospiceW,
@@ -1004,6 +1004,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             Icons.groups_outlined,
                             const Color(0xFFE0E0E8),
                             widget.onOpenRetinueSquad ?? widget.onOpenBrigadeRoster,
+                          ),
+                        ),
+                      ),
+                      IgnorePointer(
+                        ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
+                        child: Opacity(
+                          opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
+                          child: _buildQuickActionBtn(
+                            'SUMMON',
+                            Icons.auto_awesome,
+                            widget.bloodlineSigils > 0 ? const Color(0xFFFFD54F) : const Color(0xFFE0A0FF),
+                            widget.onOpenSummoning,
+                            badgeText: widget.bloodlineSigils > 0 ? '${widget.bloodlineSigils}✦' : null,
+                            badgeColor: const Color(0xFFFFD54F),
                           ),
                         ),
                       ),

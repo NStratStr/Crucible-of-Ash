@@ -11,6 +11,7 @@ class CrucibleRetinueSquadDialog extends StatefulWidget {
   final List<UnitEntity> reserveUnits;
   final RelicService? relicService;
   final Function(List<UnitEntity> updatedSquad, List<UnitEntity> updatedReserves) onSquadUpdated;
+  final void Function(int goldEarned)? onGoldEarned;
 
   const CrucibleRetinueSquadDialog({
     super.key,
@@ -19,6 +20,7 @@ class CrucibleRetinueSquadDialog extends StatefulWidget {
     required this.reserveUnits,
     this.relicService,
     required this.onSquadUpdated,
+    this.onGoldEarned,
   });
 
   static Future<void> show(
@@ -28,6 +30,7 @@ class CrucibleRetinueSquadDialog extends StatefulWidget {
     required List<UnitEntity> reserveUnits,
     RelicService? relicService,
     required Function(List<UnitEntity> updatedSquad, List<UnitEntity> updatedReserves) onSquadUpdated,
+    void Function(int goldEarned)? onGoldEarned,
   }) {
     return showDialog(
       context: context,
@@ -38,6 +41,7 @@ class CrucibleRetinueSquadDialog extends StatefulWidget {
         reserveUnits: reserveUnits,
         relicService: relicService,
         onSquadUpdated: onSquadUpdated,
+        onGoldEarned: onGoldEarned,
       ),
     );
   }
@@ -99,6 +103,61 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
           '🔒 Slot 3 Locked (2/2 Cap)! Upgrade The Hospice to Tier II in Sanctuary Town (or clear Chapter 1) to deploy a 3rd companion — or tap Slot 2 to SWAP.',
           style: TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.w700, fontSize: 12),
         ),
+      ),
+    );
+  }
+
+  void _empowerWithReserve(UnitEntity reserve) {
+    final int targetIdx = _selectedCompanionSlot.clamp(1, _squad.length - 1);
+    if (targetIdx < 1 || targetIdx >= _squad.length) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('Deploy a companion into Slot 2 first before empowering.'),
+          backgroundColor: Color(0xFF37474F),
+        ),
+      );
+      return;
+    }
+    if (_squad[targetIdx].id == reserve.id) return;
+
+    widget.relicService?.unequipAllForUnit(reserve.id);
+    setState(() {
+      final target = _squad[targetIdx];
+      final int bonusHp = (target.maxHp * 0.05).round().clamp(15, 9999);
+      final int bonusAtk = (target.attack * 0.05).round().clamp(5, 9999);
+      final boosted = target.copyWith(
+        maxHp: target.maxHp + bonusHp,
+        currentHp: target.maxHp + bonusHp,
+        attack: target.attack + bonusAtk,
+      );
+      _squad[targetIdx] = boosted.addXp(250 * reserve.generation);
+      _reserves.removeWhere((r) => r.id == reserve.id);
+    });
+    widget.onSquadUpdated(_squad, _reserves);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          '⚡ Sacrificed ${reserve.name} to EMPOWER ${_squad[targetIdx].name} (+${250 * reserve.generation} XP, +5% HP & ATK)!',
+        ),
+        backgroundColor: const Color(0xFF1B5E20),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _salvageReserve(UnitEntity reserve) {
+    widget.relicService?.unequipAllForUnit(reserve.id);
+    final int goldEarned = 120 * reserve.generation;
+    setState(() {
+      _reserves.removeWhere((r) => r.id == reserve.id);
+    });
+    widget.onGoldEarned?.call(goldEarned);
+    widget.onSquadUpdated(_squad, _reserves);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text('Salvaged ${reserve.name} for +$goldEarned Gold!'),
+        backgroundColor: const Color(0xFF4E342E),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -640,6 +699,52 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
+                              if (!isDeployed && _reserves.any((r) => r.id == minion.id)) ...[
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () => _empowerWithReserve(minion),
+                                        borderRadius: BorderRadius.circular(3),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF69F0AE).withValues(alpha: 0.16),
+                                            borderRadius: BorderRadius.circular(3),
+                                            border: Border.all(color: const Color(0xFF69F0AE).withValues(alpha: 0.7), width: 0.6),
+                                          ),
+                                          child: Text(
+                                            'EMPOWER (+${250 * minion.generation}XP)',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(fontSize: 6.2, color: Color(0xFF69F0AE), fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () => _salvageReserve(minion),
+                                        borderRadius: BorderRadius.circular(3),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEF5350).withValues(alpha: 0.16),
+                                            borderRadius: BorderRadius.circular(3),
+                                            border: Border.all(color: const Color(0xFFEF5350).withValues(alpha: 0.7), width: 0.6),
+                                          ),
+                                          child: Text(
+                                            'SALVAGE (+${120 * minion.generation}G)',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(fontSize: 6.2, color: Color(0xFFFF8A80), fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),

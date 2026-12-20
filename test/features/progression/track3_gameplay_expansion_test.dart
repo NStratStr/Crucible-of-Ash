@@ -496,4 +496,160 @@ void main() {
       expect(find.text('CATACOMB DELVE FIELD GUIDE'), findsNothing);
     });
   });
+
+  group('Relic Jewels, Inscriptions, Unequip All & 3-Tab Forge', () {
+    test('RelicService sockets jewels, etches inscriptions, rolls stats into bonuses, persists JSON, and unequips all', () {
+      const baseRelic = RelicEntity(
+        id: 'bench_blade',
+        name: 'Cinder Blade',
+        slot: RelicSlot.weapon,
+        rarity: RelicRarity.rare,
+        setType: RelicSetType.cinderforged,
+        bonusAttack: 40,
+        description: 'Test weapon.',
+        equippedUnitId: 'hero_1',
+      );
+      final service = RelicService(initialRelics: const [baseRelic]);
+
+      final withJewel = service.socketJewel(
+        relicId: 'bench_blade',
+        jewel: RelicJewelType.cinderOpal,
+      );
+      final withBoth = service.etchInscription(
+        relicId: 'bench_blade',
+        inscription: RelicInscriptionType.cruciblePulse,
+      );
+
+      expect(withJewel.socketedJewel, RelicJewelType.cinderOpal);
+      expect(withBoth.inscription, RelicInscriptionType.cruciblePulse);
+      expect(withBoth.totalCinderPerAttack, equals(4)); // +2 opal +2 pulse
+      expect(withBoth.totalAttack, equals(52)); // 40 + 12
+
+      final bonuses = service.calculateBonuses('hero_1');
+      expect(bonuses.bonusAttack, equals(52));
+      expect(bonuses.bonusCinderPerAttack, equals(4));
+
+      // JSON round-trip preserves jewel & inscription
+      final restored = RelicEntity.fromJson(withBoth.toJson());
+      expect(restored.socketedJewel, RelicJewelType.cinderOpal);
+      expect(restored.inscription, RelicInscriptionType.cruciblePulse);
+
+      // Unequip All clears unit loadout cleanly
+      expect(service.unequipAllForUnit('hero_1'), equals(1));
+      expect(service.getRelicsForUnit('hero_1'), isEmpty);
+    });
+
+    testWidgets('RelicForgeScreen 3-tab workshop switches between Armory, Crafting Anvil, and Jewels & Enchants', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      int gold = 1000;
+      int ore = 200;
+      final units = StarterBrigades.createSculptorStarterSquad();
+      final service = RelicService(
+        initialRelics: [
+          RelicEntity(
+            id: 'eq_wep',
+            name: 'Iron Edge',
+            slot: RelicSlot.weapon,
+            rarity: RelicRarity.rare,
+            setType: RelicSetType.cinderforged,
+            bonusAttack: 45,
+            description: 'Equipped test blade.',
+            equippedUnitId: units.first.id,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RelicForgeScreen(
+            relicService: service,
+            brigadeUnits: units,
+            totalIchor: gold,
+            cursedOre: ore,
+            onIchorChanged: (v) => gold = v,
+            onOreChanged: (v) => ore = v,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tab 0 shows explicit UNEQUIP & UNEQUIP ALL + Set Group progress
+      expect(find.text('UNEQUIP'), findsOneWidget);
+      expect(find.text('UNEQUIP ALL'), findsOneWidget);
+      expect(find.text('CRAFTING ANVIL'), findsOneWidget);
+      expect(find.text('JEWELS & ENCHANTS'), findsOneWidget);
+
+      // Switch to Crafting Anvil tab
+      await tester.tap(find.text('CRAFTING ANVIL'));
+      await tester.pumpAndSettle();
+      expect(find.text('TARGETED SET BLUEPRINTS'), findsOneWidget);
+      expect(find.text('CINDERFORGED'), findsOneWidget);
+
+      // Switch to Jewels & Enchants tab and socket a Jewel
+      await tester.tap(find.text('JEWELS & ENCHANTS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ember Ruby'), findsOneWidget);
+      await tester.tap(find.text('SOCKET').first);
+      await tester.pumpAndSettle();
+      expect(service.allRelics.first.socketedJewel, RelicJewelType.emberRuby);
+      expect(gold, equals(880));
+      expect(ore, equals(180));
+    });
+
+    test('5-slot Ash Totem & 2-5 piece crafted set bonus ladders scale accurately and auto-equip all 5 slots', () {
+      expect(RelicSlotArmature.activeSlots.length, equals(5));
+      expect(RelicSlotArmature.activeSlots, contains(RelicSlot.totem));
+
+      List<RelicEntity> makePieces(RelicSetType setType, int count) => List.generate(
+        count,
+        (i) => RelicEntity(
+          id: '${setType.name}_$i',
+          name: '${setType.name} Piece $i',
+          slot: RelicSlotArmature.activeSlots[i],
+          rarity: RelicRarity.rare,
+          setType: setType,
+          description: 'Test piece.',
+        ),
+      );
+
+      final svc = RelicService(initialRelics: const []);
+      // Cinderforged 2pc / 3pc / 4pc / 5pc
+      expect(svc.calculateBonusesForRelics(makePieces(RelicSetType.cinderforged, 2)).bonusCinderPerAttack, equals(4));
+      expect(svc.calculateBonusesForRelics(makePieces(RelicSetType.cinderforged, 3)).bonusUltimateCharge, closeTo(0.08, 0.001));
+      expect(svc.calculateBonusesForRelics(makePieces(RelicSetType.cinderforged, 4)).bonusCinderPerAttack, equals(10));
+      final cinder5 = svc.calculateBonusesForRelics(makePieces(RelicSetType.cinderforged, 5));
+      expect(cinder5.bonusCinderPerAttack, equals(14));
+      expect(cinder5.bonusStartingCinders, equals(25));
+      expect(cinder5.bonusAoeDamage, closeTo(0.15, 0.001));
+
+      // Ironclad 2pc -> 5pc
+      final iron5 = svc.calculateBonusesForRelics(makePieces(RelicSetType.ironclad, 5));
+      expect(iron5.bonusHp, equals(700));
+      expect(iron5.bonusDefense, equals(100)); // 25 (2pc) + 15 + 25 + 35
+      expect(iron5.bonusHealShieldPotency, closeTo(0.10, 0.001));
+
+      // Bloodleech 2pc -> 5pc
+      final blood5 = svc.calculateBonusesForRelics(makePieces(RelicSetType.bloodleech, 5));
+      expect(blood5.bonusLifesteal, closeTo(0.35, 0.001));
+      expect(blood5.bonusAttack, equals(65));
+
+      // Executioner 2pc -> 5pc
+      final exec2 = svc.calculateBonusesForRelics(makePieces(RelicSetType.executioner, 2));
+      expect(exec2.activeSetBonuses, contains(RelicSetType.executioner));
+      final exec5 = svc.calculateBonusesForRelics(makePieces(RelicSetType.executioner, 5));
+      expect(exec5.bonusCritDamage, closeTo(0.70, 0.001));
+      expect(exec5.bonusArmorPenetration, closeTo(0.25, 0.001));
+      expect(exec5.bonusAttack, equals(40));
+
+      // Auto-equip fills all 5 slots including Ash Totem
+      final unit = StarterBrigades.createSculptorStarterSquad().first;
+      final autoSvc = RelicService(initialRelics: makePieces(RelicSetType.cinderforged, 5));
+      final autoRes = autoSvc.autoEquipBestForUnit(unit);
+      expect(autoRes.equippedCount, equals(5));
+      expect(autoRes.equippedRelics.map((r) => r.slot), contains(RelicSlot.totem));
+    });
+  });
 }

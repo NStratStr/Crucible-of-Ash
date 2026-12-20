@@ -17,7 +17,7 @@ void main() {
       }
     });
 
-    test('Ashen Bloodline 1x pull costs 250 Gold and yields Gen 1-3 thrall', () {
+    test('Ashen Bloodline 1x pull costs 400 Gold and yields Gen 1-3 thrall', () {
       final deterministicRng = Random(42);
       final result = SummoningService.performSummon(
         bannerType: SummonBannerType.ashenBloodline,
@@ -28,25 +28,25 @@ void main() {
       );
 
       expect(result.summonedUnits.length, 1);
-      expect(result.ichorSpent, 250);
+      expect(result.ichorSpent, 400);
       expect(result.sigilsSpent, 0);
       expect(result.summonedUnits.first.generation, isIn([1, 2, 3]));
       expect(result.summonedUnits.first.nativeTraitId, isNotEmpty);
     });
 
-    test('Consecrated Covenant 10x pull costs 9 Bloodline Sigils (10% discount)', () {
+    test('Consecrated Covenant 10x pull costs 18 Bloodline Sigils (10% discount)', () {
       final deterministicRng = Random(99);
       final result = SummoningService.performSummon(
         bannerType: SummonBannerType.consecratedSigil,
         count: 10,
         currentIchor: 1000,
-        currentSigils: 12,
+        currentSigils: 20,
         rng: deterministicRng,
       );
 
       expect(result.summonedUnits.length, 10);
       expect(result.ichorSpent, 0);
-      expect(result.sigilsSpent, 9);
+      expect(result.sigilsSpent, 18);
       // Consecrated covenant has heightened Gen 2 and Gen 3 rates
       expect(result.summonedUnits.any((u) => u.generation >= 2), isTrue);
     });
@@ -56,13 +56,13 @@ void main() {
       final result = SummoningService.performSummon(
         bannerType: SummonBannerType.cryptCovenant,
         count: 5,
-        currentIchor: 2000,
+        currentIchor: 3000,
         currentSigils: 5,
         rng: deterministicRng,
       );
 
       expect(result.summonedUnits.length, 5);
-      expect(result.ichorSpent, 1500); // 5 * 300 Gold
+      expect(result.ichorSpent, 2500); // 5 * 500 Gold
     });
 
     test('Throws StateError on insufficient currency', () {
@@ -70,7 +70,7 @@ void main() {
         () => SummoningService.performSummon(
           bannerType: SummonBannerType.ashenBloodline,
           count: 1,
-          currentIchor: 50, // Needs 250
+          currentIchor: 50, // Needs 400
           currentSigils: 0,
         ),
         throwsA(isA<StateError>()),
@@ -81,7 +81,7 @@ void main() {
           bannerType: SummonBannerType.consecratedSigil,
           count: 10,
           currentIchor: 5000,
-          currentSigils: 5, // Needs 9
+          currentSigils: 5, // Needs 18
         ),
         throwsA(isA<StateError>()),
       );
@@ -128,7 +128,7 @@ void main() {
 
       expect(recordedResult, isNotNull);
       expect(recordedResult!.summonedUnits.length, 1);
-      expect(recordedResult!.ichorSpent, 250);
+      expect(recordedResult!.ichorSpent, 400);
 
       // Card reveal modal should be visible
       expect(find.text('CLAIM THRALL'), findsOneWidget);
@@ -156,7 +156,7 @@ void main() {
       await tester.tap(find.text('ELITE SIGIL CONVOCATION').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('9 Bloodline Sigils'), findsOneWidget);
+      expect(find.text('18 Bloodline Sigils'), findsOneWidget);
 
       // Execute 10x Summon
       await tester.tap(find.text('SUMMON 10x'));
@@ -164,7 +164,7 @@ void main() {
 
       expect(recordedResult, isNotNull);
       expect(recordedResult!.summonedUnits.length, 10);
-      expect(recordedResult!.sigilsSpent, 9);
+      expect(recordedResult!.sigilsSpent, 18);
 
       // Multi-reveal counter
       expect(find.text('CONVOCATION RESULT 1 OF 10'), findsOneWidget);

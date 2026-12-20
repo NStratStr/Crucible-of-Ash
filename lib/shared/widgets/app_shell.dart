@@ -3097,6 +3097,10 @@ class _AppShellState extends State<AppShell> {
         });
         _saveCurrentState();
       },
+      onGoldEarned: (goldEarned) {
+        setState(() => _totalIchor += goldEarned);
+        _saveCurrentState();
+      },
     );
   }
 

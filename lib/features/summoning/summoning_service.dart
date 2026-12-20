@@ -65,8 +65,8 @@ class SummoningService {
       loreDescription:
           'Spend Gold to recruit battle-ready Retinue Companions for your 3-unit squad. Pulling a companion you already own automatically Awakens (Stars-Up) them with permanent +18% HP/ATK & +15% DEF!',
       currencyName: 'Gold',
-      singleCost: 250,
-      multiCost: 2250, // 10 pulls for 2250 (10% discount)
+      singleCost: 400,
+      multiCost: 3600, // 10 pulls for 3600 (10% discount)
       usesSigils: false,
       gen1Rate: 0.78,
       gen2Rate: 0.17,
@@ -81,8 +81,8 @@ class SummoningService {
       loreDescription:
           'Spend Bloodline Sigils earned from Chapter clears and 3-Star masteries to recruit high-tier Retinue Champions. Duplicate pulls automatically Star-Up your existing companion!',
       currencyName: 'Bloodline Sigils',
-      singleCost: 1,
-      multiCost: 9, // 10 pulls for 9 sigils (10% discount)
+      singleCost: 2,
+      multiCost: 18, // 10 pulls for 18 sigils (10% discount)
       usesSigils: true,
       gen1Rate: 0.30,
       gen2Rate: 0.45,
@@ -97,8 +97,8 @@ class SummoningService {
       loreDescription:
           'Mine the ancient subterranean catacombs to unearth bone archers, spectral stalkers, and calcified blight spellweavers with heightened affinity.',
       currencyName: 'Gold',
-      singleCost: 300,
-      multiCost: 2700,
+      singleCost: 500,
+      multiCost: 4500,
       usesSigils: false,
       gen1Rate: 0.75,
       gen2Rate: 0.20,
@@ -113,8 +113,8 @@ class SummoningService {
       loreDescription:
           'Channel Bloodline Sigils into noble imperial relics to awaken high faction progenitors: Lord Vladislav, Lady Valeria, High Inquisitor Malakor, or Mother Morrigan.',
       currencyName: 'Bloodline Sigils',
-      singleCost: 2,
-      multiCost: 18,
+      singleCost: 3,
+      multiCost: 27,
       usesSigils: true,
       gen1Rate: 0.20,
       gen2Rate: 0.50,
@@ -129,8 +129,8 @@ class SummoningService {
       loreDescription:
           'Shatter resonant obsidian geodes infused with abyssal void energy. Summon rift guardians, phase assassins, gravity warlock masters, and commanders.',
       currencyName: 'Bloodline Sigils',
-      singleCost: 1,
-      multiCost: 9, // 10 pulls for 9 sigils (10% discount)
+      singleCost: 2,
+      multiCost: 18, // 10 pulls for 18 sigils (10% discount)
       usesSigils: true,
       gen1Rate: 0.45,
       gen2Rate: 0.40,

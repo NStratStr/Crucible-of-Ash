@@ -146,6 +146,49 @@ class RelicService extends ChangeNotifier {
     }
   }
 
+  /// Unequips all relics currently equipped on [unitId]. Returns number unequipped.
+  int unequipAllForUnit(String unitId) {
+    int count = 0;
+    for (int i = 0; i < _relics.length; i++) {
+      if (_relics[i].equippedUnitId == unitId) {
+        _relics[i] = _relics[i].copyWith(clearEquipped: true);
+        count++;
+      }
+    }
+    if (count > 0) notifyListeners();
+    return count;
+  }
+
+  /// Sockets a Runic Jewel into [relicId] (replacing any previous jewel).
+  RelicEntity socketJewel({
+    required String relicId,
+    required RelicJewelType jewel,
+  }) {
+    final int idx = _relics.indexWhere((r) => r.id == relicId);
+    if (idx == -1) {
+      throw ArgumentError('Relic $relicId not found.');
+    }
+    final updated = _relics[idx].copyWith(socketedJewel: jewel);
+    _relics[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Etches a Runic Inscription / Enchantment onto [relicId] (replacing any previous inscription).
+  RelicEntity etchInscription({
+    required String relicId,
+    required RelicInscriptionType inscription,
+  }) {
+    final int idx = _relics.indexWhere((r) => r.id == relicId);
+    if (idx == -1) {
+      throw ArgumentError('Relic $relicId not found.');
+    }
+    final updated = _relics[idx].copyWith(inscription: inscription);
+    _relics[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
   /// Previews Gold & Cursed Ore gained by salvaging a single relic.
   static ({int gold, int ore}) previewSalvageValue(RelicEntity relic) {
     final (int baseGold, int baseOre) = switch (relic.rarity) {
@@ -287,7 +330,7 @@ class RelicService extends ChangeNotifier {
     return 0.0;
   }
 
-  /// Automatically equips the highest-scoring 4-slot loadout (stats + 2-pc/4-pc set synergies)
+  /// Automatically equips the highest-scoring 5-slot loadout (stats + 2/3/4/5-pc set synergies)
   /// from [unit]'s existing gear and unequipped inventory (never stealing from other units).
   AutoEquipResult autoEquipBestForUnit(UnitEntity unit) {
     final pool = [
@@ -318,24 +361,32 @@ class RelicService extends ChangeNotifier {
       for (final a in slotCandidates[1]) {
         for (final t in slotCandidates[2]) {
           for (final s in slotCandidates[3]) {
-            final chosen = <RelicEntity>[?w, ?a, ?t, ?s];
-            double totalScore = 0.0;
-            final Map<RelicSetType, int> counts = {};
-            for (final r in chosen) {
-              totalScore += scoreRelicForUnit(r, unit);
-              counts[r.setType] = (counts[r.setType] ?? 0) + 1;
-            }
-            for (final entry in counts.entries) {
-              if (entry.value >= 2) {
-                totalScore += 110.0 + _setRoleAffinityBonus(entry.key, unit);
+            for (final o in slotCandidates[4]) {
+              final chosen = <RelicEntity>[?w, ?a, ?t, ?s, ?o];
+              double totalScore = 0.0;
+              final Map<RelicSetType, int> counts = {};
+              for (final r in chosen) {
+                totalScore += scoreRelicForUnit(r, unit);
+                counts[r.setType] = (counts[r.setType] ?? 0) + 1;
               }
-              if (entry.value >= 4) {
-                totalScore += 150.0;
+              for (final entry in counts.entries) {
+                if (entry.value >= 2) {
+                  totalScore += 110.0 + _setRoleAffinityBonus(entry.key, unit);
+                }
+                if (entry.value >= 3) {
+                  totalScore += 80.0;
+                }
+                if (entry.value >= 4) {
+                  totalScore += 150.0;
+                }
+                if (entry.value >= 5) {
+                  totalScore += 220.0;
+                }
               }
-            }
-            if (totalScore > bestScore) {
-              bestScore = totalScore;
-              bestSelection = chosen;
+              if (totalScore > bestScore) {
+                bestScore = totalScore;
+                bestSelection = chosen;
+              }
             }
           }
         }
@@ -533,15 +584,43 @@ class RelicService extends ChangeNotifier {
 
     final List<RelicSetType> activeSets = [];
 
-    // Check 2-piece sets
+    // Crafted 2-5 piece sets
     if ((setCounts[RelicSetType.bloodleech] ?? 0) >= 2) {
       lifesteal += 0.15;
       activeSets.add(RelicSetType.bloodleech);
     }
+    if ((setCounts[RelicSetType.bloodleech] ?? 0) >= 3) {
+      atk += 20;
+      critRate += 0.05;
+    }
+    if ((setCounts[RelicSetType.bloodleech] ?? 0) >= 4) {
+      lifesteal += 0.10;
+      atk += 20;
+    }
+    if ((setCounts[RelicSetType.bloodleech] ?? 0) >= 5) {
+      lifesteal += 0.10;
+      atk += 25;
+      critDmg += 0.15;
+    }
+
     if ((setCounts[RelicSetType.ironclad] ?? 0) >= 2) {
       def += (def * 0.20).round() + 25;
       activeSets.add(RelicSetType.ironclad);
     }
+    if ((setCounts[RelicSetType.ironclad] ?? 0) >= 3) {
+      hp += 180;
+      def += 15;
+    }
+    if ((setCounts[RelicSetType.ironclad] ?? 0) >= 4) {
+      hp += 220;
+      def += 25;
+    }
+    if ((setCounts[RelicSetType.ironclad] ?? 0) >= 5) {
+      hp += 300;
+      def += 35;
+      healPower += 0.10;
+    }
+
     if ((setCounts[RelicSetType.tempest] ?? 0) >= 2) {
       spd += 12;
       activeSets.add(RelicSetType.tempest);
@@ -563,12 +642,26 @@ class RelicService extends ChangeNotifier {
       accuracy += 0.20;
       activeSets.add(RelicSetType.hexseeker);
     }
-    // Check 4-piece sets
+
+    if ((setCounts[RelicSetType.executioner] ?? 0) >= 2) {
+      critRate += 0.08;
+      atk += 15;
+      activeSets.add(RelicSetType.executioner);
+    }
+    if ((setCounts[RelicSetType.executioner] ?? 0) >= 3) {
+      critDmg += 0.15;
+      armorPen += 0.10;
+    }
     if ((setCounts[RelicSetType.executioner] ?? 0) >= 4) {
       critDmg += 0.30;
       critRate += 0.10;
-      activeSets.add(RelicSetType.executioner);
     }
+    if ((setCounts[RelicSetType.executioner] ?? 0) >= 5) {
+      critDmg += 0.25;
+      armorPen += 0.15;
+      atk += 25;
+    }
+
     if ((setCounts[RelicSetType.blightweaver] ?? 0) >= 4) {
       atk += (atk * 0.15).round() + 20;
       activeSets.add(RelicSetType.blightweaver);
@@ -581,30 +674,60 @@ class RelicService extends ChangeNotifier {
       ultDmg += 0.40;
       activeSets.add(RelicSetType.cataclysm);
     }
+
     if ((setCounts[RelicSetType.cinderforged] ?? 0) >= 2) {
       cinderPerAtk += 4;
       atk += 15;
       activeSets.add(RelicSetType.cinderforged);
     }
+    if ((setCounts[RelicSetType.cinderforged] ?? 0) >= 3) {
+      atk += 15;
+      ultCharge += 0.08;
+    }
     if ((setCounts[RelicSetType.cinderforged] ?? 0) >= 4) {
       cinderPerAtk += 6;
       startingCinders += 15;
     }
+    if ((setCounts[RelicSetType.cinderforged] ?? 0) >= 5) {
+      cinderPerAtk += 4;
+      startingCinders += 10;
+      aoeDmg += 0.15;
+    }
+
     if ((setCounts[RelicSetType.pyrebound] ?? 0) >= 2) {
       aoeDmg += 0.20;
       atk += 15;
       activeSets.add(RelicSetType.pyrebound);
     }
+    if ((setCounts[RelicSetType.pyrebound] ?? 0) >= 3) {
+      atk += 15;
+      critRate += 0.06;
+    }
     if ((setCounts[RelicSetType.pyrebound] ?? 0) >= 4) {
       aoeDmg += 0.25;
     }
+    if ((setCounts[RelicSetType.pyrebound] ?? 0) >= 5) {
+      aoeDmg += 0.20;
+      critDmg += 0.15;
+      cinderPerAtk += 2;
+    }
+
     if ((setCounts[RelicSetType.sanctified] ?? 0) >= 2) {
       healPower += 0.25;
       hp += 120;
       activeSets.add(RelicSetType.sanctified);
     }
+    if ((setCounts[RelicSetType.sanctified] ?? 0) >= 3) {
+      def += 20;
+      ultCharge += 0.08;
+    }
     if ((setCounts[RelicSetType.sanctified] ?? 0) >= 4) {
       healPower += 0.25;
+    }
+    if ((setCounts[RelicSetType.sanctified] ?? 0) >= 5) {
+      healPower += 0.20;
+      hp += 220;
+      cinderPerAtk += 2;
     }
 
     return UnitRelicBonuses(
@@ -718,6 +841,20 @@ class RelicService extends ChangeNotifier {
           def = (25 * multiplier).round();
         }
         break;
+      case RelicSlot.totem:
+        // Slot 7: Hybrid Power, Speed & Set Completion
+        final opt = _rng.nextInt(3);
+        if (opt == 0) {
+          atk = (26 * multiplier).round();
+          spd = (6 * multiplier).round();
+        } else if (opt == 1) {
+          hp = (190 * multiplier).round();
+          def = (22 * multiplier).round();
+        } else {
+          crit = 0.05 * multiplier;
+          atk = (22 * multiplier).round();
+        }
+        break;
     }
 
     // Generate initial sub-stats based on relic rarity:
@@ -786,6 +923,8 @@ class RelicService extends ChangeNotifier {
         return 'Pendant';
       case RelicSlot.sigil:
         return 'Sigil';
+      case RelicSlot.totem:
+        return 'Totem';
     }
   }
 
