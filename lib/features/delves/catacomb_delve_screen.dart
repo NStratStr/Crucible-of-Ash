@@ -36,6 +36,7 @@ class CatacombDelveScreen extends StatefulWidget {
 
 class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
   DelveService get _service => widget.delveService;
+  bool _dismissedDelveGuide = false;
 
   @override
   void initState() {
@@ -849,7 +850,13 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
+                    // Delve Guide help button
+                    IconButton(
+                      tooltip: 'Delve Guide',
+                      icon: const Icon(Icons.help_outline, color: Color(0xFF00E5FF), size: 19),
+                      onPressed: _showDelveGuideDialog,
+                    ),
                     // Close button
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.white70, size: 20),
@@ -866,6 +873,9 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
 
                 // 2. Torchlight & Gloom Status Ribbon
                 _buildTorchlightRibbon(),
+
+                // 2b. Compact Dismissible First-Run Delve Guide
+                if (!_dismissedDelveGuide) _buildDelveGuideBanner(),
 
                 // 3. Stygian Gloom Warning Banner (if active)
                 if (_service.isGloomActive) _buildGloomAlertBanner(),
@@ -930,6 +940,126 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
               fontWeight: FontWeight.bold,
               color: torchVal > 30 ? const Color(0xFF90A4AE) : const Color(0xFFFF5252),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDelveGuideBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F1A24),
+        border: Border(
+          bottom: BorderSide(color: const Color(0xFF00E5FF).withValues(alpha: 0.28)),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.explore, size: 14, color: Color(0xFF00E5FF)),
+          const SizedBox(width: 7),
+          const Expanded(
+            child: Text(
+              'DELVE GUIDE: Clear connected rooms to lift Fog of War, check ? events, and use Runic Teleport Stones to bank Cursed Ore safely before wiping.',
+              style: TextStyle(fontSize: 10.5, color: Color(0xFFCFD8DC), height: 1.25),
+            ),
+          ),
+          const SizedBox(width: 6),
+          InkWell(
+            onTap: _showDelveGuideDialog,
+            borderRadius: BorderRadius.circular(4),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.55)),
+              ),
+              child: const Text(
+                'TIPS',
+                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF00E5FF)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: () => setState(() => _dismissedDelveGuide = true),
+            borderRadius: BorderRadius.circular(4),
+            child: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(Icons.close, size: 14, color: Colors.white54),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDelveGuideDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0D121A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFF00E5FF), width: 1.3),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.explore, color: Color(0xFF00E5FF), size: 20),
+            SizedBox(width: 8),
+            Text(
+              'CATACOMB DELVE FIELD GUIDE',
+              style: TextStyle(
+                color: Color(0xFF00E5FF),
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.0,
+              ),
+            ),
+          ],
+        ),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _DelveTipRow(
+                icon: Icons.visibility,
+                color: Color(0xFF80DEEA),
+                title: 'Fog of War & Branching Paths',
+                body: 'Only chambers connected to cleared rooms are revealed. Side branches hold higher risk and bonus caches.',
+              ),
+              SizedBox(height: 10),
+              _DelveTipRow(
+                icon: Icons.help_outline,
+                color: Color(0xFFFFD54F),
+                title: 'Hidden ? Chambers',
+                body: 'Unexplored ? rooms can reveal Resting Shrines, Cursed Reliquaries, Ambush Caches, or Smoldering Camps.',
+              ),
+              SizedBox(height: 10),
+              _DelveTipRow(
+                icon: Icons.logout,
+                color: Color(0xFF69F0AE),
+                title: 'Runic Teleport Stone (Safe Extraction)',
+                body: 'Your Loot Sack (especially dungeon-exclusive Cursed Ore for Tier II+ Forge sets) is only banked when you Extract. Wiping loses unbanked haul!',
+              ),
+              SizedBox(height: 10),
+              _DelveTipRow(
+                icon: Icons.local_fire_department,
+                color: Color(0xFFFF7043),
+                title: 'Torchlight & Stygian Gloom',
+                body: 'Each room drains Torchlight. Below 30%, Stygian Gloom empowers enemy Crits (+25%) while boosting Gold & Ore drops.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('UNDERSTOOD', style: TextStyle(color: Color(0xFF00E5FF), fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1169,15 +1299,23 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  isHiddenFog ? '??? Spoils' : '+${room.rewardIchor} Gold',
-                  style: TextStyle(fontSize: 9, color: isHiddenFog ? Colors.white38 : const Color(0xFFFFD54F)),
-                ),
-                if (room.rewardSigils > 0 && !isHiddenFog)
-                  Text(
-                    '+${room.rewardSigils} Sigil',
-                    style: const TextStyle(fontSize: 9, color: Color(0xFFFF80AB)),
+                Flexible(
+                  child: Text(
+                    isHiddenFog ? '??? Spoils' : '+${room.rewardIchor} Gold',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 9, color: isHiddenFog ? Colors.white38 : const Color(0xFFFFD54F)),
                   ),
+                ),
+                if (room.rewardSigils > 0 && !isHiddenFog) ...[
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      '+${room.rewardSigils} Sigil',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 9, color: Color(0xFFFF80AB)),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],
@@ -1473,6 +1611,50 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+class _DelveTipRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String body;
+
+  const _DelveTipRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.body,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 16, color: color),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                body,
+                style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.35),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

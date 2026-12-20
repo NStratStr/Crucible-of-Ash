@@ -151,6 +151,9 @@ class CrucibleSkillTreeState {
     if (activeHeroKey == 'ironclad_warden_male') {
       return 'assets/animations/sculptors/ironclad_warden_male_buff_sheet.png';
     }
+    if (activeHeroKey == 'blood_alchemist_male') {
+      return 'assets/animations/sculptors/blood_alchemist_male_buff_sheet.png';
+    }
     return activeSkillSheet;
   }
 
@@ -205,6 +208,7 @@ class CrucibleSkillTreeState {
     'assets/animations/sculptors/blood_alchemist_male_idle_sheet.png',
     'assets/animations/sculptors/blood_alchemist_male_attack_sheet.png',
     'assets/animations/sculptors/blood_alchemist_male_skill_sheet.png',
+    'assets/animations/sculptors/blood_alchemist_male_buff_sheet.png',
     'assets/animations/sculptors/blood_alchemist_female_idle_sheet.png',
     'assets/animations/sculptors/blood_alchemist_female_attack_sheet.png',
     'assets/animations/sculptors/blood_alchemist_female_skill_sheet.png',

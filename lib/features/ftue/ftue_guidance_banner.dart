@@ -48,32 +48,64 @@ class _FtueGuidanceBannerState extends State<FtueGuidanceBanner> {
               ),
             ],
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                stage.shortObjective,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stage.shortObjective,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E1E28),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white12),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E1E28),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Text(
+                    stage.tacticalAdvice,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
+                  ),
                 ),
-                child: Text(
-                  stage.tacticalAdvice,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF121822),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE5A93C).withValues(alpha: 0.35)),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'KEY SYSTEMS AT A GLANCE',
+                        style: TextStyle(
+                          color: Color(0xFFE5A93C),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.9,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        '• Battle Grid & Cinders: Drag units before battle to put Juggernauts in front. Auto-attacks build Cinders for your Sculptor skill bar.\n'
+                        '• Squad Slot 3: Upgrade Hospice & Altar to Tier II in Sanctuary to deploy a 3rd unit alongside your Sculptor.\n'
+                        '• Catacomb Delves: Clear Fog-of-War rooms for Cursed Ore (Tier II+ Relic Forge sets) and use Runic Teleport Stones to bank loot safely.',
+                        style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(

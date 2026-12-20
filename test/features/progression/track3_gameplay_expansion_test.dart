@@ -5,7 +5,10 @@ import 'package:ashen_crucible/core/audio/global_audio_service.dart';
 import 'package:ashen_crucible/core/combat_math.dart';
 import 'package:ashen_crucible/features/campaign/campaign_node.dart';
 import 'package:ashen_crucible/features/campaign/linear_campaign_stage.dart';
+import 'package:ashen_crucible/features/combat_spatial/models/crucible_skill_tree_models.dart';
 import 'package:ashen_crucible/features/combat_spatial/spatial_combat_engine.dart';
+import 'package:ashen_crucible/features/delves/catacomb_delve_screen.dart';
+import 'package:ashen_crucible/features/delves/delve_service.dart';
 import 'package:ashen_crucible/features/relics/relic_forge_screen.dart';
 import 'package:ashen_crucible/features/relics/relic_service.dart';
 import 'package:ashen_crucible/shared/data/starter_brigades.dart';
@@ -354,6 +357,143 @@ void main() {
         expect(File(assetPath).lengthSync(), greaterThan(100000));
         expect(pubspecContent, contains(assetPath));
       }
+    });
+  });
+
+  group('New Summonable Minion Art & Animation Assets', () {
+    test('Ossuary Golem, Pyre Lancer, and Plague Apothecary resolve custom portraits including legacy saves', () {
+      const specs = [
+        (
+          speciesId: 'ossuary_golem',
+          name: 'Ossuary Golem',
+          legacyAsset: 'assets/images/ash_colossus.png',
+          expectedAsset: 'assets/images/ossuary_golem.png',
+        ),
+        (
+          speciesId: 'pyre_lancer',
+          name: 'Pyre Lancer',
+          legacyAsset: 'assets/images/slag_bomber.png',
+          expectedAsset: 'assets/images/pyre_lancer.png',
+        ),
+        (
+          speciesId: 'plague_apothecary',
+          name: 'Plague Apothecary',
+          legacyAsset: 'assets/images/cinder_witch.png',
+          expectedAsset: 'assets/images/plague_apothecary.png',
+        ),
+      ];
+
+      for (final s in specs) {
+        final fresh = UnitEntity(
+          id: 'test_${s.speciesId}_fresh',
+          speciesId: s.speciesId,
+          name: s.name,
+          customAvatarAsset: s.expectedAsset,
+          generation: 1,
+          archetype: Archetype.juggernaut,
+          slot: FormationSlot.front1,
+          level: 1,
+          maxLevel: 10,
+          currentHp: 600,
+          maxHp: 600,
+          attack: 120,
+          defense: 90,
+          speed: 100,
+          nativeTraitId: 'iron_bastion',
+          lineageAncestors: const [],
+        );
+        final legacy = fresh.copyWith(
+          id: 'test_${s.speciesId}_legacy',
+          customAvatarAsset: s.legacyAsset,
+        );
+        final empty = fresh.copyWith(
+          id: 'test_${s.speciesId}_empty',
+          customAvatarAsset: '',
+        );
+
+        expect(fresh.effectiveAvatarAsset, equals(s.expectedAsset));
+        expect(legacy.effectiveAvatarAsset, equals(s.expectedAsset));
+        expect(empty.effectiveAvatarAsset, equals(s.expectedAsset));
+        expect(File(s.expectedAsset).existsSync(), isTrue, reason: 'Missing portrait ${s.expectedAsset}');
+      }
+    });
+
+    test('Completed 3x2 animation sheet trios exist for all 3 new minions and Male Blood Alchemist buff sheet is wired', () {
+      const sheetPaths = [
+        'assets/animations/units/ossuary_golem_idle_sheet.png',
+        'assets/animations/units/ossuary_golem_attack_sheet.png',
+        'assets/animations/units/ossuary_golem_skill_sheet.png',
+        'assets/animations/units/pyre_lancer_idle_sheet.png',
+        'assets/animations/units/pyre_lancer_attack_sheet.png',
+        'assets/animations/units/pyre_lancer_skill_sheet.png',
+        'assets/animations/units/plague_apothecary_idle_sheet.png',
+        'assets/animations/units/plague_apothecary_attack_sheet.png',
+        'assets/animations/units/plague_apothecary_skill_sheet.png',
+        'assets/animations/sculptors/blood_alchemist_male_idle_sheet.png',
+        'assets/animations/sculptors/blood_alchemist_male_attack_sheet.png',
+        'assets/animations/sculptors/blood_alchemist_male_skill_sheet.png',
+        'assets/animations/sculptors/blood_alchemist_male_buff_sheet.png',
+        'assets/animations/units/ash_colossus_idle_sheet.png',
+        'assets/animations/units/ash_colossus_attack_sheet.png',
+        'assets/animations/units/ash_colossus_skill_sheet.png',
+        'assets/animations/units/bone_reaper_idle_sheet.png',
+        'assets/animations/units/bone_reaper_attack_sheet.png',
+        'assets/animations/units/bone_reaper_skill_sheet.png',
+      ];
+      for (final path in sheetPaths) {
+        final f = File(path);
+        expect(f.existsSync(), isTrue, reason: 'Missing animation sheet $path');
+        expect(f.lengthSync(), greaterThan(40000));
+      }
+
+      final state = CrucibleSkillTreeState()
+        ..activeClass = SculptorClassArchetype.bloodAlchemist;
+      expect(
+        state.activeBuffSheet,
+        equals('assets/animations/sculptors/blood_alchemist_male_buff_sheet.png'),
+      );
+      expect(
+        CrucibleSkillTreeState.allSculptorSheets,
+        contains('assets/animations/sculptors/blood_alchemist_male_buff_sheet.png'),
+      );
+
+      final morvath = StarterBrigades.createMorvathBossEnemies().first;
+      expect(morvath.effectiveAvatarAsset, equals('assets/images/morvath_the_defiler.png'));
+      expect(File(morvath.effectiveAvatarAsset).existsSync(), isTrue);
+
+      final cryptArchon = StarterBrigades.createChapterBossEnemies(2).first;
+      expect(cryptArchon.effectiveAvatarAsset, equals('assets/images/sunken_crypt_archon.png'));
+      expect(File(cryptArchon.effectiveAvatarAsset).existsSync(), isTrue);
+    });
+
+    testWidgets('CatacombDelveScreen displays dismissible Delve Guide banner and field guide dialog', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final delveService = DelveService();
+      final squad = StarterBrigades.createSculptorStarterSquad();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CatacombDelveScreen(
+            delveService: delveService,
+            brigadeSquad: squad,
+            onLaunchCombat: (_, _) {},
+            onExtractionConfirmed: ({required ichor, required ore, required sigils, required plinthShards}) {},
+            onClose: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('DELVE GUIDE:'), findsOneWidget);
+      await tester.tap(find.text('TIPS'));
+      await tester.pumpAndSettle();
+      expect(find.text('CATACOMB DELVE FIELD GUIDE'), findsOneWidget);
+      await tester.tap(find.text('UNDERSTOOD'));
+      await tester.pumpAndSettle();
+      expect(find.text('CATACOMB DELVE FIELD GUIDE'), findsNothing);
     });
   });
 }

@@ -268,6 +268,25 @@ class UnitEntity {
   }
 
   String get effectiveAvatarAsset {
+    final String spLower = speciesId.toLowerCase();
+    if (spLower == 'ossuary_golem' &&
+        (customAvatarAsset == null ||
+            customAvatarAsset!.isEmpty ||
+            customAvatarAsset!.contains('ash_colossus'))) {
+      return 'assets/images/ossuary_golem.png';
+    }
+    if (spLower == 'pyre_lancer' &&
+        (customAvatarAsset == null ||
+            customAvatarAsset!.isEmpty ||
+            customAvatarAsset!.contains('slag_bomber'))) {
+      return 'assets/images/pyre_lancer.png';
+    }
+    if (spLower == 'plague_apothecary' &&
+        (customAvatarAsset == null ||
+            customAvatarAsset!.isEmpty ||
+            customAvatarAsset!.contains('cinder_witch'))) {
+      return 'assets/images/plague_apothecary.png';
+    }
     if (customAvatarAsset != null &&
         customAvatarAsset!.isNotEmpty &&
         !customAvatarAsset!.contains('iron_arbalest.png')) {
@@ -317,6 +336,22 @@ class UnitEntity {
       return 'assets/images/occultist_base.png';
     }
 
+    if (speciesId.contains('ossuary_golem')) {
+      return 'assets/images/ossuary_golem.png';
+    }
+    if (speciesId.contains('pyre_lancer')) {
+      return 'assets/images/pyre_lancer.png';
+    }
+    if (speciesId.contains('plague_apothecary')) {
+      return 'assets/images/plague_apothecary.png';
+    }
+    if (speciesId.contains('morvath')) {
+      return 'assets/images/morvath_the_defiler.png';
+    }
+    if (speciesId.contains('sunken_crypt_archon') ||
+        (speciesId.contains('sanguine_archon') && name.contains('Sunken Crypt'))) {
+      return 'assets/images/sunken_crypt_archon.png';
+    }
     if (speciesId.contains('cinder_witch')) {
       return 'assets/images/cinder_witch.png';
     }

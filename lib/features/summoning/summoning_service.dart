@@ -311,7 +311,7 @@ class SummoningService {
           speciesId: rollGolem ? 'ossuary_golem' : (rollButcher ? 'flayed_butcher' : 'iron_footman'),
           name: rollGolem ? 'Ossuary Golem' : (rollButcher ? 'Flayed Butcher' : 'Iron Footman'),
           customAvatarAsset: rollGolem
-              ? 'assets/images/ash_colossus.png'
+              ? 'assets/images/ossuary_golem.png'
               : (rollButcher
                   ? 'assets/images/flayed_butcher.png'
                   : 'assets/images/iron_footman_idle.png'),
@@ -389,7 +389,7 @@ class SummoningService {
           speciesId: rollLancer ? 'pyre_lancer' : 'feral_warhound',
           name: rollLancer ? 'Pyre Lancer' : 'Feral Warhound',
           customAvatarAsset: rollLancer
-              ? 'assets/images/slag_bomber.png'
+              ? 'assets/images/pyre_lancer.png'
               : 'assets/images/feral_warhound.png',
           generation: generation,
           rarity: rolledRarity,
@@ -436,7 +436,7 @@ class SummoningService {
           speciesId: rollApothecary ? 'plague_apothecary' : 'blood_initiate',
           name: rollApothecary ? 'Plague Apothecary' : 'Blood Initiate',
           customAvatarAsset: rollApothecary
-              ? 'assets/images/cinder_witch.png'
+              ? 'assets/images/plague_apothecary.png'
               : 'assets/images/blood_initiate.png',
           generation: generation,
           rarity: rolledRarity,

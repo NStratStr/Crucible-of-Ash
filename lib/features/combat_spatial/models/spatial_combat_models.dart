@@ -727,6 +727,21 @@ class CombatUnitState {
     if (key.contains('blood_initiate')) {
       return 'assets/images/blood_initiate.png';
     }
+    if (key.contains('ossuary_golem')) {
+      return 'assets/images/ossuary_golem.png';
+    }
+    if (key.contains('pyre_lancer')) {
+      return 'assets/images/pyre_lancer.png';
+    }
+    if (key.contains('plague_apothecary')) {
+      return 'assets/images/plague_apothecary.png';
+    }
+    if (key.contains('morvath')) {
+      return 'assets/images/morvath_the_defiler.png';
+    }
+    if (key.contains('sunken_crypt_archon') || key.contains('boss_sanguine_archon')) {
+      return 'assets/images/sunken_crypt_archon.png';
+    }
     if (key.contains('cinder_witch')) {
       return 'assets/images/cinder_witch.png';
     }

@@ -774,6 +774,46 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         isNativelyLeftFacing: true,
       );
     }
+    if (key.contains('ossuary_golem')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/ossuary_golem_idle_sheet.png',
+        attackSheet: 'assets/animations/units/ossuary_golem_attack_sheet.png',
+        skillSheet: 'assets/animations/units/ossuary_golem_skill_sheet.png',
+        isNativelyLeftFacing: false,
+      );
+    }
+    if (key.contains('pyre_lancer')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/pyre_lancer_idle_sheet.png',
+        attackSheet: 'assets/animations/units/pyre_lancer_attack_sheet.png',
+        skillSheet: 'assets/animations/units/pyre_lancer_skill_sheet.png',
+        isNativelyLeftFacing: false,
+      );
+    }
+    if (key.contains('plague_apothecary')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/plague_apothecary_idle_sheet.png',
+        attackSheet: 'assets/animations/units/plague_apothecary_attack_sheet.png',
+        skillSheet: 'assets/animations/units/plague_apothecary_skill_sheet.png',
+        isNativelyLeftFacing: false,
+      );
+    }
+    if (key.contains('ash_colossus')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/ash_colossus_idle_sheet.png',
+        attackSheet: 'assets/animations/units/ash_colossus_attack_sheet.png',
+        skillSheet: 'assets/animations/units/ash_colossus_skill_sheet.png',
+        isNativelyLeftFacing: true,
+      );
+    }
+    if (key.contains('bone_reaper') || key.contains('ossuary_reaper')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/bone_reaper_idle_sheet.png',
+        attackSheet: 'assets/animations/units/bone_reaper_attack_sheet.png',
+        skillSheet: 'assets/animations/units/bone_reaper_skill_sheet.png',
+        isNativelyLeftFacing: true,
+      );
+    }
     if (key.contains('blood_initiate') || key.contains('cinder_witch')) {
       return const _UnitAnimSet(
         idleSheet: 'assets/animations/units/blood_initiate_idle_sheet.png',
@@ -851,7 +891,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
   bool _isNativelyLeftFacingSprite(String assetPath) {
     final p = assetPath.toLowerCase();
-    return p.contains('blood_initiate') ||
+    return p.contains('morvath_the_defiler') ||
+        p.contains('sunken_crypt_archon') ||
+        p.contains('blood_initiate') ||
         p.contains('cinder_witch') ||
         p.contains('slag_bomber') ||
         p.contains('bone_reaper') ||

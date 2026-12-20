@@ -2940,7 +2940,7 @@ class StarterBrigades {
         speed: 80,
         nativeTraitId: 'plague_hex',
         lineageAncestors: ['Plague Archon', 'Morvath'],
-        customAvatarAsset: 'assets/images/Crypt Stalkers/CRY-04-MAG-G6 Sanguine Archon.png',
+        customAvatarAsset: 'assets/images/morvath_the_defiler.png',
       ),
       const UnitEntity(
         id: 'plague_leper',
@@ -3005,7 +3005,7 @@ class StarterBrigades {
           speed: 108,
           nativeTraitId: 'plague_hex',
           lineageAncestors: [],
-          customAvatarAsset: 'assets/images/Crypt Stalkers/CRY-04-MAG-G6 Sanguine Archon.png',
+          customAvatarAsset: 'assets/images/sunken_crypt_archon.png',
         ),
         const UnitEntity(
           id: 'boss_sentinel_guard',
