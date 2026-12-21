@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../settings/settings_service.dart';
 import 'package:flutter/material.dart';
 import '../generals/general_command_service.dart';
 import '../persistence/cloud_account_dialog.dart';
@@ -455,6 +456,41 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ],
               ),
             ),
+          ),
+          const SizedBox(width: 8),
+
+          // 1-Tap Audio Mute Toggle
+          Builder(
+            builder: (context) {
+              final settings = SettingsService();
+              final bool audioOn = settings.bgmEnabled || settings.sfxEnabled;
+              return InkWell(
+                onTap: () {
+                  final next = !audioOn;
+                  settings.setBgmEnabled(next);
+                  settings.setSfxEnabled(next);
+                  setState(() {});
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E1E2C),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: audioOn
+                          ? const Color(0xFFD4AF37).withValues(alpha: 0.4)
+                          : Colors.white24,
+                    ),
+                  ),
+                  child: Icon(
+                    audioOn ? Icons.volume_up : Icons.volume_off,
+                    color: audioOn ? const Color(0xFFFFD54F) : Colors.white54,
+                    size: 16,
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(width: 8),
 

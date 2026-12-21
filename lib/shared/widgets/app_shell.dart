@@ -62,6 +62,9 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
   int _totalIchor = 150;
+  int _pvpWins = 0;
+  final int _pvpLosses = 0;
+  bool _isArenaBattle = false;
   int _cursedOre = 50;
   int _bloodlineSigils = 0;
   int _brimSlagCores = 2;
@@ -1278,6 +1281,10 @@ class _AppShellState extends State<AppShell> {
       _syncSculptorLevelFromBrigade();
       final int sculptorLevelsGained = _crucibleSkillTreeState.sculptorLevel - preXpSculptorLevel;
       final int bossMilestoneSp = 0;
+      if (_isArenaBattle) {
+        _pvpWins++;
+        _isArenaBattle = false;
+      }
       if (bossMilestoneSp > 0) {
         _crucibleSkillTreeState.availableSkillPoints += bossMilestoneSp;
       }
@@ -2995,7 +3002,10 @@ class _AppShellState extends State<AppShell> {
     CrucibleArenaDialog.show(
       context,
       sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      pvpWins: _pvpWins,
+      pvpLosses: _pvpLosses,
       onChallenge: (challenger) {
+        _isArenaBattle = true;
         _resetEncounter(challenger.enemies, BattleModifier.none, true);
         setState(() {
           _currentIndex = 1; // Switch to Battle Tab

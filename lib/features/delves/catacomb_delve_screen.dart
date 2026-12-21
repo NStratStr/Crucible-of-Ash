@@ -1540,7 +1540,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                                     style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                                   ),
                                   Text(
-                                    'Lv.${p.level} ${p.classDisplayName} • ${p.maxHp} HP • ${p.attack} ATK',
+                                    'Lv.${p.level} ${p.classDisplayName} • ${p.maxHp} HP • ${p.attack} ATK • ${p.defense} DEF',
                                     style: const TextStyle(color: Color(0xFF80D8FF), fontSize: 9.5),
                                   ),
                                 ],
