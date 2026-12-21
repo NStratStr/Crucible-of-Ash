@@ -38,6 +38,8 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenSkillTree;
   final VoidCallback? onOpenRetinueSquad;
   final VoidCallback? onOpenBounties;
+  final VoidCallback? onOpenRefinery;
+  final VoidCallback? onOpenFamiliars;
   final int claimableBountyCount;
   final int unspentSkillPoints;
   final bool guideFirstSkillUpgrade;
@@ -81,6 +83,8 @@ class HomeScreen extends StatefulWidget {
     this.onOpenSkillTree,
     this.onOpenRetinueSquad,
     this.onOpenBounties,
+    this.onOpenRefinery,
+    this.onOpenFamiliars,
     this.claimableBountyCount = 0,
     this.unspentSkillPoints = 0,
     this.guideFirstSkillUpgrade = false,
@@ -940,7 +944,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               bottom: 12,
               child: Center(
                 child: Container(
-                  constraints: const BoxConstraints(maxWidth: 640),
+                  constraints: const BoxConstraints(maxWidth: 760),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -961,9 +965,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       const BoxShadow(color: Colors.black87, blurRadius: 18, spreadRadius: 2),
                     ],
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                       IgnorePointer(
                         ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
                         child: Opacity(
@@ -1058,7 +1064,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           badgeText: widget.claimableBountyCount > 0 ? '${widget.claimableBountyCount}' : null,
                           badgeColor: const Color(0xFFFFD54F),
                         ),
-                    ],
+                      if (widget.onOpenRefinery != null)
+                        _buildQuickActionBtn(
+                          'REFINERY',
+                          Icons.factory_outlined,
+                          const Color(0xFF80CBC4),
+                          widget.onOpenRefinery!,
+                        ),
+                      if (widget.onOpenFamiliars != null)
+                        _buildQuickActionBtn(
+                          'PETS',
+                          Icons.pets,
+                          const Color(0xFFE040FB),
+                          widget.onOpenFamiliars!,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

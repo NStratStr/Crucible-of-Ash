@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ashen_crucible/core/audio/global_audio_service.dart';
@@ -10,8 +11,10 @@ import 'package:ashen_crucible/features/combat_spatial/spatial_combat_engine.dar
 import 'package:ashen_crucible/features/delves/catacomb_delve_screen.dart';
 import 'package:ashen_crucible/features/delves/coop_sculptor_registry_service.dart';
 import 'package:ashen_crucible/features/delves/delve_service.dart';
+import 'package:ashen_crucible/features/home/ashen_refinery_service.dart';
 import 'package:ashen_crucible/features/relics/relic_forge_screen.dart';
 import 'package:ashen_crucible/features/relics/relic_service.dart';
+import 'package:ashen_crucible/features/summoning/familiar_service.dart';
 import 'package:ashen_crucible/shared/data/starter_brigades.dart';
 import 'package:ashen_crucible/shared/models/relic_entity.dart';
 import 'package:ashen_crucible/shared/models/unit_entity.dart';
@@ -873,6 +876,40 @@ void main() {
       final decoded = RelicEntity.fromJson(svc.allRelics.first.toJson());
       expect(decoded.jewelTier, equals(3));
       expect(decoded.inscriptionTier, equals(2));
+    });
+
+    test('AshenRefineryService harvests resources for stationed Reserve units and prunes removed workers', () {
+      final refinery = AshenRefineryService();
+      final worker = StarterBrigades.createSculptorStarterSquad().first.copyWith(id: 'w1', generation: 2);
+      final baseMs = 100000000;
+      refinery.setLastClaimMsForTesting(baseMs);
+      refinery.assignWorker(RefineryVeinType.goldSmeltery, worker.id);
+
+      final preview = refinery.previewAccrued([worker], nowMs: baseMs + 2 * 3600 * 1000);
+      expect(preview.gold, equals(140)); // 2h * 35 * Gen 2
+
+      final claimed = refinery.claimAll([worker], nowMs: baseMs + 2 * 3600 * 1000);
+      expect(claimed.gold, equals(140));
+      expect(refinery.previewAccrued([worker], nowMs: baseMs + 2 * 3600 * 1000).isEmpty, isTrue);
+
+      refinery.pruneMissingWorkers(const []);
+      expect(refinery.stationedCount, equals(0));
+    });
+
+    test('FamiliarService summons Familiars, ranks up duplicates, and equips active pet', () {
+      final svc = FamiliarService();
+      final r1 = svc.summonRandomFamiliar(rng: Random(1));
+      expect(r1.isNew, isTrue);
+      expect(r1.newRank, equals(1));
+      expect(svc.activeFamiliar, equals(r1.familiar));
+
+      final r2 = svc.summonRandomFamiliar(rng: Random(1));
+      expect(r2.familiar, equals(r1.familiar));
+      expect(r2.isNew, isFalse);
+      expect(r2.newRank, equals(2));
+
+      svc.equipFamiliar(null);
+      expect(svc.activeFamiliar, isNull);
     });
   });
 }

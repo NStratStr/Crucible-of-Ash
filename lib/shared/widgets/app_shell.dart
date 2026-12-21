@@ -39,7 +39,11 @@ import '../../features/ftue/awakening_dialog.dart';
 import '../../features/ftue/ftue_guidance_banner.dart';
 import '../../features/ftue/ftue_service.dart';
 import '../../features/ftue/ftue_stage.dart';
+import '../../features/home/ashen_refinery_dialog.dart';
+import '../../features/home/ashen_refinery_service.dart';
 import '../../features/persistence/cloud_auth_service.dart';
+import '../../features/summoning/familiar_menagerie_dialog.dart';
+import '../../features/summoning/familiar_service.dart';
 import '../data/starter_brigades.dart';
 import '../models/expedition_boon.dart';
 import '../utils/platform_fullscreen.dart';
@@ -111,6 +115,8 @@ class _AppShellState extends State<AppShell> {
   late DelveService _delveService;
   DelveRoom? _activeDelveRoom;
   late FtueService _ftueService;
+  late final AshenRefineryService _refineryService;
+  late final FamiliarService _familiarService;
   late List<UnitEntity> _inventory;
   late List<CampaignNode> _campaignNodes;
   CampaignNode? _activeNode;
@@ -134,6 +140,8 @@ class _AppShellState extends State<AppShell> {
     _plinthService = PlinthService();
     _delveService = DelveService();
     _ftueService = FtueService();
+    _refineryService = AshenRefineryService()..load();
+    _familiarService = FamiliarService()..load();
     _resetEncounter(null, BattleModifier.none, false);
     _inventory = [];
     _campaignNodes = CampaignMapGenerator.generateCampaignForChapter(_currentChapter);
@@ -2944,6 +2952,36 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  void _openRefineryDialog() {
+    AshenRefineryDialog.show(
+      context,
+      refineryService: _refineryService,
+      reserveUnits: _inventory,
+      onClaimed: (claimed) {
+        setState(() {
+          _totalIchor += claimed.gold;
+          _cursedOre += claimed.ore;
+          _brimSlagCores += claimed.brimSlag;
+          _solarIron += claimed.solarIron;
+          _quicksilver += claimed.quicksilver;
+        });
+        _saveCurrentState();
+      },
+    );
+  }
+
+  void _openFamiliarMenagerieDialog() {
+    FamiliarMenagerieDialog.show(
+      context,
+      familiarService: _familiarService,
+      totalGold: _totalIchor,
+      onGoldChanged: (newGold) {
+        setState(() => _totalIchor = newGold);
+        _saveCurrentState();
+      },
+    );
+  }
+
   Widget _buildSanctuaryTab() {
     return HomeScreen(
       showCloseButton: false,
@@ -2959,6 +2997,8 @@ class _AppShellState extends State<AppShell> {
       spindleTier: _spindleTier,
       onUpgradeFacility: _upgradeSanctuaryFacility,
       onOpenBounties: _openSanctuaryBounties,
+      onOpenRefinery: _openRefineryDialog,
+      onOpenFamiliars: _openFamiliarMenagerieDialog,
       claimableBountyCount: _claimableSanctuaryBountyCount,
       activeGeneral: _activeGeneralType,
       currentChapter: _currentChapter,
