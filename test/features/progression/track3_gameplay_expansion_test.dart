@@ -734,5 +734,24 @@ void main() {
       expect(relicSvc.allRelics.first.slot, RelicSlot.totem);
       expect(relicSvc.allRelics.first.socketedJewel, RelicJewelType.cinderOpal);
     });
+
+    test('Sculptor specialization forks & Delve 3-Sculptor Conclave party mode', () {
+      final tree = CrucibleSkillTreeState();
+      expect(tree.allSkills['iron_judgment']?.exclusiveGroupId, equals('warden_t2_style'));
+      expect(tree.allSkills['iron_shockwave']?.exclusiveGroupId, equals('warden_t2_style'));
+      expect(tree.allSkills['iron_bulwark']?.exclusiveGroupId, equals('warden_mastery_fork'));
+      expect(tree.allSkills['vitae_aegis']?.exclusiveGroupId, equals('warden_mastery_fork'));
+      expect(tree.allSkills['sanguine_brand']?.exclusiveGroupId, equals('alchemist_t2_style'));
+      expect(tree.allSkills['mire_brand']?.exclusiveGroupId, equals('alchemist_t2_style'));
+      expect(tree.allSkills['sanguine_lance']?.exclusiveGroupId, equals('alchemist_mastery_fork'));
+      expect(tree.allSkills['mire_catacomb']?.exclusiveGroupId, equals('alchemist_mastery_fork'));
+
+      final delve = DelveService();
+      final squad = StarterBrigades.createSculptorStarterSquad();
+      delve.setConclaveParty(true, squad);
+      final conclave = delve.resolveParty(squad);
+      expect(conclave.length, equals(3));
+      expect(conclave.map((u) => u.id), containsAll(['conclave_berserker', 'conclave_warden', 'conclave_alchemist']));
+    });
   });
 }

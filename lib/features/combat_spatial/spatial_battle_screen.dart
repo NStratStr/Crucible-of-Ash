@@ -742,6 +742,30 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   _UnitAnimSet? _resolveUnitAnimSet(CombatUnitState unit) {
     if (unit.isAshSculptor || unit.id == 'ash_sculptor') return null;
     final key = '${unit.id.toLowerCase()}_${unit.templateId.toLowerCase()}_${unit.assetPath.toLowerCase()}';
+    if (key.contains('forge_berserker') || key.contains('conclave_berserker')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/sculptors/forge_berserker_male_idle_sheet.png',
+        attackSheet: 'assets/animations/sculptors/forge_berserker_male_attack_sheet.png',
+        skillSheet: 'assets/animations/sculptors/forge_berserker_male_skill_sheet.png',
+        isNativelyLeftFacing: false,
+      );
+    }
+    if (key.contains('ironclad_warden') || key.contains('conclave_warden')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/sculptors/ironclad_warden_male_idle_sheet.png',
+        attackSheet: 'assets/animations/sculptors/ironclad_warden_male_attack_sheet.png',
+        skillSheet: 'assets/animations/sculptors/ironclad_warden_male_skill_sheet.png',
+        isNativelyLeftFacing: false,
+      );
+    }
+    if (key.contains('blood_alchemist') || key.contains('conclave_alchemist')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/sculptors/blood_alchemist_male_idle_sheet.png',
+        attackSheet: 'assets/animations/sculptors/blood_alchemist_male_attack_sheet.png',
+        skillSheet: 'assets/animations/sculptors/blood_alchemist_male_skill_sheet.png',
+        isNativelyLeftFacing: false,
+      );
+    }
     if (key.contains('gorgoroth') || key.contains('chapter_titan')) {
       return const _UnitAnimSet(
         idleSheet: 'assets/animations/units/gorgoroth_idle_sheet.png',

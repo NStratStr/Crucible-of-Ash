@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import '../../core/combat_math.dart';
 import '../../shared/models/unit_entity.dart';
 import '../../shared/models/relic_entity.dart';
 import 'delve_models.dart';
@@ -33,6 +34,89 @@ class DelveService extends ChangeNotifier {
   bool isRunActive = false;
   bool isExtracted = false;
   bool isWiped = false;
+  bool isConclaveParty = false;
+
+  /// Resolves the active Delve party: either the player's normal squad or the
+  /// 3-Sculptor Conclave party (Forge Berserker + Ironclad Warden + Blood Alchemist).
+  List<UnitEntity> resolveParty(List<UnitEntity> baseSquad) {
+    if (!isConclaveParty || baseSquad.isEmpty) return baseSquad;
+    final leader = baseSquad.first;
+    final int lvl = leader.level.clamp(1, 30);
+    final int hpBase = max(900, leader.maxHp);
+    final int atkBase = max(140, leader.attack);
+    final int defBase = max(100, leader.defense);
+    final int spdBase = max(105, leader.speed);
+
+    return [
+      UnitEntity(
+        id: 'conclave_berserker',
+        speciesId: 'forge_berserker_male',
+        name: 'Forge Berserker (AoE)',
+        customAvatarAsset: 'assets/images/sculptors/forge_berserker_male.png',
+        generation: 3,
+        rarity: UnitRarity.epic,
+        archetype: Archetype.skirmisher,
+        slot: FormationSlot.front1,
+        level: lvl,
+        maxLevel: 30,
+        currentHp: hpBase,
+        maxHp: hpBase,
+        attack: (atkBase * 1.15).round(),
+        defense: (defBase * 0.85).round(),
+        speed: (spdBase * 1.05).round(),
+        critRate: 0.20,
+        nativeTraitId: 'cinder_fury',
+        lineageAncestors: const [],
+      ),
+      UnitEntity(
+        id: 'conclave_warden',
+        speciesId: 'ironclad_warden_male',
+        name: 'Ironclad Warden (Tank/Heal)',
+        customAvatarAsset: 'assets/images/sculptors/ironclad_warden_male.png',
+        generation: 3,
+        rarity: UnitRarity.epic,
+        archetype: Archetype.juggernaut,
+        slot: FormationSlot.front2,
+        level: lvl,
+        maxLevel: 30,
+        currentHp: (hpBase * 1.25).round(),
+        maxHp: (hpBase * 1.25).round(),
+        attack: (atkBase * 0.90).round(),
+        defense: (defBase * 1.35).round(),
+        speed: (spdBase * 0.92).round(),
+        critRate: 0.12,
+        nativeTraitId: 'iron_bastion',
+        lineageAncestors: const [],
+      ),
+      UnitEntity(
+        id: 'conclave_alchemist',
+        speciesId: 'blood_alchemist_male',
+        name: 'Blood Alchemist (Plague/Drain)',
+        customAvatarAsset: 'assets/images/sculptors/blood_alchemist_male.png',
+        generation: 3,
+        rarity: UnitRarity.epic,
+        archetype: Archetype.occultist,
+        slot: FormationSlot.back1,
+        level: lvl,
+        maxLevel: 30,
+        currentHp: (hpBase * 0.95).round(),
+        maxHp: (hpBase * 0.95).round(),
+        attack: (atkBase * 1.08).round(),
+        defense: (defBase * 0.95).round(),
+        speed: (spdBase * 1.12).round(),
+        critRate: 0.16,
+        nativeTraitId: 'sanguine_siphon',
+        lineageAncestors: const [],
+      ),
+    ];
+  }
+
+  /// Switches between Standard Retinue and 3-Sculptor Conclave party and starts a fresh run.
+  void setConclaveParty(bool enabled, List<UnitEntity> baseSquad) {
+    if (isConclaveParty == enabled) return;
+    isConclaveParty = enabled;
+    startNewRun(resolveParty(baseSquad));
+  }
 
   /// High tension gloom mechanic: When torchlight <= 30, enemies deal +25% crits,
   /// but Petrified Plinth Shard drop rates are doubled!

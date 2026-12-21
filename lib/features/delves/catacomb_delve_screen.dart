@@ -55,6 +55,8 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
     );
   }
 
+  List<UnitEntity> get _effectiveSquad => _service.resolveParty(widget.brigadeSquad);
+
   @override
   void initState() {
     super.initState();
@@ -62,7 +64,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
 
     // If no run is active, initiate a fresh expedition
     if (!_service.isRunActive) {
-      _service.startNewRun(widget.brigadeSquad);
+      _service.startNewRun(_effectiveSquad);
     }
   }
 
@@ -77,7 +79,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
   }
 
   List<UnitEntity> _getSquadWithCurrentHp() {
-    return widget.brigadeSquad.map((unit) {
+    return _effectiveSquad.map((unit) {
       final hp = _service.getUnitHp(unit);
       return unit.copyWith(currentHp: hp);
     }).toList();
@@ -304,7 +306,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (dialogCtx, setDialogState) {
-            final squad = widget.brigadeSquad;
+            final squad = _effectiveSquad;
             return Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -506,7 +508,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                 ),
                 onPressed: _service.cryptKeys > 0
                     ? () {
-                        final res = _service.openVault(useKey: true, squad: widget.brigadeSquad);
+                        final res = _service.openVault(useKey: true, squad: _effectiveSquad);
                         final vaultRelic = _rollVaultRelic(usedKey: true);
                         _service.completeRoom(room.id, foundRelic: vaultRelic);
                         Navigator.of(ctx).pop();
@@ -529,7 +531,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                 icon: const Icon(Icons.warning, size: 20),
                 label: const Text('FORCE THE LOCK (70% SUCCESS / 30% TRAP)'),
                 onPressed: () {
-                  final res = _service.openVault(useKey: false, squad: widget.brigadeSquad);
+                  final res = _service.openVault(useKey: false, squad: _effectiveSquad);
                   final bool success = res['success'] as bool;
                   final vaultRelic = success ? _rollVaultRelic(usedKey: false) : null;
                   _service.completeRoom(room.id, foundRelic: vaultRelic);
@@ -1357,7 +1359,7 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
   }
 
   Widget _buildSquadStatusTray() {
-    final squad = widget.brigadeSquad;
+    final squad = _effectiveSquad;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -1365,9 +1367,41 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'EXPEDITION SQUAD VITAE (PERSISTENT ATTRITION):',
-            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF78909C)),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'EXPEDITION SQUAD VITAE (PERSISTENT ATTRITION):',
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF78909C)),
+                ),
+              ),
+              GestureDetector(
+                onTap: () => _service.setConclaveParty(!_service.isConclaveParty, widget.brigadeSquad),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _service.isConclaveParty
+                        ? const Color(0xFFFF6D00).withValues(alpha: 0.22)
+                        : const Color(0xFF1A202C),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: _service.isConclaveParty
+                          ? const Color(0xFFFFAB40)
+                          : Colors.white24,
+                    ),
+                  ),
+                  child: Text(
+                    _service.isConclaveParty ? 'CONCLAVE: 3 SCULPTORS' : 'PARTY: RETINUE',
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w900,
+                      color: _service.isConclaveParty ? const Color(0xFFFFD54F) : Colors.white70,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Row(

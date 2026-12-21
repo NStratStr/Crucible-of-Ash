@@ -319,7 +319,7 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFFC2185B),
       borderColor: const Color(0xFFFF4081),
       actionType: 'sundering_brand',
-      summary: 'Molten brand that shatters armor and triggers a free Retinue Follow-Up Strike from a deployed companion.',
+      summary: 'SINGLE-TARGET SPECIALIZATION: Molten brand that shatters armor and triggers a free Retinue Follow-Up Strike.',
       baseMultiplier: 1.75,
       rankDescriptions: [
         'Rank 1: 175% ATK DMG, shatters 50% Armor, triggers Retinue Follow-Up Strike (companion hits for 85% ATK).',
@@ -393,7 +393,7 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFFFF5722),
       borderColor: const Color(0xFFFFD54F),
       actionType: 'fire_barrage',
-      summary: 'Calls down a blazing meteor barrage across ALL enemies, inflicting heavy Magic AoE damage and Burn.',
+      summary: 'AOE SPECIALIZATION: Calls down a blazing meteor barrage across ALL enemies, inflicting heavy Magic AoE damage and Burn.',
       baseMultiplier: 1.55,
       rankDescriptions: [
         'Rank 1: 155% Magic AoE Fire Barrage across all enemies + 3.0s Burn (35🔥 • 9.0s CD).',
@@ -613,6 +613,7 @@ class CrucibleSkillTreeState {
       tier: 2,
       requiredBranchPoints: 1,
       prerequisiteSkillId: 'sanguine_rend',
+      exclusiveGroupId: 'alchemist_t2_style',
       id: 'sanguine_brand',
       name: 'Crimson Brand',
       discipline: CrucibleSkillDiscipline.sanguine,
@@ -625,7 +626,7 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFFC2185B),
       borderColor: const Color(0xFFFF4081),
       actionType: 'crimson_brand',
-      summary: 'Deep laceration that inflicts 3 Bleeds and instantly ruptures active bleed wounds for burst true damage.',
+      summary: 'SINGLE-TARGET SPECIALIZATION: Deep laceration that inflicts 3 Bleeds and instantly ruptures active bleed wounds for burst true damage.',
       baseMultiplier: 1.65,
       rankDescriptions: [
         'Rank 1: 165% ATK + 3 Bleeds, detonates active bleeds for 2x remaining ticks.',
@@ -794,6 +795,7 @@ class CrucibleSkillTreeState {
       tier: 2,
       requiredBranchPoints: 1,
       prerequisiteSkillId: 'mire_touch',
+      exclusiveGroupId: 'alchemist_t2_style',
       id: 'mire_brand',
       name: 'Miasmic Brand',
       discipline: CrucibleSkillDiscipline.mire,
@@ -806,7 +808,7 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFF2E7D32),
       borderColor: const Color(0xFF00E676),
       actionType: 'miasmic_brand',
-      summary: 'Plagues target column with virulent spore contagion, dealing AoE column damage and inflicting Poison & Vulnerable.',
+      summary: 'AOE SPECIALIZATION: Plagues target column with virulent spore contagion, dealing AoE column damage and inflicting Poison & Vulnerable.',
       baseMultiplier: 1.60,
       rankDescriptions: [
         'Rank 1: 160% AoE Column DMG + plagues target column with 3 Poison & Vulnerable.',
