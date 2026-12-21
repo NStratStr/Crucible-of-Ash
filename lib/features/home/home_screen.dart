@@ -572,7 +572,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         final double rh = widerThanBg ? w / bgAspect : h;
         final double dx = (w - rw) / 2.0;
         final double dy = (h - rh) / 2.0;
-        final double scale = math.min(w / 1280.0, h / 660.0).clamp(0.54, 1.12);
+        final bool hasFloatingDock = !isCompact && h >= 500;
+        final double scale = math.min(w / 1280.0, h / 660.0).clamp(h < 420 ? 0.42 : 0.54, 1.12);
+        final double topReserve = h < 420 ? 34.0 : 52.0;
+        final double bottomReserve = hasFloatingDock ? 108.0 : 18.0;
 
         Positioned placeOnPad({
           required double nx,
@@ -583,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         }) {
           final double halfW = nodeWidth / 2.0;
           final double padPx = (dx + nx * rw).clamp(halfW + 8.0, math.max(halfW + 8.0, w - halfW - 8.0));
-          final double padPy = (dy + baseNy * rh).clamp(imgHeight + 52.0, math.max(imgHeight + 52.0, h - 108.0));
+          final double padPy = (dy + baseNy * rh).clamp(imgHeight + topReserve, math.max(imgHeight + topReserve, h - bottomReserve));
           return Positioned(
             left: padPx - halfW,
             top: padPy - imgHeight,
@@ -942,6 +945,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
 
             // Floating Quick Action Dock Overlay over Sanctuary background
+            if (hasFloatingDock)
             Positioned(
               left: 24,
               right: 24,
