@@ -258,12 +258,28 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFB3261E).withValues(alpha: 0.25) : const Color(0xFF1E1E26),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: isSelected ? const Color(0xFFB3261E) : const Color(0xFF2B2B36),
-                          width: isSelected ? 1.5 : 1.0,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: isSelected
+                              ? [const Color(0xFF4A1818), const Color(0xFF211319)]
+                              : [const Color(0xFF1D1C26), const Color(0xFF14131B)],
                         ),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFFE5A93C)
+                              : const Color(0xFF2E2D3C),
+                          width: isSelected ? 1.4 : 1.0,
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFFE5A93C).withValues(alpha: 0.22),
+                                  blurRadius: 8,
+                                ),
+                              ]
+                            : null,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -325,11 +341,22 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
           // Total Unit Combat Attributes & Gear Loadout Overview
           Container(
             margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: const Color(0xFF161622),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.3)),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1B1927), Color(0xFF12111A)],
+              ),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.38)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Column(
               children: [
@@ -999,12 +1026,32 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
-          color: const Color(0xFF181820),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: hasRelic
+                ? [
+                    setColor.withValues(alpha: 0.13),
+                    const Color(0xFF14131C),
+                  ]
+                : [
+                    const Color(0xFF191822),
+                    const Color(0xFF13121A),
+                  ],
+          ),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: hasRelic ? relic.rarityColor.withValues(alpha: 0.85) : const Color(0xFF2B2B36),
+            color: hasRelic ? relic.rarityColor.withValues(alpha: 0.85) : const Color(0xFF2B2B38),
             width: hasRelic ? 1.4 : 1.0,
           ),
+          boxShadow: hasRelic
+              ? [
+                  BoxShadow(
+                    color: relic.rarityColor.withValues(alpha: 0.16),
+                    blurRadius: 8,
+                  ),
+                ]
+              : null,
         ),
         clipBehavior: Clip.antiAlias,
         child: IntrinsicHeight(
@@ -1591,16 +1638,25 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
   }
 
   Widget _buildForgeTabBar() {
-    const tabs = [
-      (idx: 0, label: 'ARMORY & EQUIP', icon: Icons.shield, color: Color(0xFFE5A93C)),
-      (idx: 1, label: 'CRAFTING ANVIL', icon: Icons.fireplace, color: Color(0xFFFF7043)),
-      (idx: 2, label: 'JEWELS & ENCHANTS', icon: Icons.diamond, color: Color(0xFF26C6DA)),
+    final int unequippedCount = widget.relicService.unequippedRelics
+        .where((r) => RelicSlotArmature.activeSlots.contains(r.slot))
+        .length;
+    final tabs = [
+      (idx: 0, label: 'ARMORY & EQUIP', badge: '$unequippedCount', icon: Icons.shield, color: const Color(0xFFE5A93C)),
+      (idx: 1, label: 'CRAFTING ANVIL', badge: 'T${widget.forgeTier}', icon: Icons.fireplace, color: const Color(0xFFFF7043)),
+      (idx: 2, label: 'JEWELS & ENCHANTS', badge: null, icon: Icons.diamond, color: const Color(0xFF26C6DA)),
     ];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: const BoxDecoration(
-        color: Color(0xFF15151E),
-        border: Border(bottom: BorderSide(color: Color(0xFF2B2B36))),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF181622), Color(0xFF111018)],
+        ),
+        border: Border(
+          bottom: BorderSide(color: const Color(0xFFD4AF37).withValues(alpha: 0.28)),
+        ),
       ),
       child: Row(
         children: tabs.map((t) {
@@ -1612,12 +1668,26 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
                 decoration: BoxDecoration(
-                  color: active ? t.color.withValues(alpha: 0.18) : const Color(0xFF1C1C26),
-                  borderRadius: BorderRadius.circular(6),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: active
+                        ? [t.color.withValues(alpha: 0.24), t.color.withValues(alpha: 0.10)]
+                        : [const Color(0xFF1E1D29), const Color(0xFF16151F)],
+                  ),
+                  borderRadius: BorderRadius.circular(7),
                   border: Border.all(
-                    color: active ? t.color : const Color(0xFF2B2B36),
+                    color: active ? t.color : const Color(0xFF2E2D3C),
                     width: active ? 1.4 : 1.0,
                   ),
+                  boxShadow: active
+                      ? [
+                          BoxShadow(
+                            color: t.color.withValues(alpha: 0.22),
+                            blurRadius: 8,
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1637,6 +1707,27 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                         ),
                       ),
                     ),
+                    if (t.badge != null) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: active ? t.color.withValues(alpha: 0.22) : Colors.black38,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: active ? t.color.withValues(alpha: 0.65) : Colors.white12,
+                          ),
+                        ),
+                        child: Text(
+                          t.badge!,
+                          style: TextStyle(
+                            color: active ? t.color : Colors.white54,
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

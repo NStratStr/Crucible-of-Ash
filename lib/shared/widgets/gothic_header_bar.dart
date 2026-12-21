@@ -39,16 +39,26 @@ class GothicHeaderBar extends StatelessWidget implements PreferredSizeWidget {
     return Container(
       height: height + MediaQuery.of(context).padding.top,
       padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
-      decoration: const BoxDecoration(
-        color: Color(0xFF12121A),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF1B1726),
+            Color(0xFF0E0D14),
+          ],
+        ),
         border: Border(
-          bottom: BorderSide(color: Color(0xFF282836), width: 1.2),
+          bottom: BorderSide(
+            color: const Color(0xFFD4AF37).withValues(alpha: 0.42),
+            width: 1.2,
+          ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black54,
-            blurRadius: 8,
-            offset: Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.7),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -124,9 +134,23 @@ class GothicHeaderBar extends StatelessWidget implements PreferredSizeWidget {
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF181822),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFF2E2E40), width: 1.0),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1D1A28), Color(0xFF12101A)],
+        ),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: const Color(0xFFD4AF37).withValues(alpha: 0.30),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

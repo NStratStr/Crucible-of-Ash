@@ -244,9 +244,13 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
         width: isPhone ? mq.size.width : 860,
         height: isPhone ? mq.size.height : 620,
         decoration: BoxDecoration(
-          color: const Color(0xFF10121A),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF151320), Color(0xFF0C0B12)],
+          ),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: _getBranchColor(_selectedBranch).withValues(alpha: 0.6), width: 1.5),
+          border: Border.all(color: _getBranchColor(_selectedBranch).withValues(alpha: 0.65), width: 1.5),
           boxShadow: [
             BoxShadow(
               color: _getBranchColor(_selectedBranch).withValues(alpha: 0.25),
@@ -270,9 +274,15 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: isPhone ? 10 : 16, vertical: isPhone ? 6 : 9),
       decoration: BoxDecoration(
-        color: const Color(0xFF161822),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF1C1928), Color(0xFF111018)],
+        ),
         borderRadius: widget.embedded ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(9)),
-        border: const Border(bottom: BorderSide(color: Colors.white12, width: 1)),
+        border: Border(
+          bottom: BorderSide(color: const Color(0xFFD4AF37).withValues(alpha: 0.35), width: 1.1),
+        ),
       ),
       child: Row(
         children: [
