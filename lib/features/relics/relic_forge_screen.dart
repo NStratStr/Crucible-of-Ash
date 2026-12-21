@@ -1441,8 +1441,22 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                       children: [
                         ElevatedButton(
                           onPressed: () {
-                            GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.45);
                             widget.relicService.equipRelic(relicId: relic.id, unitId: targetUnitId);
+                            final setPieces = widget.relicService
+                                .getRelicsForUnit(targetUnitId)
+                                .where((r) => r.setType == relic.setType)
+                                .length;
+                            if (setPieces >= 5) {
+                              GlobalAudioService().playSfx('sfx_enrage.wav', volumeMultiplier: 0.65);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('✦ FULL 5/5 ${RelicEntity.setName(relic.setType).toUpperCase()} SET ACTIVATED!'),
+                                  backgroundColor: const Color(0xFF6A1B9A),
+                                ),
+                              );
+                            } else {
+                              GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.45);
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF2B2B36),
@@ -2011,7 +2025,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                 ElevatedButton(
                   onPressed: active
                       ? null
-                      : () {
+                      : () async {
                           if (!canAfford) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -2021,10 +2035,37 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                             );
                             return;
                           }
+                          if (targetRelic.socketedJewel != null) {
+                            final existing = targetRelic.socketedJewel!;
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (dCtx) => AlertDialog(
+                                backgroundColor: const Color(0xFF16131F),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: jewel.color, width: 1.2),
+                                ),
+                                title: const Text('REPLACE SOCKETED JEWEL?', style: TextStyle(color: Color(0xFFFFD54F), fontSize: 13.5, fontWeight: FontWeight.w900)),
+                                content: Text(
+                                  'Overwrite ${existing.displayName} (${existing.statSummary}) on ${targetRelic.displayName} with ${jewel.displayName} (${jewel.statSummary})?\n\nCost: ${jewel.goldCost} Gold & ${jewel.oreCost} Cursed Ore.',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                ),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.of(dCtx).pop(false), child: const Text('CANCEL', style: TextStyle(color: Colors.white54))),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(backgroundColor: jewel.color, foregroundColor: Colors.black),
+                                    onPressed: () => Navigator.of(dCtx).pop(true),
+                                    child: const Text('REPLACE', style: TextStyle(fontWeight: FontWeight.w900)),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !mounted) return;
+                          }
                           widget.onIchorChanged?.call(widget.totalIchor - jewel.goldCost);
                           widget.onOreChanged?.call(widget.cursedOre - jewel.oreCost);
                           widget.relicService.socketJewel(relicId: targetRelic.id, jewel: jewel);
-                          GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.6);
+                          GlobalAudioService().playSfx('sfx_spell.wav', volumeMultiplier: 0.6);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Socketed ${jewel.displayName} into ${targetRelic.displayName}! (${jewel.statSummary})'),
@@ -2080,7 +2121,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                 ElevatedButton(
                   onPressed: active
                       ? null
-                      : () {
+                      : () async {
                           if (!canAfford) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -2089,6 +2130,33 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                               ),
                             );
                             return;
+                          }
+                          if (targetRelic.inscription != null) {
+                            final existing = targetRelic.inscription!;
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (dCtx) => AlertDialog(
+                                backgroundColor: const Color(0xFF16131F),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: insc.color, width: 1.2),
+                                ),
+                                title: const Text('REPLACE ETCHED ENCHANT?', style: TextStyle(color: Color(0xFFE040FB), fontSize: 13.5, fontWeight: FontWeight.w900)),
+                                content: Text(
+                                  'Overwrite ${existing.displayName} (${existing.statSummary}) on ${targetRelic.displayName} with ${insc.displayName} (${insc.statSummary})?\n\nCost: ${insc.goldCost} Gold & ${insc.oreCost} Cursed Ore.',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                ),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.of(dCtx).pop(false), child: const Text('CANCEL', style: TextStyle(color: Colors.white54))),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(backgroundColor: insc.color, foregroundColor: Colors.black),
+                                    onPressed: () => Navigator.of(dCtx).pop(true),
+                                    child: const Text('REPLACE', style: TextStyle(fontWeight: FontWeight.w900)),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !mounted) return;
                           }
                           widget.onIchorChanged?.call(widget.totalIchor - insc.goldCost);
                           widget.onOreChanged?.call(widget.cursedOre - insc.oreCost);

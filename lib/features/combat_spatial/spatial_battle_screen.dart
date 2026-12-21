@@ -814,7 +814,23 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         isNativelyLeftFacing: true,
       );
     }
-    if (key.contains('blood_initiate') || key.contains('cinder_witch')) {
+    if (key.contains('cinder_witch')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/cinder_witch_idle_sheet.png',
+        attackSheet: 'assets/animations/units/cinder_witch_attack_sheet.png',
+        skillSheet: 'assets/animations/units/cinder_witch_skill_sheet.png',
+        isNativelyLeftFacing: true,
+      );
+    }
+    if (key.contains('slag_bomber') || key.contains('slag_bombardier')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/slag_bomber_idle_sheet.png',
+        attackSheet: 'assets/animations/units/slag_bomber_attack_sheet.png',
+        skillSheet: 'assets/animations/units/slag_bomber_skill_sheet.png',
+        isNativelyLeftFacing: true,
+      );
+    }
+    if (key.contains('blood_initiate')) {
       return const _UnitAnimSet(
         idleSheet: 'assets/animations/units/blood_initiate_idle_sheet.png',
         attackSheet: 'assets/animations/units/blood_initiate_attack_sheet.png',

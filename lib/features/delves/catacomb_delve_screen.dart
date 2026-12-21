@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../shared/models/relic_entity.dart';
 import '../../shared/models/unit_entity.dart';
 import '../../shared/widgets/gothic_header_bar.dart';
 import '../relics/relic_service.dart';
@@ -37,6 +38,22 @@ class CatacombDelveScreen extends StatefulWidget {
 class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
   DelveService get _service => widget.delveService;
   bool _dismissedDelveGuide = false;
+  final Random _lootRng = Random();
+
+  RelicEntity? _rollVaultRelic({required bool usedKey}) {
+    final service = widget.relicService;
+    if (service == null) return null;
+    final jewel = usedKey
+        ? RelicJewelType.values[_lootRng.nextInt(RelicJewelType.values.length)]
+        : null;
+    return service.generateRelic(
+      rarity: (usedKey || _service.currentFloor >= 2) ? RelicRarity.epic : RelicRarity.rare,
+      chapter: _service.currentFloor >= 3 ? 2 : 1,
+      stageDepth: 5 + _service.currentFloor,
+      forcedSlot: _lootRng.nextBool() ? RelicSlot.totem : null,
+      socketedJewel: jewel,
+    );
+  }
 
   @override
   void initState() {
@@ -490,9 +507,13 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                 onPressed: _service.cryptKeys > 0
                     ? () {
                         final res = _service.openVault(useKey: true, squad: widget.brigadeSquad);
-                        _service.completeRoom(room.id);
+                        final vaultRelic = _rollVaultRelic(usedKey: true);
+                        _service.completeRoom(room.id, foundRelic: vaultRelic);
                         Navigator.of(ctx).pop();
-                        _showResultDialog('VAULT UNLOCKED', res['message'] as String, isSuccess: true);
+                        final relicNote = vaultRelic != null
+                            ? '\n\nRelic Found: ${vaultRelic.displayName}${vaultRelic.socketedJewel != null ? " (Socketed: ${vaultRelic.socketedJewel!.displayName})" : ""}'
+                            : '';
+                        _showResultDialog('VAULT UNLOCKED', '${res['message']}$relicNote', isSuccess: true);
                       }
                     : null,
               ),
@@ -509,12 +530,16 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                 label: const Text('FORCE THE LOCK (70% SUCCESS / 30% TRAP)'),
                 onPressed: () {
                   final res = _service.openVault(useKey: false, squad: widget.brigadeSquad);
-                  _service.completeRoom(room.id);
-                  Navigator.of(ctx).pop();
                   final bool success = res['success'] as bool;
+                  final vaultRelic = success ? _rollVaultRelic(usedKey: false) : null;
+                  _service.completeRoom(room.id, foundRelic: vaultRelic);
+                  Navigator.of(ctx).pop();
+                  final relicNote = vaultRelic != null
+                      ? '\n\nRelic Found: ${vaultRelic.displayName}'
+                      : '';
                   _showResultDialog(
                     success ? 'LOCK FORCED' : 'TRAP TRIGGERED',
-                    res['message'] as String,
+                    '${res['message']}$relicNote',
                     isSuccess: success,
                   );
                 },
@@ -656,6 +681,10 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
   }
 
   void _performSafeExtraction() {
+    final extractedRelics = List<RelicEntity>.from(_service.accumulatedRelics);
+    for (final relic in extractedRelics) {
+      widget.relicService?.addRelic(relic);
+    }
     final spoils = _service.extractRun();
     widget.onExtractionConfirmed(
       ichor: spoils['ichor'] ?? 0,
@@ -701,6 +730,8 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                     _buildExtractSummaryRow('Gold', '+${spoils['ichor']}', const Color(0xFFFFD54F)),
                     _buildExtractSummaryRow('Cursed Ore', '+${spoils['ore']}', const Color(0xFF26A69A)),
                     _buildExtractSummaryRow('Bloodline Sigils', '+${spoils['sigils']}', const Color(0xFFFF80AB)),
+                    if (extractedRelics.isNotEmpty)
+                      _buildExtractSummaryRow('Vault Relics', '+${extractedRelics.length}', const Color(0xFFAB47BC)),
                   ],
                 ),
               ),

@@ -756,12 +756,46 @@ class RelicService extends ChangeNotifier {
     int chapter = 1,
     int stageDepth = 1,
     RelicSetType? forcedSetType,
+    RelicSlot? forcedSlot,
+    RelicJewelType? socketedJewel,
+    RelicInscriptionType? inscription,
+  }) {
+    final newRelic = generateRelic(
+      rarity: rarity,
+      chapter: chapter,
+      stageDepth: stageDepth,
+      forcedSetType: forcedSetType,
+      forcedSlot: forcedSlot,
+      socketedJewel: socketedJewel,
+      inscription: inscription,
+    );
+    _relics.add(newRelic);
+    notifyListeners();
+    return newRelic;
+  }
+
+  /// Adds an externally obtained relic (e.g. extracted from a Catacomb Delve) to the armory.
+  void addRelic(RelicEntity relic) {
+    if (_relics.any((r) => r.id == relic.id)) return;
+    _relics.add(relic);
+    notifyListeners();
+  }
+
+  /// Generates a relic without immediately inserting it into the armory inventory.
+  RelicEntity generateRelic({
+    RelicRarity? rarity,
+    int chapter = 1,
+    int stageDepth = 1,
+    RelicSetType? forcedSetType,
+    RelicSlot? forcedSlot,
+    RelicJewelType? socketedJewel,
+    RelicInscriptionType? inscription,
   }) {
     const slots = RelicSlotArmature.activeSlots;
     // Mission-specific equipment sets: each chapter features distinct thematic gear
     final allowedSets = RelicEntity.setsForChapter(chapter);
 
-    final slot = slots[_rng.nextInt(slots.length)];
+    final slot = forcedSlot ?? slots[_rng.nextInt(slots.length)];
     final setType = forcedSetType ?? allowedSets[_rng.nextInt(allowedSets.length)];
 
     RelicRarity rollRarity;
@@ -889,7 +923,7 @@ class RelicService extends ChangeNotifier {
       initialSubStats.add(RelicSubStat(type: type, value: _randomSubStatValue(type)));
     }
 
-    final newRelic = RelicEntity(
+    return RelicEntity(
       id: 'relic_${DateTime.now().millisecondsSinceEpoch}_${_rng.nextInt(9999)}',
       name: '${rollRarity.name.toUpperCase()} ${_slotPrefix(slot)} of ${RelicEntity.setName(setType)}',
       slot: slot,
@@ -901,12 +935,10 @@ class RelicService extends ChangeNotifier {
       bonusSpeed: spd,
       bonusCritRate: crit,
       subStats: initialSubStats,
+      socketedJewel: socketedJewel,
+      inscription: inscription,
       description: 'Forged in the Ashen Crucible from concentrated ichor.',
     );
-
-    _relics.add(newRelic);
-    notifyListeners();
-    return newRelic;
   }
 
   static String _slotPrefix(RelicSlot slot) {

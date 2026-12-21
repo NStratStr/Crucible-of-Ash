@@ -1,5 +1,6 @@
 import 'dart:math' show min;
 import 'package:flutter/material.dart';
+import '../../core/audio/global_audio_service.dart';
 import '../../shared/models/unit_entity.dart';
 import 'models/spatial_combat_models.dart';
 import 'spatial_combat_engine.dart';
@@ -134,6 +135,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
       _reserves.removeWhere((r) => r.id == reserve.id);
     });
     widget.onSquadUpdated(_squad, _reserves);
+    GlobalAudioService().playSfx('sfx_enrage.wav', volumeMultiplier: 0.6);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         content: Text(
@@ -153,6 +155,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
     });
     widget.onGoldEarned?.call(goldEarned);
     widget.onSquadUpdated(_squad, _reserves);
+    GlobalAudioService().playSfx('sfx_shatter.wav', volumeMultiplier: 0.55);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         content: Text('Salvaged ${reserve.name} for +$goldEarned Gold!'),

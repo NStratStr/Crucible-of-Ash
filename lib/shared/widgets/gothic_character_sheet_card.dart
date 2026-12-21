@@ -862,10 +862,17 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
     final equippedRelics = widget.relicService?.getRelicsForUnit(unit.id) ?? const <RelicEntity>[];
     final weaponRelic = equippedRelics.where((r) => r.slot == RelicSlot.weapon).firstOrNull;
     final armorRelic = equippedRelics.where((r) => r.slot == RelicSlot.armor).firstOrNull;
-    final offhandRelic = equippedRelics.where((r) => r.slot == RelicSlot.offhand).firstOrNull;
-    final bootsRelic = equippedRelics.where((r) => r.slot == RelicSlot.boots).firstOrNull;
+    final totemRelic = equippedRelics.where((r) => r.slot == RelicSlot.totem).firstOrNull;
     final talismanRelic = equippedRelics.where((r) => r.slot == RelicSlot.talisman).firstOrNull;
     final sigilRelic = equippedRelics.where((r) => r.slot == RelicSlot.sigil).firstOrNull;
+
+    final Map<RelicSetType, int> setCounts = {};
+    for (final r in equippedRelics) {
+      setCounts[r.setType] = (setCounts[r.setType] ?? 0) + 1;
+    }
+    final topSetEntry = setCounts.entries.isEmpty
+        ? null
+        : (setCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first;
 
     return Container(
       width: cardWidth,
@@ -1122,12 +1129,12 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
                         const SizedBox(width: 6),
                         Expanded(
                           child: _buildEquipmentSocket(
-                            title: offhandRelic?.name ?? 'Kite Shield',
-                            subtitle: 'OFF-HAND',
-                            icon: Icons.security,
-                            accentColor: offhandRelic?.rarityColor ?? const Color(0xFF42A5F5),
-                            relic: offhandRelic,
-                            defaultLore: 'Reinforced heavy shield bearing heraldic sigils of warding.',
+                            title: totemRelic?.name ?? 'Ash Totem',
+                            subtitle: 'TOTEM',
+                            icon: Icons.temple_buddhist,
+                            accentColor: totemRelic?.rarityColor ?? const Color(0xFF42A5F5),
+                            relic: totemRelic,
+                            defaultLore: 'Carved ash-wood idol channeling ancestral set resonance.',
                             cardWidth: cardWidth,
                           ),
                         ),
@@ -1135,19 +1142,15 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
                     ),
                   ),
                   const SizedBox(height: 8),
-                  // Row 2 (Sockets 4, 5, 6: Boots, Talisman, Sigil)
+                  // Row 2 (Sockets 4, 5, 6: Set Synergy Summary, Talisman, Sigil)
                   Expanded(
                     child: Row(
                       children: [
                         Expanded(
-                          child: _buildEquipmentSocket(
-                            title: bootsRelic?.name ?? 'War Sabatons',
-                            subtitle: 'BOOTS',
-                            icon: Icons.directions_walk,
-                            accentColor: bootsRelic?.rarityColor ?? const Color(0xFF26C6DA),
-                            relic: bootsRelic,
-                            defaultLore: 'Hardened iron greaves granting stride and tactical velocity.',
-                            cardWidth: cardWidth,
+                          child: _buildSetSynergySocket(
+                            setCounts: setCounts,
+                            topSetEntry: topSetEntry,
+                            equippedRelics: equippedRelics,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -1316,6 +1319,78 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
     );
   }
 
+  Widget _buildSetSynergySocket({
+    required Map<RelicSetType, int> setCounts,
+    required MapEntry<RelicSetType, int>? topSetEntry,
+    required List<RelicEntity> equippedRelics,
+  }) {
+    final bool hasActiveBonus = setCounts.entries.any((e) {
+      return e.value >= RelicEntity.setMinPieces(e.key);
+    });
+    final Color accentColor = hasActiveBonus ? const Color(0xFFFFD54F) : const Color(0xFF26C6DA);
+    final String title = topSetEntry != null
+        ? '${topSetEntry.value}/5 ${RelicEntity.setName(topSetEntry.key).toUpperCase()}'
+        : 'No Set Equipped';
+    final bool isSelected = _selectedDetail?.title == 'SET SYNERGY';
+
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          final Map<String, String> stats = {};
+          for (final entry in setCounts.entries) {
+            final minReq = RelicEntity.setMinPieces(entry.key);
+            stats[RelicEntity.setName(entry.key)] =
+                '${entry.value}/5${entry.value >= minReq ? " (ACTIVE)" : ""}';
+          }
+          if (stats.isEmpty) {
+            stats['Equipped Sets'] = '0/5';
+          }
+          _selectedDetail = DetailedInspectionItem(
+            type: SelectedDetailType.equipment,
+            title: 'SET SYNERGY',
+            subtitle: '${equippedRelics.length}/5 RELICS EQUIPPED',
+            description: 'Equip 2 to 5 pieces of the same crafted set across Weapon, Armor, Talisman, Sigil, and Ash Totem to unlock escalating combat bonuses.',
+            icon: Icons.auto_awesome_mosaic,
+            themeColor: accentColor,
+            badgeText: hasActiveBonus ? 'BONUS ACTIVE' : 'INACTIVE',
+            stats: stats,
+          );
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: isSelected ? accentColor : (hasActiveBonus ? accentColor.withValues(alpha: 0.55) : Colors.white24),
+            width: isSelected ? 1.6 : 0.8,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.auto_awesome_mosaic, color: accentColor, size: 16),
+            const SizedBox(height: 2),
+            Text(
+              'SET SYNERGY',
+              style: TextStyle(color: accentColor, fontSize: 6.5, fontWeight: FontWeight.w900, letterSpacing: 0.4),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.white70, fontSize: 6.5, fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ==========================================
   // EQUIPMENT SOCKET SQUARE
   // ==========================================
@@ -1350,6 +1425,8 @@ class _GothicCharacterSheetCardState extends State<GothicCharacterSheetCard> wit
                     if (relic.bonusSpeed > 0) 'Speed': '+${relic.bonusSpeed}',
                     if (relic.bonusCritRate > 0) 'Crit Rate': '+${(relic.bonusCritRate * 100).toInt()}%',
                     'Set Synergy': relic.setType.name.toUpperCase(),
+                    if (relic.socketedJewel != null) 'Jewel': relic.socketedJewel!.displayName,
+                    if (relic.inscription != null) 'Enchant': relic.inscription!.displayName,
                   }
                 : {
                     'Quality': 'Masterwork Forged',
