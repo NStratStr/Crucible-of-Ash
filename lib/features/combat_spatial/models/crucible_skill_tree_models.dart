@@ -106,7 +106,7 @@ class CrucibleSkillNode {
 class CrucibleSkillTreeState {
   final Map<String, CrucibleSkillNode> allSkills = {};
   final List<String> equippedSkillIds = List.filled(5, '');
-  static const int maxSculptorLevel = 30;
+  static const int maxSculptorLevel = 50;
   static const int statPointsPerLevel = 3;
   int availableSkillPoints = 0;
   int sculptorLevel = 1;

@@ -7,6 +7,13 @@ class CampaignMapGenerator {
     return generateCampaignForChapter(chapter);
   }
 
+  /// Required Sculptor level to enter a given Campaign Chapter:
+  /// Ch.1 = Lv.1, Ch.2 = Lv.10, Ch.3 = Lv.20, Ch.4 = Lv.30, Ch.5 = Lv.40.
+  static int requiredSculptorLevelForChapter(int chapter) {
+    if (chapter <= 1) return 1;
+    return (chapter - 1) * 10;
+  }
+
   /// Generates the DAG expedition map for the specified chapter.
   static List<CampaignNode> generateCampaignForChapter(int chapter) {
     switch (chapter) {
@@ -14,6 +21,10 @@ class CampaignMapGenerator {
         return _generateChapter2();
       case 3:
         return _generateChapter3();
+      case 4:
+        return _generateChapter4();
+      case 5:
+        return _generateChapter5();
       case 1:
       default:
         return _generateChapter1();
@@ -605,5 +616,59 @@ class CampaignMapGenerator {
         customThumbnailAsset: 'assets/images/ironclad_dreadnought.jpg',
       ),
     ];
+  }
+
+  // ===========================================================================
+  // CHAPTER 4: THE OBSIDIAN VAULTS (Requires Lv. 30)
+  // ===========================================================================
+  static List<CampaignNode> _generateChapter4() {
+    return _generateChapter3()
+        .map(
+          (n) => CampaignNode(
+            id: n.id.replaceFirst('ch3_', 'ch4_'),
+            depth: n.depth,
+            verticalRatio: n.verticalRatio,
+            type: n.type,
+            name: n.type == CampaignNodeType.boss
+                ? 'Obsidian Vault Archon'
+                : '${n.name} (Ch.4)',
+            description: n.description,
+            nextNodeIds: n.nextNodeIds.map((id) => id.replaceFirst('ch3_', 'ch4_')).toList(),
+            rewardIchor: (n.rewardIchor * 1.4).round(),
+            rewardOre: (n.rewardOre * 1.4).round(),
+            rewardSigils: n.rewardSigils,
+            scoutedAffinities: n.scoutedAffinities,
+            hazard: n.hazard,
+            customThumbnailAsset: n.customThumbnailAsset,
+          ),
+        )
+        .toList();
+  }
+
+  // ===========================================================================
+  // CHAPTER 5: THE ASHEN THRONE (Requires Lv. 40)
+  // ===========================================================================
+  static List<CampaignNode> _generateChapter5() {
+    return _generateChapter3()
+        .map(
+          (n) => CampaignNode(
+            id: n.id.replaceFirst('ch3_', 'ch5_'),
+            depth: n.depth,
+            verticalRatio: n.verticalRatio,
+            type: n.type,
+            name: n.type == CampaignNodeType.boss
+                ? 'Sovereign of the Ashen Throne'
+                : '${n.name} (Ch.5)',
+            description: n.description,
+            nextNodeIds: n.nextNodeIds.map((id) => id.replaceFirst('ch3_', 'ch5_')).toList(),
+            rewardIchor: (n.rewardIchor * 1.8).round(),
+            rewardOre: (n.rewardOre * 1.8).round(),
+            rewardSigils: n.rewardSigils + (n.type == CampaignNodeType.boss ? 2 : 0),
+            scoutedAffinities: n.scoutedAffinities,
+            hazard: n.hazard,
+            customThumbnailAsset: n.customThumbnailAsset,
+          ),
+        )
+        .toList();
   }
 }
