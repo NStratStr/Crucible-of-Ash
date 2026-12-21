@@ -352,7 +352,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   double _shakeRemainingSec = 0.0;
   double _shakeDurationSec = 0.14;
   double _shakePhase = 0.0;
-  bool _enableScreenShake = true; // Accessible motion comfort toggle
+  final bool _enableScreenShake = true; // Accessible motion comfort toggle
   double _battlefieldCameraZoom = 1.0;
   double _cameraZoomPeak = 1.0;
   double _cameraZoomRemainingSec = 0.0;
@@ -2296,25 +2296,6 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             constraints: const BoxConstraints(),
             tooltip: _isMuted ? 'Unmute' : 'Mute',
             onPressed: _toggleMute,
-          ),
-          const SizedBox(width: 2),
-          // Motion Comfort: Screen Shake Toggle
-          IconButton(
-            icon: Icon(
-              _enableScreenShake ? Icons.vibration : Icons.motion_photos_off,
-              color: _enableScreenShake ? const Color(0xFFFFD54F) : Colors.white38,
-              size: 19,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(),
-            tooltip: _enableScreenShake
-                ? 'Screen Shake: ON (Tap for Motion Comfort)'
-                : 'Screen Shake: OFF (Camera Locked)',
-            onPressed: () {
-              setState(() {
-                _enableScreenShake = !_enableScreenShake;
-              });
-            },
           ),
           const SizedBox(width: 4),
           // Play / Pause Simulation
@@ -10666,10 +10647,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.help_outline_rounded, size: 10, color: Color(0xFF80D8FF)),
+                                Icon(Icons.auto_awesome, size: 10, color: Color(0xFF80D8FF)),
                                 SizedBox(width: 3),
                                 Text(
-                                  'COMPANIONS',
+                                  'ALLY ULTIMATES',
                                   style: TextStyle(fontSize: 7.0, color: Color(0xFF80D8FF), fontWeight: FontWeight.w900),
                                 ),
                               ],
