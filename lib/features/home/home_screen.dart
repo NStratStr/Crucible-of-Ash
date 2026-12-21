@@ -1083,12 +1083,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               : () {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('🔒 Ashen Familiars unlock at Sculptor Level 5 (or Stage 1-5 clear)!'),
+                                      content: Text('🔒 Ashen Familiars unlock after clearing Chapter 1 Boss (Stage 1-10)!'),
                                       backgroundColor: Color(0xFF1F1612),
                                     ),
                                   );
                                 },
-                          badgeText: widget.isFamiliarsUnlocked ? null : 'LV.5',
+                          badgeText: widget.isFamiliarsUnlocked ? null : 'CH.1',
                           badgeColor: Colors.white38,
                         ),
                       ],

@@ -2971,9 +2971,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   bool get _isFamiliarsUnlocked =>
-      _crucibleSkillTreeState.sculptorLevel >= 5 ||
-      _completedLinearStages >= 5 ||
-      _maxUnlockedChapter > 1;
+      _maxUnlockedChapter > 1 || _crucibleSkillTreeState.sculptorLevel >= 12;
 
   void _openFamiliarMenagerieDialog() {
     if (!_isFamiliarsUnlocked) return;
