@@ -105,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   HomeViewMode _viewMode = HomeViewMode.sanctuaryTown;
   String? _hoveredBuilding;
   bool _dismissedSkillTutorial = false;
+  bool _dismissedObjectivePill = false;
   late final AnimationController _emberController;
 
   @override
@@ -729,37 +730,80 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   top: 10,
                   right: 14,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: math.max(180.0, w * 0.30)),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xDD0B0B14),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.4)),
-                        boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8)],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.touch_app_outlined, color: Color(0xFFFFD54F), size: 14),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              _hoveredBuilding != null
-                                  ? 'ENTER: $_hoveredBuilding'
-                                  : 'SELECT A STRUCTURE TO ENTER',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFFFFD54F),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 9.0,
-                                letterSpacing: 0.6,
-                              ),
+                    constraints: BoxConstraints(maxWidth: math.max(200.0, w * 0.34)),
+                    child: Builder(
+                      builder: (context) {
+                        String label = 'SELECT A STRUCTURE TO ENTER';
+                        IconData icon = Icons.touch_app_outlined;
+                        Color accent = const Color(0xFFFFD54F);
+                        VoidCallback? onTap;
+
+                        if (_hoveredBuilding != null) {
+                          label = 'ENTER: $_hoveredBuilding';
+                        } else if (!_dismissedObjectivePill) {
+                          if (widget.unspentSkillPoints > 0) {
+                            label = 'NEXT: UNLOCK SKILL (${widget.unspentSkillPoints}★)';
+                            icon = Icons.auto_fix_high;
+                            accent = const Color(0xFF69F0AE);
+                            onTap = widget.onOpenSkillTree ?? widget.onOpenBrigadeRoster;
+                          } else if (widget.bloodlineSigils > 0) {
+                            label = 'NEXT: SUMMON ALLY (${widget.bloodlineSigils}✦)';
+                            icon = Icons.auto_awesome;
+                            accent = const Color(0xFFFFD54F);
+                            onTap = widget.onOpenSummoning;
+                          } else if (_hasAnyAffordableDistrictUpgrade) {
+                            label = 'NEXT: UPGRADE BUILDING (UP)';
+                            icon = Icons.castle_rounded;
+                            accent = const Color(0xFF69F0AE);
+                            onTap = () => _openSanctuaryArchitecture(null);
+                          } else {
+                            label = 'NEXT: ENTER CAMPAIGN';
+                            icon = Icons.map_outlined;
+                            accent = const Color(0xFFFFD54F);
+                            onTap = widget.onOpenCampaign;
+                          }
+                        }
+
+                        return GestureDetector(
+                          onTap: onTap,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xDD0B0B14),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: accent.withValues(alpha: 0.55)),
+                              boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8)],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(icon, color: accent, size: 14),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: accent,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 9.0,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ),
+                                if (_hoveredBuilding == null && !_dismissedObjectivePill) ...[
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: () => setState(() => _dismissedObjectivePill = true),
+                                    child: const Icon(Icons.close, color: Colors.white54, size: 12),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ),
