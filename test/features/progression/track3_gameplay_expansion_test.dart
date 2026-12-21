@@ -8,6 +8,7 @@ import 'package:ashen_crucible/features/campaign/linear_campaign_stage.dart';
 import 'package:ashen_crucible/features/combat_spatial/models/crucible_skill_tree_models.dart';
 import 'package:ashen_crucible/features/combat_spatial/spatial_combat_engine.dart';
 import 'package:ashen_crucible/features/delves/catacomb_delve_screen.dart';
+import 'package:ashen_crucible/features/delves/coop_sculptor_registry_service.dart';
 import 'package:ashen_crucible/features/delves/delve_service.dart';
 import 'package:ashen_crucible/features/relics/relic_forge_screen.dart';
 import 'package:ashen_crucible/features/relics/relic_service.dart';
@@ -752,6 +753,72 @@ void main() {
       final conclave = delve.resolveParty(squad);
       expect(conclave.length, equals(3));
       expect(conclave.map((u) => u.id), containsAll(['conclave_berserker', 'conclave_warden', 'conclave_alchemist']));
+    });
+
+    test('Async Co-op Friend Code enforces strictly 1 Sculptor per player (max 2 friends)', () async {
+      final registry = CoopSculptorRegistryService();
+      final delve = DelveService();
+      final squad = StarterBrigades.createSculptorStarterSquad();
+
+      final friend1 = CoopSculptorProfile(
+        friendCode: 'FRND01',
+        ownerName: 'Aldric',
+        classArchetype: SculptorClassArchetype.ironcladWarden,
+        level: 8,
+        maxHp: 1400,
+        attack: 165,
+        defense: 190,
+        speed: 102,
+        critRate: 0.14,
+        equippedSkillIds: const ['iron_slam', 'iron_shockwave'],
+        updatedAtMs: 1000,
+      );
+      final friend2 = CoopSculptorProfile(
+        friendCode: 'FRND02',
+        ownerName: 'Vesper',
+        classArchetype: SculptorClassArchetype.bloodAlchemist,
+        level: 9,
+        maxHp: 1100,
+        attack: 210,
+        defense: 110,
+        speed: 120,
+        critRate: 0.22,
+        equippedSkillIds: const ['sanguine_rend', 'mire_brand'],
+        updatedAtMs: 2000,
+      );
+      final friend3 = CoopSculptorProfile(
+        friendCode: 'FRND03',
+        ownerName: 'Kael',
+        classArchetype: SculptorClassArchetype.forgeBerserker,
+        level: 10,
+        maxHp: 1250,
+        attack: 230,
+        defense: 100,
+        speed: 115,
+        critRate: 0.25,
+        equippedSkillIds: const ['ash_cleave'],
+        updatedAtMs: 3000,
+      );
+
+      await registry.saveProfileForTesting(friend1);
+      final fetched = await registry.fetchByFriendCode('frnd01');
+      expect(fetched?.ownerName, equals('Aldric'));
+
+      // Cannot invite yourself
+      expect(delve.addCoopSculptor(friend1, squad, myFriendCode: 'FRND01'), isNotNull);
+      // Invite friend 1 & friend 2 cleanly
+      expect(delve.addCoopSculptor(friend1, squad, myFriendCode: 'MYCODE'), isNull);
+      // Duplicate friend code rejected (1 Sculptor per player)
+      expect(delve.addCoopSculptor(friend1, squad, myFriendCode: 'MYCODE'), isNotNull);
+      expect(delve.addCoopSculptor(friend2, squad, myFriendCode: 'MYCODE'), isNull);
+      // 3rd friend rejected (max 3 total: self + 2 friends)
+      expect(delve.addCoopSculptor(friend3, squad, myFriendCode: 'MYCODE'), isNotNull);
+
+      final party = delve.resolveParty(squad);
+      expect(party.length, equals(3));
+      expect(party[0].id, equals(squad.first.id));
+      expect(party[1].id, equals('coop_frnd01'));
+      expect(party[2].id, equals('coop_frnd02'));
     });
   });
 }

@@ -2593,6 +2593,7 @@ class _AppShellState extends State<AppShell> {
             delveService: _delveService,
             brigadeSquad: _tickManager.allies,
             relicService: _relicService,
+            skillTreeState: _crucibleSkillTreeState,
             onLaunchCombat: (room, squadWithHp) {
               launchedCombat = true;
               Navigator.of(ctx).pop();

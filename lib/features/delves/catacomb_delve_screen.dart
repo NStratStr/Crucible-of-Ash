@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../shared/models/relic_entity.dart';
 import '../../shared/models/unit_entity.dart';
 import '../../shared/widgets/gothic_header_bar.dart';
+import '../combat_spatial/models/crucible_skill_tree_models.dart';
 import '../relics/relic_service.dart';
+import 'coop_sculptor_registry_service.dart';
 import 'delve_models.dart';
 import 'delve_service.dart';
 
@@ -12,6 +14,7 @@ class CatacombDelveScreen extends StatefulWidget {
   final DelveService delveService;
   final List<UnitEntity> brigadeSquad;
   final RelicService? relicService;
+  final CrucibleSkillTreeState? skillTreeState;
   final void Function(DelveRoom room, List<UnitEntity> squadWithHp) onLaunchCombat;
   final void Function({
     required int ichor,
@@ -26,6 +29,7 @@ class CatacombDelveScreen extends StatefulWidget {
     required this.delveService,
     required this.brigadeSquad,
     this.relicService,
+    this.skillTreeState,
     required this.onLaunchCombat,
     required this.onExtractionConfirmed,
     required this.onClose,
@@ -1358,6 +1362,217 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
     );
   }
 
+  Future<void> _showCoopPartyDialog() async {
+    final registry = CoopSculptorRegistryService();
+    final myCode = await registry.getMyFriendCode();
+    if (!mounted) return;
+    final codeController = TextEditingController();
+    String? statusMsg;
+    bool busy = false;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dCtx, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF12151E),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Color(0xFFD4AF37), width: 1.4),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.group_add, color: Color(0xFFFFD54F), size: 22),
+              SizedBox(width: 8),
+              Text(
+                'ASYNC CO-OP PARTY (1 SCULPTOR / PLAYER)',
+                style: TextStyle(color: Color(0xFFFFD54F), fontSize: 13, fontWeight: FontWeight.w900),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A1D29),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('YOUR FRIEND CODE:', style: TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.bold)),
+                            SelectableText(
+                              myCode,
+                              style: const TextStyle(color: Color(0xFF69F0AE), fontFamily: 'monospace', fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: busy || widget.brigadeSquad.isEmpty
+                                ? null
+                                : () async {
+                                    setDialogState(() {
+                                      busy = true;
+                                      statusMsg = null;
+                                    });
+                                    final profile = await registry.publishMySculptor(
+                                      sculptor: widget.brigadeSquad.first,
+                                      skillTree: widget.skillTreeState,
+                                      relicService: widget.relicService,
+                                    );
+                                    setDialogState(() {
+                                      busy = false;
+                                      statusMsg = 'Published ${profile.classDisplayName} (Lv.${profile.level}) to $myCode!';
+                                    });
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1B5E20),
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.cloud_upload, size: 16),
+                            label: const Text('PUBLISH MY SCULPTOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: codeController,
+                          textCapitalization: TextCapitalization.characters,
+                          style: const TextStyle(color: Colors.white, fontFamily: 'monospace', fontSize: 13),
+                          decoration: InputDecoration(
+                            hintText: 'Enter 6-char Friend Code',
+                            hintStyle: const TextStyle(color: Colors.white38, fontSize: 11),
+                            filled: true,
+                            fillColor: const Color(0xFF0C0E14),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Colors.white24)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                final raw = codeController.text.trim().toUpperCase();
+                                if (raw.isEmpty) return;
+                                setDialogState(() {
+                                  busy = true;
+                                  statusMsg = null;
+                                });
+                                final found = await registry.fetchByFriendCode(raw);
+                                if (found == null) {
+                                  setDialogState(() {
+                                    busy = false;
+                                    statusMsg = 'No published Sculptor found for code "$raw".';
+                                  });
+                                  return;
+                                }
+                                final err = _service.addCoopSculptor(
+                                  found,
+                                  widget.brigadeSquad,
+                                  myFriendCode: myCode,
+                                );
+                                setDialogState(() {
+                                  busy = false;
+                                  statusMsg = err ?? 'Invited ${found.ownerName} (${found.classDisplayName} Lv.${found.level})!';
+                                  if (err == null) codeController.clear();
+                                });
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFD4AF37),
+                          foregroundColor: Colors.black,
+                        ),
+                        child: const Text('INVITE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                  if (statusMsg != null) ...[
+                    const SizedBox(height: 8),
+                    Text(statusMsg!, style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 11, fontWeight: FontWeight.bold)),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'INVITED ALLIES (${_service.invitedCoopSculptors.length}/2):',
+                    style: const TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  if (_service.invitedCoopSculptors.isEmpty)
+                    const Text(
+                      'None yet. Invite up to 2 friends by Friend Code—each player brings 1 Sculptor.',
+                      style: TextStyle(color: Colors.white38, fontSize: 11),
+                    )
+                  else
+                    ..._service.invitedCoopSculptors.map(
+                      (p) => Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF181C28),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${p.ownerName} [${p.friendCode}]',
+                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                                  ),
+                                  Text(
+                                    'Lv.${p.level} ${p.classDisplayName} • ${p.maxHp} HP • ${p.attack} ATK',
+                                    style: const TextStyle(color: Color(0xFF80D8FF), fontSize: 9.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, color: Color(0xFFFF8A80), size: 16),
+                              onPressed: () {
+                                _service.removeCoopSculptor(p.friendCode, widget.brigadeSquad);
+                                setDialogState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dCtx).pop(),
+              child: const Text('DONE', style: TextStyle(color: Color(0xFFFFD54F), fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+    codeController.dispose();
+  }
+
   Widget _buildSquadStatusTray() {
     final squad = _effectiveSquad;
 
@@ -1373,6 +1588,35 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                 child: Text(
                   'EXPEDITION SQUAD VITAE (PERSISTENT ATTRITION):',
                   style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF78909C)),
+                ),
+              ),
+              GestureDetector(
+                onTap: _showCoopPartyDialog,
+                child: Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _service.invitedCoopSculptors.isNotEmpty
+                        ? const Color(0xFF1B5E20).withValues(alpha: 0.45)
+                        : const Color(0xFF1A202C),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: _service.invitedCoopSculptors.isNotEmpty
+                          ? const Color(0xFF69F0AE)
+                          : const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Text(
+                    _service.invitedCoopSculptors.isNotEmpty
+                        ? 'CO-OP (${1 + _service.invitedCoopSculptors.length}/3)'
+                        : 'FRIEND CODE',
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w900,
+                      color: _service.invitedCoopSculptors.isNotEmpty ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
                 ),
               ),
               GestureDetector(

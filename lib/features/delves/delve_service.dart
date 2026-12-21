@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/combat_math.dart';
 import '../../shared/models/unit_entity.dart';
 import '../../shared/models/relic_entity.dart';
+import 'coop_sculptor_registry_service.dart';
 import 'delve_models.dart';
 
 /// Service orchestrating the Catacomb Delve procedural expedition,
@@ -35,11 +36,24 @@ class DelveService extends ChangeNotifier {
   bool isExtracted = false;
   bool isWiped = false;
   bool isConclaveParty = false;
+  final List<CoopSculptorProfile> invitedCoopSculptors = [];
 
-  /// Resolves the active Delve party: either the player's normal squad or the
-  /// 3-Sculptor Conclave party (Forge Berserker + Ironclad Warden + Blood Alchemist).
+  /// Resolves the active Delve party:
+  /// - When [isConclaveParty] is true and friends are invited, uses your own Sculptor +
+  ///   each friend's single published Sculptor (1 Sculptor per player, no AI minions).
+  /// - When [isConclaveParty] is true with no invited friends yet, falls back to the
+  ///   3-Sculptor solo Conclave preview.
   List<UnitEntity> resolveParty(List<UnitEntity> baseSquad) {
     if (!isConclaveParty || baseSquad.isEmpty) return baseSquad;
+    if (invitedCoopSculptors.isNotEmpty) {
+      const slots = [FormationSlot.front2, FormationSlot.back1];
+      final leader = baseSquad.first;
+      return [
+        leader,
+        for (int i = 0; i < invitedCoopSculptors.length && i < 2; i++)
+          invitedCoopSculptors[i].toPartyUnit(slot: slots[i]),
+      ];
+    }
     final leader = baseSquad.first;
     final int lvl = leader.level.clamp(1, 30);
     final int hpBase = max(900, leader.maxHp);
@@ -109,6 +123,33 @@ class DelveService extends ChangeNotifier {
         lineageAncestors: const [],
       ),
     ];
+  }
+
+  /// Invites a friend's published Sculptor (enforces strictly 1 Sculptor per player, max 2 friends).
+  String? addCoopSculptor(
+    CoopSculptorProfile profile,
+    List<UnitEntity> baseSquad, {
+    String? myFriendCode,
+  }) {
+    if (myFriendCode != null && profile.friendCode == myFriendCode.toUpperCase()) {
+      return 'You already lead the party with your own Sculptor.';
+    }
+    if (invitedCoopSculptors.any((p) => p.friendCode == profile.friendCode)) {
+      return '${profile.ownerName} already has 1 Sculptor in this party.';
+    }
+    if (invitedCoopSculptors.length >= 2) {
+      return 'Co-op party is full (max 3 Sculptors total: 1 per player).';
+    }
+    invitedCoopSculptors.add(profile);
+    isConclaveParty = true;
+    startNewRun(resolveParty(baseSquad));
+    return null;
+  }
+
+  /// Removes an invited friend's Sculptor from the Co-op party.
+  void removeCoopSculptor(String friendCode, List<UnitEntity> baseSquad) {
+    invitedCoopSculptors.removeWhere((p) => p.friendCode == friendCode);
+    startNewRun(resolveParty(baseSquad));
   }
 
   /// Switches between Standard Retinue and 3-Sculptor Conclave party and starts a fresh run.
