@@ -756,6 +756,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             icon = Icons.castle_rounded;
                             accent = const Color(0xFF69F0AE);
                             onTap = () => _openSanctuaryArchitecture(null);
+                          } else if (widget.isFamiliarsUnlocked && widget.onOpenFamiliars != null) {
+                            label = 'NEXT: SUMMON A FAMILIAR';
+                            icon = Icons.pets;
+                            accent = const Color(0xFFCE93D8);
+                            onTap = widget.onOpenFamiliars;
+                          } else if (widget.cursedOre >= 15) {
+                            label = 'NEXT: CRAFT OR EQUIP RELIC';
+                            icon = Icons.build_outlined;
+                            accent = const Color(0xFFFFB74D);
+                            onTap = widget.onOpenRelicForge;
+                          } else if (widget.onOpenCatacombDelves != null) {
+                            label = 'NEXT: DELVE / ASHEN TOWER';
+                            icon = Icons.fort_outlined;
+                            accent = const Color(0xFF80CBC4);
+                            onTap = widget.onOpenCatacombDelves;
+                          } else if (widget.onOpenArena != null) {
+                            label = 'NEXT: ENTER CRUCIBLE ARENA';
+                            icon = Icons.sports_kabaddi;
+                            accent = const Color(0xFFEF9A9A);
+                            onTap = widget.onOpenArena;
                           } else {
                             label = 'NEXT: ENTER CAMPAIGN';
                             icon = Icons.map_outlined;
