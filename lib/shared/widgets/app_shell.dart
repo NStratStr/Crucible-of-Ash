@@ -37,6 +37,7 @@ import '../../features/delves/catacomb_delve_screen.dart';
 import '../../features/relics/relic_service.dart';
 import '../../features/ftue/awakening_dialog.dart';
 import '../../features/ftue/ftue_guidance_banner.dart';
+import '../../features/combat_spatial/crucible_arena_dialog.dart';
 import '../../features/ftue/ftue_service.dart';
 import '../../features/ftue/ftue_stage.dart';
 import '../../features/home/ashen_refinery_dialog.dart';
@@ -2990,6 +2991,19 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  void _openCrucibleArenaDialog() {
+    CrucibleArenaDialog.show(
+      context,
+      sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      onChallenge: (challenger) {
+        _resetEncounter(challenger.enemies, BattleModifier.none, true);
+        setState(() {
+          _currentIndex = 1; // Switch to Battle Tab
+        });
+      },
+    );
+  }
+
   Widget _buildSanctuaryTab() {
     return HomeScreen(
       showCloseButton: false,
@@ -3007,6 +3021,7 @@ class _AppShellState extends State<AppShell> {
       onOpenBounties: _openSanctuaryBounties,
       onOpenRefinery: _openRefineryDialog,
       onOpenFamiliars: _openFamiliarMenagerieDialog,
+      onOpenArena: _openCrucibleArenaDialog,
       isFamiliarsUnlocked: _isFamiliarsUnlocked,
       claimableBountyCount: _claimableSanctuaryBountyCount,
       activeGeneral: _activeGeneralType,

@@ -145,6 +145,49 @@ class CoopSculptorRegistryService {
   static const String _localMyCodeKey = 'coop_my_friend_code_v1';
   static final Map<String, CoopSculptorProfile> _memoryCache = {};
 
+  /// Built-in sample Friend Codes so players can test 3-Sculptor Co-op Delves solo.
+  static final Map<String, CoopSculptorProfile> sampleTestFriends = {
+    'WARD01': CoopSculptorProfile(
+      friendCode: 'WARD01',
+      ownerName: 'Aldric (Test)',
+      classArchetype: SculptorClassArchetype.ironcladWarden,
+      level: 5,
+      maxHp: 1350,
+      attack: 155,
+      defense: 185,
+      speed: 100,
+      critRate: 0.14,
+      equippedSkillIds: const ['iron_slam', 'iron_shockwave', 'vitae_bloom'],
+      updatedAtMs: 0,
+    ),
+    'ALCH02': CoopSculptorProfile(
+      friendCode: 'ALCH02',
+      ownerName: 'Vesper (Test)',
+      classArchetype: SculptorClassArchetype.bloodAlchemist,
+      level: 5,
+      maxHp: 1080,
+      attack: 195,
+      defense: 110,
+      speed: 118,
+      critRate: 0.20,
+      equippedSkillIds: const ['sanguine_rend', 'mire_brand', 'sanguine_vortex'],
+      updatedAtMs: 0,
+    ),
+    'BERS03': CoopSculptorProfile(
+      friendCode: 'BERS03',
+      ownerName: 'Kael (Test)',
+      classArchetype: SculptorClassArchetype.forgeBerserker,
+      level: 5,
+      maxHp: 1200,
+      attack: 215,
+      defense: 105,
+      speed: 112,
+      critRate: 0.22,
+      equippedSkillIds: const ['ash_cleave', 'ash_brand', 'calamity_fire_barrage'],
+      updatedAtMs: 0,
+    ),
+  };
+
   bool get _isFirebaseAvailable {
     try {
       return Firebase.apps.isNotEmpty;
@@ -247,6 +290,9 @@ class CoopSculptorRegistryService {
 
     if (_memoryCache.containsKey(code)) {
       return _memoryCache[code];
+    }
+    if (sampleTestFriends.containsKey(code)) {
+      return sampleTestFriends[code];
     }
 
     try {

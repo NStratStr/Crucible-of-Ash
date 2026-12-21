@@ -1516,8 +1516,8 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                   const SizedBox(height: 6),
                   if (_service.invitedCoopSculptors.isEmpty)
                     const Text(
-                      'None yet. Invite up to 2 friends by Friend Code—each player brings 1 Sculptor.',
-                      style: TextStyle(color: Colors.white38, fontSize: 11),
+                      'None yet. Invite up to 2 friends by Friend Code—each player brings 1 Sculptor.\nTest Codes: WARD01 (Warden), ALCH02 (Alchemist), BERS03 (Berserker)',
+                      style: TextStyle(color: Colors.white54, fontSize: 10.5),
                     )
                   else
                     ..._service.invitedCoopSculptors.map(

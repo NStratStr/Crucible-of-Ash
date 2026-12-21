@@ -40,6 +40,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenBounties;
   final VoidCallback? onOpenRefinery;
   final VoidCallback? onOpenFamiliars;
+  final VoidCallback? onOpenArena;
   final int claimableBountyCount;
   final int unspentSkillPoints;
   final bool guideFirstSkillUpgrade;
@@ -86,6 +87,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenBounties,
     this.onOpenRefinery,
     this.onOpenFamiliars,
+    this.onOpenArena,
     this.claimableBountyCount = 0,
     this.unspentSkillPoints = 0,
     this.guideFirstSkillUpgrade = false,
@@ -1090,6 +1092,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 },
                           badgeText: widget.isFamiliarsUnlocked ? null : 'CH.1',
                           badgeColor: Colors.white38,
+                        ),
+                      if (widget.onOpenArena != null)
+                        _buildQuickActionBtn(
+                          'ARENA',
+                          Icons.sports_kabaddi,
+                          const Color(0xFFFF5252),
+                          widget.onOpenArena!,
                         ),
                       ],
                     ),
