@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/audio/global_audio_service.dart';
+import '../../core/services/daily_reward_limits_service.dart';
 import '../../core/combat_math.dart';
 import '../../features/campaign/ascension_tier_data.dart';
 import '../../features/campaign/blood_altar_dialog.dart';
@@ -1284,6 +1285,7 @@ class _AppShellState extends State<AppShell> {
       if (_isArenaBattle) {
         _pvpWins++;
         _isArenaBattle = false;
+        DailyRewardLimitsService().consumeArenaReward();
       }
       if (bossMilestoneSp > 0) {
         _crucibleSkillTreeState.availableSkillPoints += bossMilestoneSp;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/services/daily_reward_limits_service.dart';
 import '../../core/combat_math.dart';
 import '../../shared/models/unit_entity.dart';
 
@@ -190,17 +191,17 @@ class CrucibleArenaDialog extends StatelessWidget {
               children: [
                 const Icon(Icons.sports_kabaddi, color: Color(0xFFFF5252), size: 22),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'CRUCIBLE ARENA (ASYNC PVP)',
                         style: TextStyle(color: Color(0xFFFF8A80), fontSize: 13.5, fontWeight: FontWeight.w900, letterSpacing: 1.0),
                       ),
                       Text(
-                        'Test your Warband against rival Sculptor teams for Gold & Sigils.',
-                        style: TextStyle(color: Colors.white60, fontSize: 10),
+                        'Daily Rewards: ${DailyRewardLimitsService().arenaRemaining}/${DailyRewardLimitsService.maxArenaRewardsPerDay} (practice anytime)',
+                        style: const TextStyle(color: Colors.white60, fontSize: 10),
                       ),
                     ],
                   ),
