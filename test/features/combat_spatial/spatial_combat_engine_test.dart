@@ -488,7 +488,7 @@ void main() {
 
       final t1Node = engine.skillTreeState.allSkills['calamity_nova']!;
       final t2Node = engine.skillTreeState.allSkills['ash_brand']!;
-      final t3Node = engine.skillTreeState.allSkills['iron_judgment']!;
+      final t3Node = engine.skillTreeState.allSkills['iron_retribution']!;
       final apexNode = engine.skillTreeState.allSkills['ash_pyre']!;
 
       // Unlock costs increase strictly: T1 < T2 < T3 < Apex

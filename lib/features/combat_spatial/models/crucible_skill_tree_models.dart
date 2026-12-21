@@ -455,13 +455,14 @@ class CrucibleSkillTreeState {
     );
 
     allSkills['iron_judgment'] = CrucibleSkillNode(
-      tier: 3,
-      requiredBranchPoints: 2,
-      prerequisiteSkillId: 'passive_wrath_crit',
+      tier: 2,
+      requiredBranchPoints: 1,
+      prerequisiteSkillId: 'iron_slam',
+      exclusiveGroupId: 'warden_t2_style',
       id: 'iron_judgment',
       name: 'Sundering Judgment',
       discipline: CrucibleSkillDiscipline.iron,
-      branch: CrucibleSkillBranch.wrath,
+      branch: CrucibleSkillBranch.bastion,
       defaultSlot: 2,
       cinderCost: 30,
       cooldownSeconds: 6.0,
@@ -470,12 +471,38 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFFF57F17),
       borderColor: const Color(0xFFFFD54F),
       actionType: 'sundering_judgment',
-      summary: 'Radiant hammer strike that breaks armor and exposes vulnerabilities.',
+      summary: 'SINGLE-TARGET SPECIALIZATION: Radiant hammer strike that breaks armor and exposes vulnerabilities.',
       baseMultiplier: 1.80,
       rankDescriptions: [
         'Rank 1: 180% Holy DMG, shreds 30% Armor, inflicts 3s Vulnerable.',
         'Rank 2: 225% Holy DMG, shreds 45% Armor, 5s Vulnerable + blinds target.',
         'Rank 3: 275% Holy DMG, shreds 60% Armor + bounces holy shockwave to adjacent column.',
+      ],
+    );
+
+    allSkills['iron_shockwave'] = CrucibleSkillNode(
+      tier: 2,
+      requiredBranchPoints: 1,
+      prerequisiteSkillId: 'iron_slam',
+      exclusiveGroupId: 'warden_t2_style',
+      id: 'iron_shockwave',
+      name: 'Rampart Shockwave',
+      discipline: CrucibleSkillDiscipline.iron,
+      branch: CrucibleSkillBranch.bastion,
+      defaultSlot: 2,
+      cinderCost: 25,
+      cooldownSeconds: 6.0,
+      icon: Icons.waves,
+      iconAsset: 'assets/images/icons/skills/icon_skill_rampart_shockwave.png',
+      primaryColor: const Color(0xFF00838F),
+      borderColor: const Color(0xFF80DEEA),
+      actionType: 'rampart_shockwave',
+      summary: 'AOE SPECIALIZATION: Slams tower shield into the earth, unleashing an AoE shockwave across all frontline enemies + Aegis.',
+      baseMultiplier: 1.55,
+      rankDescriptions: [
+        'Rank 1: 155% ATK AoE across frontline enemies, shreds 25 Armor, +25 Aegis Shield.',
+        'Rank 2: 185% ATK AoE across frontline enemies, shreds 35 Armor, +35 Aegis Shield.',
+        'Rank 3: 215% ATK AoE across all enemies, shreds 45 Armor, +45 Aegis Shield.',
       ],
     );
 

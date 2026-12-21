@@ -4277,6 +4277,58 @@ class SpatialCombatEngine extends ChangeNotifier {
         timestampMs: DateTime.now().millisecondsSinceEpoch,
       ));
 
+    } else if (actionType == 'rampart_shockwave') {
+      // --- WARDEN T2 AOE: 25 CINDERS (RAMPART SHOCKWAVE) ---
+      if (sculptor.crucibleCinders < 25) return;
+      sculptor.crucibleCinders = max(0, sculptor.crucibleCinders - 25);
+
+      final shockNode = skillTreeState.allSkills['iron_shockwave'];
+      final double mult = shockNode?.effectiveMultiplier ?? 1.55;
+      final int rank = shockNode?.rank ?? 1;
+      final int shred = rank >= 3 ? 45 : (rank == 2 ? 35 : 25);
+      final int shieldGain = rank >= 3 ? 45 : (rank == 2 ? 35 : 25);
+      final rawDmg = (sculptor.effectiveAttack * mult).round();
+
+      final frontTargets = rank >= 3
+          ? opposingSquad.where((u) => u.isAlive).toList()
+          : opposingSquad.where((u) => u.isAlive && u.occupiedNodes.any((n) => n.row == 0)).toList();
+      final targets = frontTargets.isNotEmpty
+          ? frontTargets
+          : opposingSquad.where((u) => u.isAlive).toList();
+      if (targets.isEmpty) return;
+
+      final primaryEnemy = targets.contains(validTarget) ? validTarget : targets.first;
+      int primaryDmg = 0;
+      final Map<String, int> secHits = {};
+      for (final enemy in targets) {
+        final d = applyDamageToTarget(enemy, rawDmg, attacker: sculptor, isPhysical: true);
+        enemy.armor = max(0, enemy.armor - shred);
+        if (enemy.id == primaryEnemy.id) {
+          primaryDmg = d;
+        } else {
+          secHits[enemy.id] = d;
+        }
+      }
+      sculptor.aegisShield += shieldGain;
+      sculptor.shieldAppliedMs = DateTime.now().millisecondsSinceEpoch;
+      _recordUnitShielding(sculptor.id, shieldGain);
+
+      final int totalDmg = primaryDmg + secHits.values.fold<int>(0, (s, v) => s + v);
+      addLog('IRON SCULPTOR: Rampart Shockwave batters ${targets.length} foes for $totalDmg DMG (-$shred Armor, +$shieldGain Aegis)!');
+      dispatchAction(SpatialActionEvent(
+        id: 'shockwave_${currentTick}_${sculptor.id}',
+        attackerId: sculptor.id,
+        attackerName: sculptor.name,
+        skillName: 'Rampart Shockwave',
+        targetId: primaryEnemy.id,
+        targetName: rank >= 3 ? 'All Enemies' : 'Frontline Enemies',
+        damage: primaryDmg,
+        secondaryTargetHits: secHits,
+        isPlayerAttacker: true,
+        pattern: TargetPattern.horizontalRowScythe,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ));
+
     } else if (actionType == 'fire_barrage') {
       // --- SKILL 2/AOE MAGE: 35 CINDERS (CINDER FIRE BARRAGE) ---
       if (sculptor.crucibleCinders < 35) return;
