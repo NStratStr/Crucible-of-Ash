@@ -215,11 +215,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               cacheWidth: 1600,
               fit: BoxFit.cover,
               alignment: Alignment.center,
-              errorBuilder: (_, __, ___) => Image.asset(
+              errorBuilder: (_, _, _) => Image.asset(
                 'assets/images/UI/Main page HUD background.png',
                 cacheWidth: 1600,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(color: const Color(0xFF101018)),
+                errorBuilder: (_, _, _) => Container(color: const Color(0xFF101018)),
               ),
             ),
 
@@ -308,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   'assets/images/UI/Ruby Shield Icon transparent.png',
                   width: 28,
                   height: 28,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Color(0xFFD4AF37), size: 24),
+                  errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Color(0xFFD4AF37), size: 24),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -475,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     'assets/images/UI/Settings Shield Icon Transparent.png',
                     width: 18,
                     height: 18,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.settings, color: Color(0xFFFFD54F), size: 16),
+                    errorBuilder: (_, _, _) => const Icon(Icons.settings, color: Color(0xFFFFD54F), size: 16),
                   ),
                   const SizedBox(width: 6),
                   const Text(
@@ -610,7 +610,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   'assets/images/sanctuary/sanctuary_citadel_ground.jpg',
                   cacheWidth: 1600,
                   fit: BoxFit.fill,
-                  errorBuilder: (_, __, ___) => Image.asset(
+                  errorBuilder: (_, _, _) => Image.asset(
                     'assets/images/UI/frontier_outpost_haven.jpg',
                     cacheWidth: 1600,
                     fit: BoxFit.cover,
@@ -1726,7 +1726,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 iconAsset,
                 cacheWidth: 256,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Icon(Icons.shield, color: borderColor, size: 28),
+                errorBuilder: (_, _, _) => Icon(Icons.shield, color: borderColor, size: 28),
               ),
             ),
             const SizedBox(width: 14),

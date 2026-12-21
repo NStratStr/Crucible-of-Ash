@@ -37,10 +37,10 @@ void main() {
                 tileHeight: 70,
                 onSelectPlayerUnit: (_) {},
                 onSelectEnemyUnit: (id) => selectedEnemyId = id,
-                onMovePlayerUnit: (_, __, ___) {},
+                onMovePlayerUnit: (_, _, _) {},
                 onCastCard: (_, {targetCol, targetRow, targetUnit}) {},
                 onCastUltimate: (_, {targetCol, targetRow, targetUnit}) {},
-                onTileHover: (_, __, ___) {},
+                onTileHover: (_, _, _) {},
                 onClearHover: () {},
                 buildUnitMiniature: (unit, {required double tileWidth, required double tileHeight, required double colGap, bool isSelected = false}) {
                   if (unit.id == 'gorgoroth_boss') {

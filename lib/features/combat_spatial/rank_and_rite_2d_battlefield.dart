@@ -622,7 +622,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                         width: plinthW * 1.15,
                         height: plinthH * 2.2,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ),
@@ -972,7 +972,7 @@ class RankAndRite2DBattlefield extends StatelessWidget {
                           rootOverlay: false,
                           onDragStarted: () => onDragStartUnit?.call(occupant.id),
                           onDragEnd: (_) => onDragEndUnit?.call(),
-                          onDraggableCanceled: (_, __) => onDragEndUnit?.call(),
+                          onDraggableCanceled: (_, _) => onDragEndUnit?.call(),
                           feedback: IgnorePointer(
                             child: Material(
                               color: Colors.transparent,

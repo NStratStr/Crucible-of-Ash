@@ -205,7 +205,7 @@ class GothicCardFrameWidget extends StatelessWidget {
                     'assets/images/card_frame.png',
                     fit: BoxFit.fill,
                     opacity: const AlwaysStoppedAnimation(0.85),
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
               ),

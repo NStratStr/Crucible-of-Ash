@@ -651,5 +651,88 @@ void main() {
       expect(autoRes.equippedCount, equals(5));
       expect(autoRes.equippedRelics.map((r) => r.slot), contains(RelicSlot.totem));
     });
+
+    testWidgets('Jewel overwrite guard confirms before replacing an existing socketed jewel', (tester) async {
+      final units = StarterBrigades.createSculptorStarterSquad().take(1).toList();
+      final service = RelicService(
+        initialRelics: [
+          RelicEntity(
+            id: 'r_guard',
+            name: 'Pyre Blade',
+            slot: RelicSlot.weapon,
+            rarity: RelicRarity.rare,
+            setType: RelicSetType.cinderforged,
+            bonusAttack: 30,
+            equippedUnitId: units.first.id,
+            socketedJewel: RelicJewelType.emberRuby,
+            description: 'Test.',
+          ),
+        ],
+      );
+      int gold = 500;
+      int ore = 100;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RelicForgeScreen(
+            relicService: service,
+            brigadeUnits: units,
+            totalIchor: gold,
+            cursedOre: ore,
+            onIchorChanged: (v) => gold = v,
+            onOreChanged: (v) => ore = v,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('JEWELS & ENCHANTS'));
+      await tester.pumpAndSettle();
+
+      // Tap SOCKET on Ironheart Onyx (second row, since Ember Ruby is ACTIVE)
+      await tester.tap(find.text('SOCKET').first);
+      await tester.pumpAndSettle();
+      expect(find.text('REPLACE SOCKETED JEWEL?'), findsOneWidget);
+
+      // Cancel preserves Ember Ruby and resources
+      await tester.tap(find.text('CANCEL'));
+      await tester.pumpAndSettle();
+      expect(service.allRelics.first.socketedJewel, RelicJewelType.emberRuby);
+      expect(gold, equals(500));
+
+      // Confirm replaces with Ironheart Onyx and deducts cost
+      await tester.tap(find.text('SOCKET').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('REPLACE'));
+      await tester.pumpAndSettle();
+      expect(service.allRelics.first.socketedJewel, RelicJewelType.ironheartOnyx);
+      expect(gold, equals(380));
+      expect(ore, equals(80));
+    });
+
+    test('Delve Vault relic generation and extraction banking deduplicates cleanly', () {
+      final delve = DelveService();
+      final squad = StarterBrigades.createSculptorStarterSquad();
+      delve.startNewRun(squad);
+
+      final relicSvc = RelicService(initialRelics: const []);
+      final vaultTotem = relicSvc.generateRelic(
+        rarity: RelicRarity.epic,
+        forcedSlot: RelicSlot.totem,
+        socketedJewel: RelicJewelType.cinderOpal,
+      );
+      expect(relicSvc.allRelics, isEmpty);
+
+      final roomId = delve.currentFloorData!.columns[0].first;
+      delve.completeRoom(roomId, foundRelic: vaultTotem);
+      expect(delve.accumulatedRelics.length, equals(1));
+
+      for (final r in delve.accumulatedRelics) {
+        relicSvc.addRelic(r);
+        relicSvc.addRelic(r); // idempotent
+      }
+      expect(relicSvc.allRelics.length, equals(1));
+      expect(relicSvc.allRelics.first.slot, RelicSlot.totem);
+      expect(relicSvc.allRelics.first.socketedJewel, RelicJewelType.cinderOpal);
+    });
   });
 }

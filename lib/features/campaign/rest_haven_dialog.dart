@@ -120,7 +120,7 @@ class RestHavenDialog extends StatelessWidget {
                               Image.asset(
                                 'assets/images/bone_campfire.jpg',
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
+                                errorBuilder: (_, _, _) => Container(
                                   color: const Color(0xFF1A241C),
                                   child: const Center(
                                     child: Icon(Icons.fireplace, color: Color(0xFF81C784), size: 48),

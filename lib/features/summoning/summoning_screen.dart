@@ -97,10 +97,10 @@ class _SummoningScreenState extends State<SummoningScreen> {
             'assets/images/blood_altar_sigil.jpg',
             fit: BoxFit.cover,
             alignment: Alignment.center,
-            errorBuilder: (_, __, ___) => Image.asset(
+            errorBuilder: (_, _, _) => Image.asset(
               'assets/images/UI/Main Page HUD background with less people.png',
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0F0F18)),
+              errorBuilder: (_, _, _) => Container(color: const Color(0xFF0F0F18)),
             ),
           ),
 
@@ -191,7 +191,7 @@ class _SummoningScreenState extends State<SummoningScreen> {
           'assets/images/UI/Flame Shield icon Transparent.png',
           width: 22,
           height: 22,
-          errorBuilder: (_, __, ___) => const Icon(Icons.fireplace, color: Color(0xFFFFD54F), size: 20),
+          errorBuilder: (_, _, _) => const Icon(Icons.fireplace, color: Color(0xFFFFD54F), size: 20),
         ),
       ),
       actions: [

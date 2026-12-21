@@ -649,7 +649,7 @@ class PostBattleLootDialog extends StatelessWidget {
                 thrall.effectiveAvatarAsset,
                 fit: isCutout ? BoxFit.contain : BoxFit.cover,
                 alignment: isCutout ? Alignment.bottomCenter : Alignment.topCenter,
-                errorBuilder: (_, __, ___) => Icon(Icons.person, color: badgeColor, size: 24),
+                errorBuilder: (_, _, _) => Icon(Icons.person, color: badgeColor, size: 24),
               ),
             ),
           ),

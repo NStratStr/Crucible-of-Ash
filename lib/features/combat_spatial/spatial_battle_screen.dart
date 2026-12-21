@@ -798,6 +798,22 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         isNativelyLeftFacing: false,
       );
     }
+    if (key.contains('morvath')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/morvath_the_defiler_idle_sheet.png',
+        attackSheet: 'assets/animations/units/morvath_the_defiler_attack_sheet.png',
+        skillSheet: 'assets/animations/units/morvath_the_defiler_skill_sheet.png',
+        isNativelyLeftFacing: true,
+      );
+    }
+    if (key.contains('sunken_crypt_archon') || key.contains('crypt_archon')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/sunken_crypt_archon_idle_sheet.png',
+        attackSheet: 'assets/animations/units/sunken_crypt_archon_attack_sheet.png',
+        skillSheet: 'assets/animations/units/sunken_crypt_archon_skill_sheet.png',
+        isNativelyLeftFacing: true,
+      );
+    }
     if (key.contains('ash_colossus')) {
       return const _UnitAnimSet(
         idleSheet: 'assets/animations/units/ash_colossus_idle_sheet.png',
@@ -2631,7 +2647,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             child: _is2DGridView
                                 ? ValueListenableBuilder<int>(
                                     valueListenable: _visualFrameTick,
-                                    builder: (context, _, __) => RankAndRite2DBattlefield(
+                                    builder: (context, _, _) => RankAndRite2DBattlefield(
                                       engine: _engine,
                                     selectedUnitId: _selectedUnitId,
                                     selectedEnemyUnitId: _selectedEnemyUnitId,
@@ -2733,7 +2749,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                       return RepaintBoundary(
                                         child: ValueListenableBuilder<int>(
                                           valueListenable: _visualFrameTick,
-                                          builder: (context, _, __) {
+                                          builder: (context, _, _) {
                                             if (_activeVfx.isEmpty && _groundRipples.isEmpty && _activeFireBarrageMs == null) {
                                               return const SizedBox.shrink();
                                             }
@@ -4457,7 +4473,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                     cacheWidth: 384,
                                     fit: BoxFit.cover,
                                     alignment: Alignment.topCenter,
-                                    errorBuilder: (_, __, ___) => Icon(
+                                    errorBuilder: (_, _, _) => Icon(
                                       isAlly ? Icons.shield : Icons.security,
                                       size: 11,
                                       color: isAlly ? const Color(0xFF81C784) : const Color(0xFFFF8A80),
@@ -5090,7 +5106,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 child: IgnorePointer(
                   child: ValueListenableBuilder<int>(
                     valueListenable: _visualFrameTick,
-                    builder: (context, _, __) => CustomPaint(
+                    builder: (context, _, _) => CustomPaint(
                       painter: _AttackTrajectoryOverlayPainter(
                         trajectories: trajectories,
                         dashPhase: _dashPhase,
@@ -5108,7 +5124,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 child: IgnorePointer(
                   child: ValueListenableBuilder<int>(
                     valueListenable: _visualFrameTick,
-                    builder: (context, _, __) => CustomPaint(
+                    builder: (context, _, _) => CustomPaint(
                       painter: _GroundShockwaveRipplePainter(
                         ripples: _groundRipples,
                         currentTimestampMs: DateTime.now().millisecondsSinceEpoch,
@@ -5126,7 +5142,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 child: IgnorePointer(
                   child: ValueListenableBuilder<int>(
                     valueListenable: _visualFrameTick,
-                    builder: (context, _, __) => CustomPaint(
+                    builder: (context, _, _) => CustomPaint(
                       painter: _CombatVfxOverlayPainter(
                         effects: _activeVfx,
                         currentTimestampMs: DateTime.now().millisecondsSinceEpoch,
@@ -6246,7 +6262,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   cacheWidth: 384,
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
-                  errorBuilder: (_, __, ___) => Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     _isPlayerSkillBanner ? Icons.shield : Icons.security,
                     color: themeColor,
                     size: 16,
@@ -6409,7 +6425,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                               cacheWidth: 384,
                               fit: BoxFit.cover,
                               alignment: Alignment.topCenter,
-                              errorBuilder: (_, __, ___) => const Icon(
+                              errorBuilder: (_, _, _) => const Icon(
                                 Icons.person,
                                 color: Color(0xFFFFD54F),
                                 size: 64,
@@ -6587,7 +6603,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                       cacheWidth: 384,
                       fit: BoxFit.cover,
                       alignment: Alignment.topCenter,
-                      errorBuilder: (_, __, ___) => Icon(Icons.stars_rounded, color: accentColor, size: 28),
+                      errorBuilder: (_, _, _) => Icon(Icons.stars_rounded, color: accentColor, size: 28),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -7411,7 +7427,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                       cacheWidth: 384,
                                       fit: BoxFit.cover,
                                       alignment: Alignment.topCenter,
-                                      errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Colors.white54, size: 28),
+                                      errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Colors.white54, size: 28),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -7540,7 +7556,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               cacheWidth: 384,
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
-              errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Color(0xFF00E5FF), size: 20),
+              errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Color(0xFF00E5FF), size: 20),
             ),
           ),
           const SizedBox(width: 8),
@@ -8444,7 +8460,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             child: Image.asset(
                               'assets/animations/vfx/fire_shield_static.png',
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
                             ),
                           ),
                         ),
@@ -8495,7 +8511,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 child: IgnorePointer(
                   child: ValueListenableBuilder<int>(
                     valueListenable: _visualFrameTick,
-                    builder: (context, _, __) => CustomPaint(
+                    builder: (context, _, _) => CustomPaint(
                       painter: _UnitStatusAuraPainter(
                         timestampMs: DateTime.now().millisecondsSinceEpoch,
                         isStunned: unit.isStunned,
@@ -8522,7 +8538,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               child: RepaintBoundary(
                 child: ValueListenableBuilder<int>(
                   valueListenable: _visualFrameTick,
-                  builder: (context, _, __) {
+                  builder: (context, _, _) {
                     final activePops = _floatingPops.where((p) => p.unitId == unit.id && !p.isExpired).toList();
                     if (activePops.isEmpty && floatingPop == null) {
                       return const SizedBox.shrink();
@@ -9724,7 +9740,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
           _hoveredTileCol = null;
         });
       },
-      onDraggableCanceled: (_, __) {
+      onDraggableCanceled: (_, _) {
         if (!mounted) return;
         setState(() {
           _draggedUnitId = null;
@@ -10437,7 +10453,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                 height: isLandscapeMobile ? 18 : (isNarrow ? 22 : 28),
                                 cacheWidth: 384,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Color(0xFFFFD54F), size: 16),
+                                errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Color(0xFFFFD54F), size: 16),
                               ),
                             ),
                             const SizedBox(width: 5),
@@ -10691,7 +10707,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                             cacheWidth: 384,
                                             fit: BoxFit.cover,
                                             alignment: Alignment.topCenter,
-                                            errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 16, color: Colors.white70),
+                                            errorBuilder: (_, _, _) => const Icon(Icons.person, size: 16, color: Colors.white70),
                                           ),
                                         ),
                                         const SizedBox(width: 6),

@@ -760,7 +760,7 @@ class _CrucibleScreenState extends State<CrucibleScreen>
                         'assets/images/Spells/Support_spell_magic_circle.png',
                         width: 74,
                         height: 74,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ),
@@ -786,7 +786,7 @@ class _CrucibleScreenState extends State<CrucibleScreen>
                       child: Image.asset(
                         'assets/images/crucible_aperture.jpg',
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Icon(
+                        errorBuilder: (_, _, _) => Icon(
                           Icons.compare_arrows,
                           color: auraColor,
                           size: 26,
@@ -1195,7 +1195,7 @@ class _CrucibleScreenState extends State<CrucibleScreen>
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: filteredList.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             final unit = filteredList[index];
             final bool isSlottedA = _progenitorA?.id == unit.id;

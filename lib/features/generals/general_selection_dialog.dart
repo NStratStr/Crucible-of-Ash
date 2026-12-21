@@ -120,7 +120,7 @@ class _GeneralSelectionDialogState extends State<GeneralSelectionDialog> {
                                     width: 14,
                                     height: 14,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.military_tech, color: Color(0xFFFFD54F), size: 12),
+                                    errorBuilder: (_, _, _) => const Icon(Icons.military_tech, color: Color(0xFFFFD54F), size: 12),
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -160,7 +160,7 @@ class _GeneralSelectionDialogState extends State<GeneralSelectionDialog> {
             child: ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: GeneralProfile.allGenerals.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 14),
+              separatorBuilder: (_, _) => const SizedBox(height: 14),
               itemBuilder: (context, index) {
                 final gen = GeneralProfile.allGenerals[index];
                 final isSelected = gen.type == widget.currentGeneralType;

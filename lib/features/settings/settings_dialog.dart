@@ -60,7 +60,7 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
                           'assets/images/UI/Settings Shield Icon Transparent.png',
                           width: 26,
                           height: 26,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.settings, color: Color(0xFFD4AF37), size: 24),
+                          errorBuilder: (_, _, _) => const Icon(Icons.settings, color: Color(0xFFD4AF37), size: 24),
                         ),
                         const SizedBox(width: 10),
                         const Column(
@@ -380,7 +380,7 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
                 'assets/images/UI/Ruby Shield Icon transparent.png',
                 width: 54,
                 height: 54,
-                errorBuilder: (_, __, ___) => const Icon(Icons.shield, size: 48, color: Color(0xFFD4AF37)),
+                errorBuilder: (_, _, _) => const Icon(Icons.shield, size: 48, color: Color(0xFFD4AF37)),
               ),
               const SizedBox(height: 8),
               const Text(

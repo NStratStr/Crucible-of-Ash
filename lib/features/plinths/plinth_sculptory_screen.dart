@@ -365,7 +365,7 @@ class _PlinthSculptoryScreenState extends State<PlinthSculptoryScreen>
                               width: 90,
                               height: 90,
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 70, color: Colors.white70),
+                              errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: Colors.white70),
                             ),
                           ),
                         ],
@@ -506,7 +506,7 @@ class _PlinthSculptoryScreenState extends State<PlinthSculptoryScreen>
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: PlinthDefinition.allPlinths.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
               final item = PlinthDefinition.allPlinths[index];
               final bool isSelected = item.id == _selectedPlinthId;

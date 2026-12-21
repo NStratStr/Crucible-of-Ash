@@ -514,7 +514,7 @@ class _GrimoireManagerDialogState extends State<GrimoireManagerDialog> {
                 : ListView.separated(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     itemCount: deckCounts.keys.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
                     itemBuilder: (ctx, idx) {
                       final orderId = deckCounts.keys.elementAt(idx);
                       final count = deckCounts[orderId] ?? 0;
@@ -716,7 +716,7 @@ class _GrimoireManagerDialogState extends State<GrimoireManagerDialog> {
             child: ListView.separated(
               padding: const EdgeInsets.all(10),
               itemCount: availablePool.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (ctx, idx) {
                 final order = availablePool[idx];
                 final int inDeck = deckCounts[order.id] ?? 0;

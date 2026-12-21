@@ -288,10 +288,10 @@ class WargamingSpellCard extends StatelessWidget {
                 child: Image.asset(
                   'assets/images/Spells/wargaming_card_frame.png',
                   fit: BoxFit.fill,
-                  errorBuilder: (_, __, ___) => Image.asset(
+                  errorBuilder: (_, _, _) => Image.asset(
                     'assets/images/Spells/Spell frame template.jpg',
                     fit: BoxFit.fill,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
               ),
@@ -315,7 +315,7 @@ class WargamingSpellCard extends StatelessWidget {
                     child: Image.asset(
                       resolveSpellAsset(order),
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
+                      errorBuilder: (_, _, _) => Container(
                         color: const Color(0xFF1E1E28),
                         child: Center(
                           child: Icon(

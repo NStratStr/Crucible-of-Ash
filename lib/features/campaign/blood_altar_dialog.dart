@@ -74,7 +74,7 @@ class BloodAltarDialog extends StatelessWidget {
                   child: Image.asset(
                     'assets/images/blood_altar_sigil.jpg',
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.fireplace, color: Color(0xFFB3261E), size: 40),
+                    errorBuilder: (_, _, _) => const Icon(Icons.fireplace, color: Color(0xFFB3261E), size: 40),
                   ),
                 ),
               ),

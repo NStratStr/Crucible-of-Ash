@@ -726,7 +726,7 @@ class _EndgameGauntletDialogState extends State<EndgameGauntletDialog> {
               child: Image.asset(
                 'assets/images/flayed_butcher.jpg',
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1B1B22)),
+                errorBuilder: (_, _, _) => Container(color: const Color(0xFF1B1B22)),
               ),
             ),
             Positioned.fill(

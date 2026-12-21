@@ -217,7 +217,7 @@ class _PreBattleDeploymentDialogState extends State<PreBattleDeploymentDialog> {
                           )
                         : ListView.separated(
                             itemCount: filteredReserves.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            separatorBuilder: (_, _) => const SizedBox(height: 8),
                             itemBuilder: (ctx, idx) {
                               final candidate = filteredReserves[idx];
                               return ListTile(
@@ -233,7 +233,7 @@ class _PreBattleDeploymentDialogState extends State<PreBattleDeploymentDialog> {
                                     width: 40,
                                     height: 40,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Colors.white38),
+                                    errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Colors.white38),
                                   ),
                                 ),
                                 title: Row(
@@ -549,7 +549,7 @@ class _PreBattleDeploymentDialogState extends State<PreBattleDeploymentDialog> {
                               width: 44,
                               height: 44,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const Icon(Icons.shield, color: Colors.white38),
+                              errorBuilder: (_, _, _) => const Icon(Icons.shield, color: Colors.white38),
                             ),
                           ),
                           const SizedBox(width: 10),

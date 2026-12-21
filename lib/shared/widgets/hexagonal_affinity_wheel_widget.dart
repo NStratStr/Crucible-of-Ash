@@ -103,7 +103,7 @@ class HexagonalAffinityWheelWidget extends StatelessWidget {
               child: Image.asset(
                 'assets/images/crucible_aperture.jpg',
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   color: const Color(0xFF14141B),
                   child: const Icon(Icons.sync, color: Color(0xFFE5A93C), size: 22),
                 ),

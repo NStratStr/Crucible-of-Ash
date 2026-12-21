@@ -649,7 +649,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                 'assets/images/UI/Settings Shield Icon Transparent.png',
                 width: 18,
                 height: 18,
-                errorBuilder: (_, __, ___) => const Icon(Icons.settings, color: Color(0xFFFFD54F), size: 18),
+                errorBuilder: (_, _, _) => const Icon(Icons.settings, color: Color(0xFFFFD54F), size: 18),
               ),
               tooltip: 'Settings & Save Data',
               onPressed: widget.onOpenSettings,
@@ -689,7 +689,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                           theme.backgroundAsset,
                           cacheWidth: 768,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
                       ),
                     ),
@@ -814,7 +814,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
               'assets/images/realm_overworld_map.jpg',
               cacheWidth: 768,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0F0F16)),
+              errorBuilder: (_, _, _) => Container(color: const Color(0xFF0F0F16)),
             ),
           ),
         ),
@@ -1082,7 +1082,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                               bottom: MediaQuery.of(context).size.height < 520 ? 6 : 12,
                             ),
                             itemCount: stages.length,
-                            separatorBuilder: (_, __) => Center(
+                            separatorBuilder: (_, _) => Center(
                               child: Container(
                                 width: 24,
                                 height: 3,
@@ -1190,7 +1190,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                         stage.thumbnailAsset,
                         cacheWidth: 768,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1E1E28)),
+                        errorBuilder: (_, _, _) => Container(color: const Color(0xFF1E1E28)),
                       ),
                     ),
                     Container(
@@ -2048,7 +2048,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                             node.customThumbnailAsset!,
                             cacheWidth: 768,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Icon(
+                            errorBuilder: (_, _, _) => Icon(
                               icon,
                               size: 18,
                               color: canTap ? Colors.white : (node.isVisited ? const Color(0xFF81C784) : Colors.white30),
@@ -2248,7 +2248,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                                 _bossImageForChapter(widget.currentChapter),
                                 cacheWidth: 768,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1B1B22)),
+                                errorBuilder: (_, _, _) => Container(color: const Color(0xFF1B1B22)),
                               ),
                             ),
                             Positioned.fill(
@@ -2325,7 +2325,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                               node.customThumbnailAsset!,
                               cacheWidth: 768,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
                             ),
                             DecoratedBox(
                               decoration: BoxDecoration(

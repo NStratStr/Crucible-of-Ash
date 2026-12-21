@@ -467,7 +467,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
                     : Image.asset(
                         assetPath,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Colors.white38, size: 16),
+                        errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white38, size: 16),
                       ),
               ),
             ),
@@ -618,7 +618,7 @@ class _CrucibleRetinueSquadDialogState extends State<CrucibleRetinueSquadDialog>
                               preview.assetPath,
                               fit: BoxFit.cover,
                               alignment: Alignment.topCenter,
-                              errorBuilder: (_, __, ___) => const Icon(Icons.person, color: Colors.white24, size: 16),
+                              errorBuilder: (_, _, _) => const Icon(Icons.person, color: Colors.white24, size: 16),
                             ),
                           ),
                         ),
