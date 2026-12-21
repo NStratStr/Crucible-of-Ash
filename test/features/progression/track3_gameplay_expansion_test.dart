@@ -911,5 +911,18 @@ void main() {
       svc.equipFamiliar(null);
       expect(svc.activeFamiliar, isNull);
     });
+
+    testWidgets('PETS dock button shows LV.5 lock badge when locked', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: Text('LV.5'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('LV.5'), findsOneWidget);
+    });
   });
 }

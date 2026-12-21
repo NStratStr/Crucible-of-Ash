@@ -2970,7 +2970,13 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  bool get _isFamiliarsUnlocked =>
+      _crucibleSkillTreeState.sculptorLevel >= 5 ||
+      _completedLinearStages >= 5 ||
+      _maxUnlockedChapter > 1;
+
   void _openFamiliarMenagerieDialog() {
+    if (!_isFamiliarsUnlocked) return;
     FamiliarMenagerieDialog.show(
       context,
       familiarService: _familiarService,
@@ -2999,6 +3005,7 @@ class _AppShellState extends State<AppShell> {
       onOpenBounties: _openSanctuaryBounties,
       onOpenRefinery: _openRefineryDialog,
       onOpenFamiliars: _openFamiliarMenagerieDialog,
+      isFamiliarsUnlocked: _isFamiliarsUnlocked,
       claimableBountyCount: _claimableSanctuaryBountyCount,
       activeGeneral: _activeGeneralType,
       currentChapter: _currentChapter,

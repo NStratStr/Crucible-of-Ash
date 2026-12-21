@@ -43,6 +43,7 @@ class HomeScreen extends StatefulWidget {
   final int claimableBountyCount;
   final int unspentSkillPoints;
   final bool guideFirstSkillUpgrade;
+  final bool isFamiliarsUnlocked;
   final void Function({
     required String facilityId,
     required int newTier,
@@ -88,6 +89,7 @@ class HomeScreen extends StatefulWidget {
     this.claimableBountyCount = 0,
     this.unspentSkillPoints = 0,
     this.guideFirstSkillUpgrade = false,
+    this.isFamiliarsUnlocked = true,
     this.onUpgradeFacility,
     this.onCloudDataRestored,
     this.showCloseButton = true,
@@ -1074,9 +1076,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       if (widget.onOpenFamiliars != null)
                         _buildQuickActionBtn(
                           'PETS',
-                          Icons.pets,
-                          const Color(0xFFE040FB),
-                          widget.onOpenFamiliars!,
+                          widget.isFamiliarsUnlocked ? Icons.pets : Icons.lock_outline,
+                          widget.isFamiliarsUnlocked ? const Color(0xFFE040FB) : Colors.white38,
+                          widget.isFamiliarsUnlocked
+                              ? widget.onOpenFamiliars!
+                              : () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('🔒 Ashen Familiars unlock at Sculptor Level 5 (or Stage 1-5 clear)!'),
+                                      backgroundColor: Color(0xFF1F1612),
+                                    ),
+                                  );
+                                },
+                          badgeText: widget.isFamiliarsUnlocked ? null : 'LV.5',
+                          badgeColor: Colors.white38,
                         ),
                       ],
                     ),
