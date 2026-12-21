@@ -392,7 +392,9 @@ class RelicEntity {
   final String? equippedUnitId;
   final int upgradeLevel; // 0 to 10
   final RelicJewelType? socketedJewel;
+  final int jewelTier; // 1 to 3
   final RelicInscriptionType? inscription;
+  final int inscriptionTier; // 1 to 3
 
   const RelicEntity({
     required this.id,
@@ -410,13 +412,25 @@ class RelicEntity {
     this.equippedUnitId,
     this.upgradeLevel = 0,
     this.socketedJewel,
+    this.jewelTier = 1,
     this.inscription,
+    this.inscriptionTier = 1,
   });
+
+  static double tierMultiplier(int tier) =>
+      tier >= 3 ? 2.0 : (tier == 2 ? 1.5 : 1.0);
 
   List<RelicSubStat> get _allEffectiveSubStats => [
     ...subStats,
-    if (socketedJewel != null) ...socketedJewel!.bonusSubStats,
-    if (inscription != null) ...inscription!.bonusSubStats,
+    if (socketedJewel != null)
+      for (final s in socketedJewel!.bonusSubStats)
+        RelicSubStat(type: s.type, value: s.value * tierMultiplier(jewelTier)),
+    if (inscription != null)
+      for (final s in inscription!.bonusSubStats)
+        RelicSubStat(
+          type: s.type,
+          value: s.value * tierMultiplier(inscriptionTier),
+        ),
   ];
 
   String get displayName {
@@ -665,8 +679,10 @@ class RelicEntity {
     bool clearEquipped = false,
     int? upgradeLevel,
     RelicJewelType? socketedJewel,
+    int? jewelTier,
     bool clearJewel = false,
     RelicInscriptionType? inscription,
+    int? inscriptionTier,
     bool clearInscription = false,
   }) {
     return RelicEntity(
@@ -685,7 +701,9 @@ class RelicEntity {
       equippedUnitId: clearEquipped ? null : (equippedUnitId ?? this.equippedUnitId),
       upgradeLevel: upgradeLevel ?? this.upgradeLevel,
       socketedJewel: clearJewel ? null : (socketedJewel ?? this.socketedJewel),
+      jewelTier: clearJewel ? 1 : (jewelTier ?? this.jewelTier),
       inscription: clearInscription ? null : (inscription ?? this.inscription),
+      inscriptionTier: clearInscription ? 1 : (inscriptionTier ?? this.inscriptionTier),
     );
   }
 
@@ -949,7 +967,9 @@ class RelicEntity {
       'equippedUnitId': equippedUnitId,
       'upgradeLevel': upgradeLevel,
       if (socketedJewel != null) 'socketedJewel': socketedJewel!.name,
+      if (jewelTier > 1) 'jewelTier': jewelTier,
       if (inscription != null) 'inscription': inscription!.name,
+      if (inscriptionTier > 1) 'inscriptionTier': inscriptionTier,
     };
   }
 
@@ -986,9 +1006,11 @@ class RelicEntity {
       socketedJewel: jewelName == null
           ? null
           : RelicJewelType.values.where((j) => j.name == jewelName).firstOrNull,
+      jewelTier: ((json['jewelTier'] as num?)?.toInt() ?? 1).clamp(1, 3),
       inscription: inscName == null
           ? null
           : RelicInscriptionType.values.where((i) => i.name == inscName).firstOrNull,
+      inscriptionTier: ((json['inscriptionTier'] as num?)?.toInt() ?? 1).clamp(1, 3),
     );
   }
 }

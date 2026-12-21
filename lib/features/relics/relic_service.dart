@@ -159,7 +159,7 @@ class RelicService extends ChangeNotifier {
     return count;
   }
 
-  /// Sockets a Runic Jewel into [relicId] (replacing any previous jewel).
+  /// Sockets a Runic Jewel into [relicId] (replacing any previous jewel, resetting to Tier 1).
   RelicEntity socketJewel({
     required String relicId,
     required RelicJewelType jewel,
@@ -168,7 +168,23 @@ class RelicService extends ChangeNotifier {
     if (idx == -1) {
       throw ArgumentError('Relic $relicId not found.');
     }
-    final updated = _relics[idx].copyWith(socketedJewel: jewel);
+    final updated = _relics[idx].copyWith(socketedJewel: jewel, jewelTier: 1);
+    _relics[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Upgrades a socketed Runic Jewel on [relicId] from Tier 1 -> 2 -> 3.
+  RelicEntity upgradeJewelTier(String relicId) {
+    final int idx = _relics.indexWhere((r) => r.id == relicId);
+    if (idx == -1) {
+      throw ArgumentError('Relic $relicId not found.');
+    }
+    final current = _relics[idx];
+    if (current.socketedJewel == null || current.jewelTier >= 3) {
+      return current;
+    }
+    final updated = current.copyWith(jewelTier: current.jewelTier + 1);
     _relics[idx] = updated;
     notifyListeners();
     return updated;
@@ -183,10 +199,56 @@ class RelicService extends ChangeNotifier {
     if (idx == -1) {
       throw ArgumentError('Relic $relicId not found.');
     }
-    final updated = _relics[idx].copyWith(inscription: inscription);
+    final updated = _relics[idx].copyWith(inscription: inscription, inscriptionTier: 1);
     _relics[idx] = updated;
     notifyListeners();
     return updated;
+  }
+
+  /// Upgrades an etched Inscription on [relicId] from Tier 1 -> 2 -> 3.
+  RelicEntity upgradeInscriptionTier(String relicId) {
+    final int idx = _relics.indexWhere((r) => r.id == relicId);
+    if (idx == -1) {
+      throw ArgumentError('Relic $relicId not found.');
+    }
+    final current = _relics[idx];
+    if (current.inscription == null || current.inscriptionTier >= 3) {
+      return current;
+    }
+    final updated = current.copyWith(inscriptionTier: current.inscriptionTier + 1);
+    _relics[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  final Map<String, Map<int, List<String>>> _loadoutPresets = {};
+
+  bool hasLoadoutPreset(String unitId, int presetSlot) {
+    final ids = _loadoutPresets[unitId]?[presetSlot];
+    return ids != null && ids.isNotEmpty;
+  }
+
+  /// Saves the unit's currently equipped relic IDs into [presetSlot] (1 or 2).
+  int saveLoadoutPreset(String unitId, int presetSlot) {
+    final equippedIds = getRelicsForUnit(unitId).map((r) => r.id).toList();
+    _loadoutPresets.putIfAbsent(unitId, () => {})[presetSlot] = equippedIds;
+    notifyListeners();
+    return equippedIds.length;
+  }
+
+  /// Applies a previously saved [presetSlot] loadout onto [unitId].
+  int applyLoadoutPreset(String unitId, int presetSlot) {
+    final savedIds = _loadoutPresets[unitId]?[presetSlot];
+    if (savedIds == null || savedIds.isEmpty) return 0;
+    unequipAllForUnit(unitId);
+    int applied = 0;
+    for (final id in savedIds) {
+      if (_relics.any((r) => r.id == id)) {
+        equipRelic(relicId: id, unitId: unitId);
+        applied++;
+      }
+    }
+    return applied;
   }
 
   /// Previews Gold & Cursed Ore gained by salvaging a single relic.

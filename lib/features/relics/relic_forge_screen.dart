@@ -629,18 +629,107 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFFF8A80),
-                      side: BorderSide(color: const Color(0xFFEF5350).withValues(alpha: 0.75), width: 1.0),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      minimumSize: const Size(0, 28),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFFF8A80),
+                        side: BorderSide(color: const Color(0xFFEF5350).withValues(alpha: 0.75), width: 1.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  const Text(
+                    'LOADOUTS:',
+                    style: TextStyle(color: Color(0xFFD4AF37), fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.7),
+                  ),
+                  const SizedBox(width: 8),
+                  for (final presetSlot in [1, 2]) ...[
+                    Expanded(
+                      child: Container(
+                        margin: EdgeInsets.only(right: presetSlot == 1 ? 6 : 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF1D1B29), Color(0xFF13121B)],
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: widget.relicService.hasLoadoutPreset(selectedUnit.id, presetSlot)
+                                ? const Color(0xFFD4AF37).withValues(alpha: 0.55)
+                                : const Color(0xFF2B2B38),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  final applied = widget.relicService.applyLoadoutPreset(selectedUnit.id, presetSlot);
+                                  if (applied > 0) {
+                                    GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.5);
+                                  }
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        applied > 0
+                                            ? 'Applied Loadout Preset $presetSlot ($applied relics equipped).'
+                                            : 'Preset $presetSlot is empty—tap Save icon to store current gear.',
+                                      ),
+                                      backgroundColor: const Color(0xFF1B1927),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  widget.relicService.hasLoadoutPreset(selectedUnit.id, presetSlot)
+                                      ? 'EQUIP PRESET $presetSlot'
+                                      : 'PRESET $presetSlot (EMPTY)',
+                                  style: TextStyle(
+                                    color: widget.relicService.hasLoadoutPreset(selectedUnit.id, presetSlot)
+                                        ? const Color(0xFFFFD54F)
+                                        : Colors.white54,
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () {
+                                final saved = widget.relicService.saveLoadoutPreset(selectedUnit.id, presetSlot);
+                                GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.45);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Saved $saved equipped relic(s) to Preset $presetSlot!'),
+                                    backgroundColor: const Color(0xFF1B5E20),
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              child: const Padding(
+                                padding: EdgeInsets.all(2),
+                                child: Icon(Icons.save_outlined, size: 13, color: Color(0xFF80CBC4)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
 
           const SizedBox(height: 6),
 
@@ -1306,8 +1395,23 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF181820),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            setColor.withValues(alpha: 0.11),
+            const Color(0xFF14131C),
+          ],
+        ),
         borderRadius: BorderRadius.circular(8),
+        boxShadow: completesOrActive
+            ? [
+                BoxShadow(
+                  color: setColor.withValues(alpha: 0.14),
+                  blurRadius: 8,
+                ),
+              ]
+            : null,
         border: Border.all(color: relic.rarityColor.withValues(alpha: 0.65)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1755,9 +1859,19 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFF181822),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF211C2C), Color(0xFF14121B)],
+            ),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFE5A93C).withValues(alpha: 0.45)),
+            border: Border.all(color: const Color(0xFFE5A93C).withValues(alpha: 0.50)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFE5A93C).withValues(alpha: 0.10),
+                blurRadius: 10,
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -2033,7 +2147,11 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF181822),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [setColor.withValues(alpha: 0.14), const Color(0xFF14131C)],
+            ),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: setColor.withValues(alpha: 0.7)),
           ),
@@ -2056,7 +2174,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                       children: [
                         Text(
                           targetRelic.socketedJewel != null
-                              ? '💎 Jewel: ${targetRelic.socketedJewel!.displayName}'
+                              ? '💎 Jewel T${targetRelic.jewelTier}/3: ${targetRelic.socketedJewel!.displayName}'
                               : '💎 Jewel: Empty Socket',
                           style: TextStyle(
                             color: targetRelic.socketedJewel?.color ?? Colors.white38,
@@ -2066,7 +2184,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                         ),
                         Text(
                           targetRelic.inscription != null
-                              ? '✦ Enchant: ${targetRelic.inscription!.displayName}'
+                              ? '✦ Enchant T${targetRelic.inscriptionTier}/3: ${targetRelic.inscription!.displayName}'
                               : '✦ Enchant: None Etched',
                           style: TextStyle(
                             color: targetRelic.inscription?.color ?? Colors.white38,
@@ -2076,6 +2194,90 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                         ),
                       ],
                     ),
+                    if (targetRelic.socketedJewel != null && targetRelic.jewelTier < 3 ||
+                        targetRelic.inscription != null && targetRelic.inscriptionTier < 3) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (targetRelic.socketedJewel != null && targetRelic.jewelTier < 3)
+                            Builder(builder: (bCtx) {
+                              final int gCost = targetRelic.jewelTier == 1 ? 150 : 240;
+                              final int oCost = targetRelic.jewelTier == 1 ? 25 : 40;
+                              return OutlinedButton.icon(
+                                onPressed: () {
+                                  if (widget.totalIchor < gCost || widget.cursedOre < oCost) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Requires $gCost Gold & $oCost Cursed Ore to upgrade Jewel to Tier ${targetRelic.jewelTier + 1}.'),
+                                        backgroundColor: const Color(0xFFB3261E),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  widget.onIchorChanged?.call(widget.totalIchor - gCost);
+                                  widget.onOreChanged?.call(widget.cursedOre - oCost);
+                                  final upgraded = widget.relicService.upgradeJewelTier(targetRelic.id);
+                                  GlobalAudioService().playSfx('sfx_spell.wav', volumeMultiplier: 0.65);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Upgraded ${upgraded.socketedJewel!.displayName} to Tier ${upgraded.jewelTier}/3!'),
+                                      backgroundColor: const Color(0xFF1B5E20),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.upgrade, size: 12),
+                                label: Text('JEWEL T${targetRelic.jewelTier}->T${targetRelic.jewelTier + 1} (${gCost}G/${oCost}O)', style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900)),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: targetRelic.socketedJewel!.color,
+                                  side: BorderSide(color: targetRelic.socketedJewel!.color.withValues(alpha: 0.7)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  minimumSize: const Size(0, 24),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              );
+                            }),
+                          if (targetRelic.inscription != null && targetRelic.inscriptionTier < 3)
+                            Builder(builder: (bCtx) {
+                              final int gCost = targetRelic.inscriptionTier == 1 ? 180 : 280;
+                              final int oCost = targetRelic.inscriptionTier == 1 ? 30 : 50;
+                              return OutlinedButton.icon(
+                                onPressed: () {
+                                  if (widget.totalIchor < gCost || widget.cursedOre < oCost) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Requires $gCost Gold & $oCost Cursed Ore to upgrade Enchant to Tier ${targetRelic.inscriptionTier + 1}.'),
+                                        backgroundColor: const Color(0xFFB3261E),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  widget.onIchorChanged?.call(widget.totalIchor - gCost);
+                                  widget.onOreChanged?.call(widget.cursedOre - oCost);
+                                  final upgraded = widget.relicService.upgradeInscriptionTier(targetRelic.id);
+                                  GlobalAudioService().playSfx('sfx_forge.wav', volumeMultiplier: 0.65);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Upgraded ${upgraded.inscription!.displayName} to Tier ${upgraded.inscriptionTier}/3!'),
+                                      backgroundColor: const Color(0xFF4A148C),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.upgrade, size: 12),
+                                label: Text('ENCHANT T${targetRelic.inscriptionTier}->T${targetRelic.inscriptionTier + 1} (${gCost}G/${oCost}O)', style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900)),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: targetRelic.inscription!.color,
+                                  side: BorderSide(color: targetRelic.inscription!.color.withValues(alpha: 0.7)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  minimumSize: const Size(0, 24),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              );
+                            }),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

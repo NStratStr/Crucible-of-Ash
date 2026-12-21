@@ -820,5 +820,59 @@ void main() {
       expect(party[1].id, equals('coop_frnd01'));
       expect(party[2].id, equals('coop_frnd02'));
     });
+
+    test('Tiered Jewel/Enchant upgrades (T1->T3) and 5-slot Loadout Presets work accurately', () {
+      final svc = RelicService(
+        initialRelics: [
+          RelicEntity(
+            id: 'r_p1',
+            name: 'Cinder Blade',
+            slot: RelicSlot.weapon,
+            rarity: RelicRarity.rare,
+            setType: RelicSetType.cinderforged,
+            bonusAttack: 30,
+            equippedUnitId: 'u1',
+            description: 'P1.',
+          ),
+          RelicEntity(
+            id: 'r_p2',
+            name: 'Ironclad Blade',
+            slot: RelicSlot.weapon,
+            rarity: RelicRarity.rare,
+            setType: RelicSetType.ironclad,
+            bonusAttack: 20,
+            description: 'P2.',
+          ),
+        ],
+      );
+
+      // Save Preset 1 with r_p1
+      expect(svc.saveLoadoutPreset('u1', 1), equals(1));
+      // Swap to r_p2 and save Preset 2
+      svc.equipRelic(relicId: 'r_p2', unitId: 'u1');
+      expect(svc.saveLoadoutPreset('u1', 2), equals(1));
+      expect(svc.getRelicsForUnit('u1').single.id, equals('r_p2'));
+
+      // Apply Preset 1 -> switches back to r_p1
+      expect(svc.applyLoadoutPreset('u1', 1), equals(1));
+      expect(svc.getRelicsForUnit('u1').single.id, equals('r_p1'));
+
+      // Socket Ember Ruby (T1: +15 ATK) -> upgrade to T2 (1.5x = +22.5) -> T3 (2.0x = +30)
+      svc.socketJewel(relicId: 'r_p1', jewel: RelicJewelType.emberRuby);
+      final t1Atk = svc.allRelics.first.totalAttack;
+      svc.upgradeJewelTier('r_p1');
+      expect(svc.allRelics.first.jewelTier, equals(2));
+      expect(svc.allRelics.first.totalAttack, greaterThan(t1Atk));
+      svc.upgradeJewelTier('r_p1');
+      expect(svc.allRelics.first.jewelTier, equals(3));
+      expect(svc.allRelics.first.totalAttack, equals(30 + (t1Atk - 30) * 2));
+
+      // JSON round-trip preserves jewelTier & inscriptionTier
+      svc.etchInscription(relicId: 'r_p1', inscription: RelicInscriptionType.ashenEdge);
+      svc.upgradeInscriptionTier('r_p1');
+      final decoded = RelicEntity.fromJson(svc.allRelics.first.toJson());
+      expect(decoded.jewelTier, equals(3));
+      expect(decoded.inscriptionTier, equals(2));
+    });
   });
 }
