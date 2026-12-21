@@ -56,7 +56,8 @@ class _FamiliarMenagerieDialogState extends State<FamiliarMenagerieDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final canAfford = _gold >= FamiliarService.summonGoldCost;
+    final cores = widget.familiarService.familiarCores;
+    final canAfford = _gold >= FamiliarService.summonGoldCost && cores >= 1;
     final active = widget.familiarService.activeFamiliar;
 
     return Dialog(
@@ -91,8 +92,8 @@ class _FamiliarMenagerieDialogState extends State<FamiliarMenagerieDialog> {
                         style: TextStyle(color: Color(0xFFE040FB), fontSize: 13.5, fontWeight: FontWeight.w900, letterSpacing: 1.0),
                       ),
                       Text(
-                        'Summon combat Familiars & duplicate Rank-Ups (R1–R5) • Gold: $_gold',
-                        style: const TextStyle(color: Colors.white60, fontSize: 10),
+                        'Cores: $cores • Gold: $_gold (Earn Cores in Ashen Tower / Delve F2+)',
+                        style: const TextStyle(color: Colors.white60, fontSize: 9.5),
                       ),
                     ],
                   ),
@@ -191,7 +192,7 @@ class _FamiliarMenagerieDialogState extends State<FamiliarMenagerieDialog> {
                   : () {
                       setState(() => _gold -= FamiliarService.summonGoldCost);
                       widget.onGoldChanged(_gold);
-                      final res = widget.familiarService.summonRandomFamiliar();
+                      final res = widget.familiarService.summonRandomFamiliar(consumeCore: true);
                       GlobalAudioService().playSfx('sfx_summon.wav', volumeMultiplier: 0.65);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -211,8 +212,8 @@ class _FamiliarMenagerieDialogState extends State<FamiliarMenagerieDialog> {
               ),
               icon: const Icon(Icons.auto_awesome, size: 18),
               label: Text(
-                'SUMMON FAMILIAR (${FamiliarService.summonGoldCost} GOLD)',
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+                'SUMMON FAMILIAR (1 CORE • ${FamiliarService.summonGoldCost} GOLD)',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11),
               ),
             ),
           ],

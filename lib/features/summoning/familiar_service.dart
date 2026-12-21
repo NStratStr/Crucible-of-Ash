@@ -96,9 +96,11 @@ class FamiliarService extends ChangeNotifier {
 
   final Map<AshenFamiliarType, int> _ownedRanks = {};
   AshenFamiliarType? _activeFamiliar;
+  int _familiarCores = 0;
 
   Map<AshenFamiliarType, int> get ownedRanks => Map.unmodifiable(_ownedRanks);
   AshenFamiliarType? get activeFamiliar => _activeFamiliar;
+  int get familiarCores => _familiarCores;
 
   int rankOf(AshenFamiliarType type) => _ownedRanks[type] ?? 0;
 
@@ -127,6 +129,7 @@ class FamiliarService extends ChangeNotifier {
           : AshenFamiliarType.values
               .where((e) => e.name == activeName)
               .firstOrNull;
+      _familiarCores = (map['cores'] as num?)?.toInt() ?? 0;
       notifyListeners();
     } catch (_) {}
   }
@@ -139,15 +142,30 @@ class FamiliarService extends ChangeNotifier {
         jsonEncode({
           'ranks': _ownedRanks.map((k, v) => MapEntry(k.name, v)),
           'active': _activeFamiliar?.name,
+          'cores': _familiarCores,
         }),
       );
     } catch (_) {}
   }
 
+  void addFamiliarCores(int amount) {
+    if (amount <= 0) return;
+    _familiarCores += amount;
+    _save();
+    notifyListeners();
+  }
+
   /// Summons a random Familiar; duplicates automatically rank up (1 -> 5).
   ({AshenFamiliarType familiar, int newRank, bool isNew}) summonRandomFamiliar({
     Random? rng,
+    bool consumeCore = false,
   }) {
+    if (consumeCore) {
+      if (_familiarCores <= 0) {
+        throw StateError('Requires 1 Familiar Core from Ashen Tower / Delve Bosses.');
+      }
+      _familiarCores--;
+    }
     final random = rng ?? Random();
     final roll = random.nextInt(100);
     final AshenFamiliarType picked;

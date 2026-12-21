@@ -2630,6 +2630,10 @@ class _AppShellState extends State<AppShell> {
                 _quicksilver += addQuick;
                 _plinthService.addShards(plinthShards);
               });
+              if (_delveService.bestFloorCleared >= 2 || sigils > 0) {
+                final int earnedCores = _delveService.bestFloorCleared >= 5 ? 2 : 1;
+                _familiarService.addFamiliarCores(earnedCores);
+              }
               _saveCurrentState();
               if (addSlag + addSolar + addQuick > 0) {
                 ScaffoldMessenger.of(context).showSnackBar(

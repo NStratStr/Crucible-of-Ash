@@ -898,15 +898,22 @@ void main() {
 
     test('FamiliarService summons Familiars, ranks up duplicates, and equips active pet', () {
       final svc = FamiliarService();
-      final r1 = svc.summonRandomFamiliar(rng: Random(1));
+      expect(
+        () => svc.summonRandomFamiliar(consumeCore: true),
+        throwsStateError,
+      );
+      svc.addFamiliarCores(2);
+      final r1 = svc.summonRandomFamiliar(rng: Random(1), consumeCore: true);
       expect(r1.isNew, isTrue);
       expect(r1.newRank, equals(1));
+      expect(svc.familiarCores, equals(1));
       expect(svc.activeFamiliar, equals(r1.familiar));
 
-      final r2 = svc.summonRandomFamiliar(rng: Random(1));
+      final r2 = svc.summonRandomFamiliar(rng: Random(1), consumeCore: true);
       expect(r2.familiar, equals(r1.familiar));
       expect(r2.isNew, isFalse);
       expect(r2.newRank, equals(2));
+      expect(svc.familiarCores, equals(0));
 
       svc.equipFamiliar(null);
       expect(svc.activeFamiliar, isNull);
