@@ -24,11 +24,15 @@ class ArenaChallengerTeam {
 
 class CrucibleArenaDialog extends StatelessWidget {
   final int sculptorLevel;
+  final int pvpWins;
+  final int pvpLosses;
   final void Function(ArenaChallengerTeam challenger) onChallenge;
 
   const CrucibleArenaDialog({
     super.key,
     required this.sculptorLevel,
+    this.pvpWins = 0,
+    this.pvpLosses = 0,
     required this.onChallenge,
   });
 
@@ -138,15 +142,26 @@ class CrucibleArenaDialog extends StatelessWidget {
   static Future<void> show(
     BuildContext context, {
     required int sculptorLevel,
+    int pvpWins = 0,
+    int pvpLosses = 0,
     required void Function(ArenaChallengerTeam challenger) onChallenge,
   }) {
     return showDialog(
       context: context,
       builder: (ctx) => CrucibleArenaDialog(
         sculptorLevel: sculptorLevel,
+        pvpWins: pvpWins,
+        pvpLosses: pvpLosses,
         onChallenge: onChallenge,
       ),
     );
+  }
+
+  String get _rankTitle {
+    if (pvpWins >= 10) return 'ASHEN CHAMPION';
+    if (pvpWins >= 5) return 'WARLORD';
+    if (pvpWins >= 2) return 'GLADIATOR';
+    return 'INITIATE';
   }
 
   @override
@@ -188,6 +203,18 @@ class CrucibleArenaDialog extends StatelessWidget {
                         style: TextStyle(color: Colors.white60, fontSize: 10),
                       ),
                     ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF281820),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFFFD54F).withValues(alpha: 0.45)),
+                  ),
+                  child: Text(
+                    '$_rankTitle • ${pvpWins}W-${pvpLosses}L',
+                    style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 9.5, fontWeight: FontWeight.w800),
                   ),
                 ),
                 IconButton(
