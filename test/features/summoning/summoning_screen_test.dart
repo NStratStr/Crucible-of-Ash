@@ -211,5 +211,32 @@ void main() {
       // Verify Summoning screen modal opened
       expect(find.text('THE HOSPICE INTAKE GATES'), findsOneWidget);
     });
+
+    testWidgets('First tutorial summon is free even with 0 Gold and 1 Sigil', (WidgetTester tester) async {
+      SummonResult? recordedResult;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SummoningScreen(
+            totalIchor: 150,
+            bloodlineSigils: 1,
+            isFirstSummon: true,
+            onSummonExecuted: (res) => recordedResult = res,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('FREE FIRST SUMMON'), findsOneWidget);
+      await tester.tap(find.text('FREE FIRST SUMMON'));
+      await tester.pumpAndSettle();
+
+      expect(recordedResult, isNotNull);
+      expect(recordedResult!.summonedUnits.length, 1);
+      expect(recordedResult!.ichorSpent, 0);
+      expect(recordedResult!.sigilsSpent, 0);
+      expect(find.text('FREE FIRST SUMMON'), findsNothing);
+      expect(find.text('SUMMON 1x'), findsOneWidget);
+    });
   });
 }

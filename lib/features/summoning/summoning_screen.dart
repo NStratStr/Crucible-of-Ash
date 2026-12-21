@@ -70,19 +70,22 @@ class _SummoningScreenState extends State<SummoningScreen> {
     _currentIchor = widget.totalIchor;
     _currentSigils = widget.bloodlineSigils;
     _currentReserveCount = widget.currentReserveCount;
-    if (widget.isFirstSummon || (_currentSigils >= 1 && _currentIchor < 250)) {
+    if (widget.isFirstSummon || (_currentSigils >= 2 && _currentIchor < 400)) {
       _selectedBannerType = SummonBannerType.consecratedSigil;
     }
   }
+
+  bool get _isFreeFirstPull => widget.isFirstSummon && !_hasUsedGuaranteedStarter;
 
   String _roman(int tier) => const ['I', 'II', 'III', 'IV'][(tier - 1).clamp(0, 3)];
 
   @override
   Widget build(BuildContext context) {
     final banner = SummoningService.banners[_selectedBannerType]!;
-    final bool canAffordSingle = banner.usesSigils
-        ? _currentSigils >= banner.singleCost
-        : _currentIchor >= banner.singleCost;
+    final bool canAffordSingle = _isFreeFirstPull ||
+        (banner.usesSigils
+            ? _currentSigils >= banner.singleCost
+            : _currentIchor >= banner.singleCost);
     final bool canAffordMulti = banner.usesSigils
         ? _currentSigils >= banner.multiCost
         : _currentIchor >= banner.multiCost;
@@ -550,9 +553,9 @@ class _SummoningScreenState extends State<SummoningScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'SUMMON 1x',
-                    style: TextStyle(
+                  Text(
+                    _isFreeFirstPull ? 'FREE FIRST SUMMON' : 'SUMMON 1x',
+                    style: const TextStyle(
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1.1,
                       fontSize: 12,
@@ -565,7 +568,9 @@ class _SummoningScreenState extends State<SummoningScreen> {
                       Icon(currencyIcon, color: canAfford1x ? currencyColor : Colors.white30, size: 12),
                       const SizedBox(width: 4),
                       Text(
-                        '${banner.singleCost} ${banner.currencyName}',
+                        _isFreeFirstPull
+                            ? '0 ${banner.currencyName} (1ST PULL FREE)'
+                            : '${banner.singleCost} ${banner.currencyName}',
                         style: TextStyle(
                           color: canAfford1x ? currencyColor : Colors.white30,
                           fontFamily: 'monospace',

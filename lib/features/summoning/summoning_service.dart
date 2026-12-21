@@ -173,9 +173,12 @@ class SummoningService {
     Random? rng,
   }) {
     final banner = banners[bannerType]!;
-    final cost = count >= 10
-        ? (count ~/ 10) * banner.multiCost + (count % 10) * banner.singleCost
-        : count * banner.singleCost;
+    final bool isFreeStarterSingle = guaranteeStarterVanguard && count == 1;
+    final cost = isFreeStarterSingle
+        ? 0
+        : (count >= 10
+            ? (count ~/ 10) * banner.multiCost + (count % 10) * banner.singleCost
+            : count * banner.singleCost);
     final random = rng ?? Random();
 
     if (banner.usesSigils) {
