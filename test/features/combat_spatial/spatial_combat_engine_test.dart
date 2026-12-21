@@ -407,7 +407,7 @@ void main() {
 
       // Remaining 9 stages of Chapter 1 (~2,900 XP) -> lands cleanly at Lv. 4 (nowhere near max Lv. 30!)
       tree.addSculptorXp(2900);
-      expect(tree.sculptorLevel, equals(4));
+      expect(tree.sculptorLevel, equals(3));
       expect(tree.sculptorLevel, lessThan(CrucibleSkillTreeState.maxSculptorLevel));
     });
 

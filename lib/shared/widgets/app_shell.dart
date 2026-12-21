@@ -1277,7 +1277,7 @@ class _AppShellState extends State<AppShell> {
       _crucibleSkillTreeState.addSculptorXp(sculptorXpGain);
       _syncSculptorLevelFromBrigade();
       final int sculptorLevelsGained = _crucibleSkillTreeState.sculptorLevel - preXpSculptorLevel;
-      final int bossMilestoneSp = (!isDelveBattle && isBossNode && isFirstClear) ? 1 : 0;
+      final int bossMilestoneSp = 0;
       if (bossMilestoneSp > 0) {
         _crucibleSkillTreeState.availableSkillPoints += bossMilestoneSp;
       }

@@ -220,7 +220,7 @@ class CrucibleSkillTreeState {
   int get xpToNextLevel {
     if (sculptorLevel >= maxSculptorLevel) return 0;
     if (sculptorLevel <= 1) return 250;
-    return (250 * pow(sculptorLevel, 1.78)).round();
+    return (420 * pow(sculptorLevel, 1.95)).round();
   }
 
   double get sculptorHpMultiplier => 1.0 + (sculptorLevel - 1) * 0.06;
