@@ -420,6 +420,33 @@ class RelicEntity {
   static double tierMultiplier(int tier) =>
       tier >= 3 ? 2.0 : (tier == 2 ? 1.5 : 1.0);
 
+  /// Forged gear tier unlocked by Sculptor level:
+  /// Lv.1–19 = Tier 1, Lv.20–29 = Tier 2, Lv.30–39 = Tier 3, Lv.40–49 = Tier 4, Lv.50 = Tier 5.
+  static int forgeTierForLevel(int sculptorLevel) {
+    if (sculptorLevel >= 50) return 5;
+    if (sculptorLevel >= 40) return 4;
+    if (sculptorLevel >= 30) return 3;
+    if (sculptorLevel >= 20) return 2;
+    return 1;
+  }
+
+  /// Stat scaling multiplier for forged gear tiers (early is solid, endgame scales strongly).
+  static double forgeTierStatMultiplier(int forgeTier) {
+    switch (forgeTier) {
+      case 5:
+        return 2.85;
+      case 4:
+        return 2.25;
+      case 3:
+        return 1.75;
+      case 2:
+        return 1.35;
+      case 1:
+      default:
+        return 1.0;
+    }
+  }
+
   List<RelicSubStat> get _allEffectiveSubStats => [
     ...subStats,
     if (socketedJewel != null)
