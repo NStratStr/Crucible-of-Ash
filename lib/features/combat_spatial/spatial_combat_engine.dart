@@ -8,6 +8,7 @@ import '../../core/combat_math.dart';
 import '../relics/relic_service.dart';
 import '../generals/general_command_service.dart';
 import '../plinths/plinth_service.dart';
+import '../summoning/familiar_service.dart';
 
 /// GDD Sec 7.1: Operational Dynamics & The Ashen Reckoning Pacing Phases
 enum EncounterPhase {
@@ -37,6 +38,17 @@ class SpatialCombatEngine extends ChangeNotifier {
   // Active Commander & Grimoire Service
   GeneralCommandService? commandService;
   PlinthService? plinthService;
+  AshenFamiliarType? activeFamiliar;
+  int familiarRank = 1;
+  int _familiarActionCounter = 0;
+
+  void setActiveFamiliar(AshenFamiliarType? familiar, {int rank = 1}) {
+    activeFamiliar = familiar;
+    familiarRank = rank.clamp(1, 5);
+  }
+
+  void triggerFamiliarSkillForTesting(CombatUnitState actingAlly) =>
+      _triggerFamiliarSkill(actingAlly);
 
   // Commander Focus Economy (Rank & Rite Spec Sec 6: Sculptor Tray / Shared Team Vitae pool max 7)
   int focus = 3;
@@ -2786,7 +2798,62 @@ class SpatialCombatEngine extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _triggerFamiliarSkill(CombatUnitState actingAlly) {
+    final fam = activeFamiliar;
+    if (fam == null) return;
+    final double scale = 1.0 + (familiarRank - 1) * 0.25;
+    final livingEnemies = enemyUnits.where((u) => u.isAlive).toList();
+    final livingAllies = playerUnits.where((u) => u.isAlive).toList();
+    if (livingEnemies.isEmpty || livingAllies.isEmpty) return;
+
+    final sculptor = playerUnits.where((u) => u.isAshSculptor).firstOrNull ?? livingAllies.first;
+    final target = livingEnemies.first;
+
+    switch (fam) {
+      case AshenFamiliarType.cinderHound:
+        final dmg = applyDamageToTarget(target, (actingAlly.effectiveAttack * 0.85 * scale).round(), attacker: sculptor, isPhysical: false);
+        target.burnDuration = max(target.burnDuration, 90);
+        addLog('FAMILIAR (Cinder Hound): Ember Pounce scorches ${target.name} for $dmg DMG + Burn!');
+        break;
+      case AshenFamiliarType.boneRaven:
+        final dmg = applyDamageToTarget(target, (actingAlly.effectiveAttack * 0.75 * scale).round(), attacker: sculptor, isPhysical: true);
+        target.armor = max(0, target.armor - (20 * scale).round());
+        sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 8);
+        addLog('FAMILIAR (Bone Raven): Gale Peck strikes ${target.name} for $dmg DMG (-20 Armor, +8 Cinders)!');
+        break;
+      case AshenFamiliarType.mireToad:
+        final dmg = applyDamageToTarget(target, (actingAlly.effectiveAttack * 0.70 * scale).round(), attacker: sculptor, isPhysical: false);
+        target.poisonStacks += 3;
+        addLog('FAMILIAR (Mire Toad): Venom Spit hits ${target.name} for $dmg DMG (+3 Poison)!');
+        break;
+      case AshenFamiliarType.sanctuaryOwl:
+        livingAllies.sort((a, b) => (a.hp / a.maxHp).compareTo(b.hp / b.maxHp));
+        final lowest = livingAllies.first;
+        final heal = (120 * scale).round();
+        final shield = (35 * scale).round();
+        lowest.hp = min(lowest.maxHp, lowest.hp + heal);
+        lowest.aegisShield += shield;
+        addLog('FAMILIAR (Sanctuary Owl): Ward Chirp mends ${lowest.name} (+$heal HP, +$shield Aegis)!');
+        break;
+      case AshenFamiliarType.abyssalDrake:
+        int totalDmg = 0;
+        for (final e in livingEnemies) {
+          totalDmg += applyDamageToTarget(e, (actingAlly.effectiveAttack * 0.95 * scale).round(), attacker: sculptor, isPhysical: false);
+        }
+        sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 6);
+        addLog('FAMILIAR (Abyssal Drake): Ashen Breath engulfs all foes for $totalDmg DMG (+6 Cinders)!');
+        break;
+    }
+  }
+
   void _executeUnitTurn(CombatUnitState unit, {CombatUnitState? explicitTarget, String actionType = 'auto'}) {
+    if (unit.isPlayer && activeFamiliar != null) {
+      _familiarActionCounter++;
+      if (_familiarActionCounter >= 4) {
+        _familiarActionCounter = 0;
+        _triggerFamiliarSkill(unit);
+      }
+    }
     // --- Ash Sculptor Commander Action System ---
     if (unit.isAshSculptor || unit.id == 'ash_sculptor') {
       _executeAshSculptorTurn(unit, explicitTarget: explicitTarget, actionType: actionType);

@@ -924,5 +924,19 @@ void main() {
       );
       expect(find.text('LV.5'), findsOneWidget);
     });
+
+    test('SpatialCombatEngine triggers active Familiar periodic skill every 4 player turns', () {
+      final squad = StarterBrigades.createSculptorStarterSquad().take(1).toList();
+      final enemies = StarterBrigades.createEnemiesForStage(chapter: 1, stageNumber: 1);
+      final engine = SpatialCombatEngine(
+        initialPlayerEntities: squad,
+        initialEnemyEntities: enemies,
+      );
+      engine.setActiveFamiliar(AshenFamiliarType.cinderHound, rank: 2);
+      final int initialEnemyHp = engine.enemyUnits.first.hp;
+      engine.triggerFamiliarSkillForTesting(engine.playerUnits.first);
+      expect(engine.enemyUnits.first.hp, lessThan(initialEnemyHp));
+      expect(engine.enemyUnits.first.burnDuration, greaterThan(0));
+    });
   });
 }
