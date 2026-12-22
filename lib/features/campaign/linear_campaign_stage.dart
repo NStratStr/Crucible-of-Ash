@@ -74,6 +74,7 @@ class LinearCampaignStage {
       type: CampaignNodeType.skirmish,
       rewardIchor: 60,
       rewardOre: 10,
+      rewardSigils: 1,
       enemyAffinities: [Archetype.juggernaut, Archetype.skirmisher, Archetype.marksman],
       hazard: CampaignHazardType.ashenEmberStorm,
       backgroundAsset: 'assets/images/ashen_trail_desolation.jpg',
