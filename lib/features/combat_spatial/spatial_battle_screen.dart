@@ -740,7 +740,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   }
 
   _UnitAnimSet? _resolveUnitAnimSet(CombatUnitState unit) {
-    if (unit.isAshSculptor || unit.id == 'ash_sculptor') return null;
+    if (unit.id == 'ash_sculptor') return null;
     final key = '${unit.id.toLowerCase()}_${unit.templateId.toLowerCase()}_${unit.assetPath.toLowerCase()}';
     if (key.contains('forge_berserker') || key.contains('conclave_berserker')) {
       return const _UnitAnimSet(

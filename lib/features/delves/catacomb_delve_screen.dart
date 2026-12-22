@@ -922,7 +922,23 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
 
                 // 5. Interactive Procedural Map Canvas
                 Expanded(
-                  child: floor != null ? _buildDungeonMap(floor) : const Center(child: CircularProgressIndicator()),
+                  child: LayoutBuilder(
+                    builder: (context, mapConstraints) {
+                      if (mapConstraints.maxHeight >= 180) {
+                        return floor != null
+                            ? _buildDungeonMap(floor)
+                            : const Center(child: CircularProgressIndicator());
+                      }
+                      return SingleChildScrollView(
+                        child: SizedBox(
+                          height: 220,
+                          child: floor != null
+                              ? _buildDungeonMap(floor)
+                              : const Center(child: CircularProgressIndicator()),
+                        ),
+                      );
+                    },
+                  ),
                 ),
 
                 // 6. Persistent Squad Vitae Status Bar
