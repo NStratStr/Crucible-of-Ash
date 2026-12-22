@@ -3751,7 +3751,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         (s) => s.actionType == actionType,
         orElse: () => skillTreeState.allSkills['ash_cleave']!,
       );
-      final int baseCinderGain = skillNode.rank >= 3 ? 14 : (skillNode.rank == 2 ? 12 : 10);
+      final int baseCinderGain = skillNode.rank >= 3 ? 11 : (skillNode.rank == 2 ? 9 : 7);
       final int cinderGain = baseCinderGain + sculptor.bonusCinderPerAttack;
       _grantSculptorCinders(sculptor, cinderGain);
       final double mult = skillNode.effectiveMultiplier;

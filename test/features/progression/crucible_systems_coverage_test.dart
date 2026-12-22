@@ -148,7 +148,7 @@ void main() {
 
       // Execute Slot 1 generator (Forge Cleave Rank 1 = 10 base + 10 Cinderforged = +20 -> 40 total)
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
-      expect(sculptor.crucibleCinders, equals(40));
+      expect(sculptor.crucibleCinders, equals(37));
     });
 
     testWidgets('RelicForgeScreen gates Tier II (Lv.5) and Tier III (Lv.10) Role Crafting tiers by Sculptor level', (tester) async {

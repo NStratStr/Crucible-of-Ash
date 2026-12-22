@@ -55,14 +55,14 @@ void main() {
       expect(report.totalDamageDealt, greaterThan(0));
       expect(report.totalHealingDone, greaterThan(0));
       expect(report.totalShieldingDone, greaterThan(0));
-      expect(report.totalCinderGenerated, greaterThanOrEqualTo(30));
+      expect(report.totalCinderGenerated, greaterThanOrEqualTo(21));
 
       final sculptorPerf = report.unitStats.firstWhere((s) => s.unitId == sculptor.id);
       expect(sculptorPerf.isCommander, isTrue);
       expect(sculptorPerf.damageDealt, equals(engine.unitDamageDealt[sculptor.id]));
       expect(sculptorPerf.healingDone, greaterThan(0));
       expect(sculptorPerf.shieldingDone, greaterThan(0));
-      expect(sculptorPerf.cinderGenerated, greaterThanOrEqualTo(30));
+      expect(sculptorPerf.cinderGenerated, greaterThanOrEqualTo(21));
 
       final companionPerf = report.unitStats.firstWhere((s) => s.unitId == companion.id);
       expect(companionPerf.damageDealt, greaterThan(0));

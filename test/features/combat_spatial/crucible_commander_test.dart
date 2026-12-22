@@ -140,7 +140,7 @@ void main() {
       sculptor.currentAp = 6400;
       sculptor.crucibleCinders = 0; // Test activation at 0 cinders!
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
-      expect(sculptor.crucibleCinders, anyOf(equals(10), equals(14)));
+      expect(sculptor.crucibleCinders, anyOf(equals(7), equals(11)));
       expect(sculptor.currentAp, equals(6400));
 
       // Dead / petrified Sculptor cannot attack, gain cinders, or deal damage
@@ -320,7 +320,7 @@ void main() {
 
       // Execute Forge Cleave
       engine.executeUnitAction(sculptor, actionType: 'forge_cleave');
-      expect(sculptor.crucibleCinders, anyOf(equals(10), equals(14))); // Generated 10 (+4 if companion crit)
+      expect(sculptor.crucibleCinders, anyOf(equals(7), equals(11))); // Generated 10 (+4 if companion crit)
       expect(engine.skillTreeState.getCooldownRemaining(cleave.id), greaterThan(0.0));
 
       // Attempting to execute while on cooldown is blocked
