@@ -665,7 +665,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                'ATTRIBUTES • ${state.availableStatPoints} PTS',
+                'ATTRIBUTES • ${state.availableStatPoints} PTS (VIT=HP, MGT=ATK, BLK=DEF, AGI=SPD)',
                 style: TextStyle(
                   color: hasPoints ? const Color(0xFFFFD54F) : Colors.white54,
                   fontSize: isPhone ? 8.5 : 9.5,
