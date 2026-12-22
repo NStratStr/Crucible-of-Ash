@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'settings_service.dart';
+import 'web_reload_stub.dart' if (dart.library.js_interop) 'web_reload_web.dart';
 
 class SettingsDialog extends StatefulWidget {
   final VoidCallback? onResetSave;
@@ -308,6 +310,26 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
           activeThumbColor: const Color(0xFF00E5FF),
           onChanged: (val) => _settings.setAnalyticsTelemetry(val),
         ),
+        if (kIsWeb) ...[
+          const Divider(color: Color(0xFF262636)),
+          _buildSectionHeader('APP UPDATES'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF00E5FF)),
+              label: const Text(
+                'REFRESH / UPDATE APP',
+                style: TextStyle(color: Color(0xFF00E5FF), fontSize: 10.5, fontWeight: FontWeight.bold, letterSpacing: 0.6),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFF00E5FF), width: 1.0),
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              ),
+              onPressed: forceWebReload,
+            ),
+          ),
+        ],
         if (widget.onResetSave != null) ...[
           const Divider(color: Color(0xFF262636)),
           _buildSectionHeader('SAVE DATA MANAGEMENT'),
