@@ -74,6 +74,9 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
 
   @override
   void dispose() {
+    if (widget.brigadeSquad.any((u) => u.id.startsWith('coop_'))) {
+      widget.brigadeSquad.removeWhere((u) => u.id.startsWith('coop_'));
+    }
     _service.removeListener(_onServiceUpdate);
     super.dispose();
   }
