@@ -392,6 +392,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ),
           ),
+          if (widget.onOpenArena != null) ...[
+            const SizedBox(width: 6),
+            InkWell(
+              onTap: widget.onOpenArena,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF28141A),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFF5252).withValues(alpha: 0.65)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.sports_kabaddi, color: Color(0xFFFF8A80), size: 14),
+                    SizedBox(width: 4),
+                    Text(
+                      'ARENA',
+                      style: TextStyle(
+                        color: Color(0xFFFF8A80),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 9.5,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
 
           // Tri-Currency Display
