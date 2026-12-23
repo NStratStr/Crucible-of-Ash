@@ -3185,7 +3185,9 @@ class _AppShellState extends State<AppShell> {
     _isRestoringState = true;
     try {
       setState(() {
-        _crucibleSkillTreeState = CrucibleSkillTreeState();
+        _crucibleSkillTreeState = CrucibleSkillTreeState()
+          ..availableSkillPoints = 0;
+        _pvpWins = 0;
         _totalIchor = 150;
         _cursedOre = 50;
         _bloodlineSigils = 0;
