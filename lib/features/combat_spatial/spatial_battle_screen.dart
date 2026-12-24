@@ -395,6 +395,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     SpriteSheetAnimation.precache('assets/animations/vfx/fire_shield_static.png');
     SpriteSheetAnimation.precache('assets/animations/vfx/heal_vfx_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/vfx/plague_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/blood_burst_vfx_sheet.png');
     final players = widget.initialPlayerUnits?.whereType<UnitEntity>().toList();
     final enemies = widget.initialEnemyUnits?.whereType<UnitEntity>().toList();
 
@@ -8491,7 +8492,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                         builder: (context) {
                           final vfxAsset = _activeImpactSlashUnits[unit.id]!;
                           final bool is3x2Vfx = vfxAsset.contains('heal_vfx_sheet') ||
-                              vfxAsset.contains('plague_vfx_sheet');
+                              vfxAsset.contains('plague_vfx_sheet') ||
+                              vfxAsset.contains('blood_burst_vfx_sheet');
                           return SpriteSheetAnimation(
                             assetPath: vfxAsset,
                             columns: 3,
