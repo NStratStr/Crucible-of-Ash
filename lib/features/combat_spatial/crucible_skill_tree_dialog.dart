@@ -829,7 +829,25 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
           ),
         ),
       );
-      return isPhone ? inner : Expanded(child: inner);
+      final Widget dropTarget = DragTarget<String>(
+        onWillAcceptWithDetails: (details) => state.allSkills[details.data]?.isUnlocked == true,
+        onAcceptWithDetails: (details) {
+          setState(() {
+            state.equipSkill(slotIdx, details.data);
+            _selectedSkillId = details.data;
+          });
+        },
+        builder: (context, candidateData, rejectedData) => Container(
+          decoration: candidateData.isNotEmpty
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF69F0AE), width: 1.5),
+                )
+              : null,
+          child: inner,
+        ),
+      );
+      return isPhone ? dropTarget : Expanded(child: dropTarget);
     }
 
     return Container(
