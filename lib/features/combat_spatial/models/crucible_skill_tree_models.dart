@@ -294,10 +294,10 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFFB3261E),
       borderColor: const Color(0xFFFF8A80),
       actionType: 'forge_cleave',
-      summary: 'Main cinder generator consuming 0 Cinders. Generates +18 Cinders, inflicts Bleed, and restores 6% Max HP on hit.',
+      summary: 'Main cinder generator consuming 0 Cinders. Generates +7 Cinders, inflicts Bleed, and restores 6% Max HP on hit.',
       baseMultiplier: 1.40,
       rankDescriptions: [
-        'Rank 1: 140% ATK cleave + 1 Bleed stack + 6% Max HP self-heal. Generates +18 Cinders (3.5s CD).',
+        'Rank 1: 140% ATK cleave + 1 Bleed stack + 6% Max HP self-heal. Generates +7 Cinders (3.5s CD).',
         'Rank 2: 175% ATK cleave + 2 Bleeds + 6% Max HP self-heal + 10% armor pierce. Generates +22 Cinders (3.2s CD).',
         'Rank 3: 210% ATK cleave + 3 Bleeds + 6% Max HP self-heal + row splash. Generates +26 Cinders (2.8s CD).',
       ],
@@ -445,7 +445,7 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFF5D4037),
       borderColor: const Color(0xFFFFD54F),
       actionType: 'cold_iron_slam',
-      summary: 'Tower shield slam consuming 0 Cinders. Generates +18 Cinders, shreds armor, staggers turn order, and grants +35 Aegis & 4% Max HP sustain.',
+      summary: 'Tower shield slam consuming 0 Cinders. Generates +7 Cinders, shreds armor, staggers turn order, and grants +35 Aegis & 4% Max HP sustain.',
       baseMultiplier: 1.30,
       rankDescriptions: [
         'Rank 1: 130% ATK DMG, shreds 20 Armor, -1,500 AP stagger, +35 Aegis Shield & 4% Max HP heal. Generates +6 Cinders.',
@@ -600,7 +600,7 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFF880E4F),
       borderColor: const Color(0xFFFF5252),
       actionType: 'siphon_rend',
-      summary: 'Serrated strike consuming 0 Cinders. Main cinder generator (+18 Cinders) and leeches vital essence to restore HP.',
+      summary: 'Serrated strike consuming 0 Cinders. Main cinder generator (+7 Cinders) and leeches vital essence to restore HP.',
       baseMultiplier: 1.35,
       rankDescriptions: [
         'Rank 1: 135% ATK DMG, leeches 40% DMG as HP. Generates +6 Cinders.',
@@ -758,10 +758,10 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFF1B5E20),
       borderColor: const Color(0xFF69F0AE),
       actionType: 'corrosive_touch',
-      summary: 'Caustic fungal grasp consuming 0 Cinders. Generates +18 Cinders, poisons flesh, and staggers enemy turn order.',
+      summary: 'Caustic fungal grasp consuming 0 Cinders. Generates +7 Cinders, poisons flesh, and staggers enemy turn order.',
       baseMultiplier: 1.30,
       rankDescriptions: [
-        'Rank 1: 130% ATK, 2 Poison stacks, -1,000 AP stagger. Generates +18 Cinders.',
+        'Rank 1: 130% ATK, 2 Poison stacks, -1,000 AP stagger. Generates +7 Cinders.',
         'Rank 2: 165% ATK, 3 Poison stacks, -2,000 AP stagger + slows SPD. Generates +22 Cinders.',
         'Rank 3: 200% ATK, 4 Poison stacks, -3,000 AP stagger + spreads. Generates +26 Cinders.',
       ],
@@ -938,7 +938,7 @@ class CrucibleSkillTreeState {
       primaryColor: const Color(0xFF00E676),
       borderColor: const Color(0xFFB9F6CA),
       actionType: 'vitae_mending',
-      summary: 'Restorative strike consuming 0 Cinders. Main cinder generator (+18 Cinders) and heals lowest HP ally for +60 HP.',
+      summary: 'Restorative strike consuming 0 Cinders. Main cinder generator (+7 Cinders) and heals lowest HP ally for +60 HP.',
       baseMultiplier: 1.10,
       rankDescriptions: [
         'Rank 1: 110% ATK strike, generates +6 Cinders, mends lowest HP ally for +60 HP (+20% ATK).',
