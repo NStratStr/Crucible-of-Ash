@@ -393,6 +393,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     SpriteSheetAnimation.precache('assets/images/Spells/meteor storm.png');
     SpriteSheetAnimation.precache('assets/images/Spells/vortex of molten.png');
     SpriteSheetAnimation.precache('assets/animations/vfx/fire_shield_static.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/heal_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/plague_vfx_sheet.png');
     final players = widget.initialPlayerUnits?.whereType<UnitEntity>().toList();
     final enemies = widget.initialEnemyUnits?.whereType<UnitEntity>().toList();
 
@@ -8485,14 +8487,21 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     child: OverflowBox(
                       maxWidth: isBoss ? bossSpanWidth * 1.35 : modelWidth * 1.45,
                       maxHeight: isBoss ? modelHeight * 1.25 : modelHeight * 1.35,
-                      child: SpriteSheetAnimation(
-                        assetPath: _activeImpactSlashUnits[unit.id]!,
-                        columns: 3,
-                        rows: 3,
-                        totalFrames: 9,
-                        duration: Duration(milliseconds: _scaledMs(520)),
-                        loop: false,
-                        fit: BoxFit.contain,
+                      child: Builder(
+                        builder: (context) {
+                          final vfxAsset = _activeImpactSlashUnits[unit.id]!;
+                          final bool is3x2Vfx = vfxAsset.contains('heal_vfx_sheet') ||
+                              vfxAsset.contains('plague_vfx_sheet');
+                          return SpriteSheetAnimation(
+                            assetPath: vfxAsset,
+                            columns: 3,
+                            rows: is3x2Vfx ? 2 : 3,
+                            totalFrames: is3x2Vfx ? 6 : 9,
+                            duration: Duration(milliseconds: _scaledMs(520)),
+                            loop: false,
+                            fit: BoxFit.contain,
+                          );
+                        },
                       ),
                     ),
                   ),
