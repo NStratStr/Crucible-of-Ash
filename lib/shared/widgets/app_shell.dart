@@ -147,6 +147,7 @@ class _AppShellState extends State<AppShell> {
     _ftueService = FtueService();
     _refineryService = AshenRefineryService()..load();
     _familiarService = FamiliarService()..load();
+    SpatialCombatEngine.loadSavedFormation();
     _resetEncounter(null, BattleModifier.none, false);
     _inventory = [];
     _campaignNodes = CampaignMapGenerator.generateCampaignForChapter(_currentChapter);
@@ -518,7 +519,7 @@ class _AppShellState extends State<AppShell> {
       rewardIchor: 180 + (_currentChapter - 1) * 90,
       rewardOre: 45 + (_currentChapter - 1) * 20,
       rewardSigils: 0,
-      customBackgroundAsset: 'assets/images/backgrounds/battlefield_ashen_plains.png',
+      customBackgroundAsset: 'assets/images/backgrounds/battlefield_catacomb_delve.jpg',
       isCurrent: true,
       isReachable: true,
     );
@@ -547,7 +548,7 @@ class _AppShellState extends State<AppShell> {
       description: 'Gorgoroth the Flayed — 2x2 Colossus Boss Trial with Stagger & Break Bar Mechanics',
       nextNodeIds: const [],
       rewardIchor: 1000,
-      customBackgroundAsset: 'assets/images/backgrounds/battlefield_ashen_plains.png',
+      customBackgroundAsset: 'assets/images/backgrounds/battlefield_ashen_throne.jpg',
       isCurrent: true,
       isReachable: true,
     );
@@ -2713,7 +2714,9 @@ class _AppShellState extends State<AppShell> {
       description: room.description,
       nextNodeIds: const [],
       rewardIchor: room.rewardIchor,
-      customBackgroundAsset: 'assets/images/backgrounds/battlefield_ashen_plains.png',
+      customBackgroundAsset: room.type == DelveRoomType.catacombArchon
+          ? 'assets/images/backgrounds/battlefield_ashen_throne.jpg'
+          : 'assets/images/backgrounds/battlefield_catacomb_delve.jpg',
       isCurrent: true,
       isReachable: true,
     );
@@ -3000,6 +3003,39 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  String _resolveBattlegroundForCurrentEncounter() {
+    if (_activeDelveRoom != null) {
+      return _activeDelveRoom!.type == DelveRoomType.catacombArchon
+          ? 'assets/images/backgrounds/battlefield_ashen_throne.jpg'
+          : 'assets/images/backgrounds/battlefield_catacomb_delve.jpg';
+    }
+    final node = _activeNode;
+    if (node != null) {
+      if (node.type == CampaignNodeType.boss || node.id == 'gorgoroth_boss_arena') {
+        return 'assets/images/backgrounds/battlefield_ashen_throne.jpg';
+      }
+      if (node.id == 'side_ore_quarry') {
+        return 'assets/images/backgrounds/battlefield_catacomb_delve.jpg';
+      }
+      if (node.customBackgroundAsset != null &&
+          node.customBackgroundAsset!.isNotEmpty &&
+          node.customBackgroundAsset != 'assets/images/backgrounds/battlefield_ashen_plains.png' &&
+          !node.customBackgroundAsset!.contains('ashen_trail_desolation')) {
+        return node.customBackgroundAsset!;
+      }
+    }
+    if (_currentChapter >= 5) {
+      return 'assets/images/backgrounds/battlefield_ashen_throne.jpg';
+    }
+    if (_currentChapter >= 3) {
+      return 'assets/images/backgrounds/battlefield_abyssal_rift.jpg';
+    }
+    if (_currentChapter == 2) {
+      return 'assets/images/backgrounds/battlefield_sunken_necropolis.jpg';
+    }
+    return 'assets/images/backgrounds/battlefield_ashen_plains.png';
+  }
+
   void _openCrucibleArenaDialog() {
     CrucibleArenaDialog.show(
       context,
@@ -3188,6 +3224,7 @@ class _AppShellState extends State<AppShell> {
         _crucibleSkillTreeState = CrucibleSkillTreeState()
           ..availableSkillPoints = 0;
         _pvpWins = 0;
+        SpatialCombatEngine.clearSavedFormation();
         _totalIchor = 150;
         _cursedOre = 50;
         _bloodlineSigils = 0;
@@ -3610,7 +3647,7 @@ class _AppShellState extends State<AppShell> {
                       _saveCurrentState();
                     },
                     encounterTitle: _activeNode?.name ?? 'Skirmish Encounter',
-                    backdropAsset: _activeNode?.customBackgroundAsset ?? 'assets/images/backgrounds/battlefield_ashen_plains.png',
+                    backdropAsset: _resolveBattlegroundForCurrentEncounter(),
                     bgmTrack: (_activeDelveRoom != null ||
                             _activeNode?.type == CampaignNodeType.boss ||
                             _activeNode?.id == 'gorgoroth_boss_arena' ||

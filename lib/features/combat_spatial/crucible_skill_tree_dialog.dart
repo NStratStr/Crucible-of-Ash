@@ -859,7 +859,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
       child: Row(
         children: [
           Text(
-            isPhone ? 'TRAY:' : 'ACTIVE TRAY (5 SLOTS):',
+            isPhone ? 'TRAY (DRAG):' : 'ACTIVE TRAY (5 SLOTS — DRAG SKILLS HERE):',
             style: const TextStyle(
               fontSize: 9.0,
               fontWeight: FontWeight.w900,
@@ -1660,7 +1660,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                 ? const Color(0xFF13251D)
                 : (isPrereqMet ? const Color(0xFF181B26) : const Color(0xFF101218))));
 
-    return InkWell(
+    final Widget nodeWidget = InkWell(
       onTap: () {
         setState(() {
           _selectedSkillId = skill.id;
@@ -1858,6 +1858,59 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
           ],
         ),
       ),
+    );
+
+    if (!skill.isUnlocked || skill.isPassive) {
+      return nodeWidget;
+    }
+
+    final Widget dragFeedback = Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xEE181A24),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFFFD54F), width: 1.5),
+          boxShadow: const [
+            BoxShadow(color: Colors.black87, blurRadius: 12, spreadRadius: 1),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildSkillVisualIcon(skill, size: 26, isLocked: false),
+            const SizedBox(width: 6),
+            Text(
+              skill.name,
+              style: const TextStyle(
+                color: Color(0xFFFFD54F),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final bool isDesktopLike = MediaQuery.of(context).size.width >= 700;
+    if (isDesktopLike) {
+      return Draggable<String>(
+        data: skill.id,
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: dragFeedback,
+        childWhenDragging: Opacity(opacity: 0.45, child: nodeWidget),
+        child: nodeWidget,
+      );
+    }
+    return LongPressDraggable<String>(
+      data: skill.id,
+      delay: const Duration(milliseconds: 180),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: dragFeedback,
+      childWhenDragging: Opacity(opacity: 0.45, child: nodeWidget),
+      child: nodeWidget,
     );
   }
 

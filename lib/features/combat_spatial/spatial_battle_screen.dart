@@ -353,6 +353,26 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   double _shakeDurationSec = 0.14;
   double _shakePhase = 0.0;
   final bool _enableScreenShake = true; // Accessible motion comfort toggle
+  DateTime _lastUiSkillTapAt = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _uiGcdRefreshTimer;
+
+  double get _uiGlobalCooldownRemaining {
+    final elapsedMs = DateTime.now().difference(_lastUiSkillTapAt).inMilliseconds;
+    return ((1200 - elapsedMs) / 1000.0).clamp(0.0, 1.2);
+  }
+
+  void _triggerUiGlobalCooldown() {
+    _lastUiSkillTapAt = DateTime.now();
+    _uiGcdRefreshTimer?.cancel();
+    _uiGcdRefreshTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      if (!mounted || _uiGlobalCooldownRemaining <= 0.0) {
+        timer.cancel();
+        if (mounted) setState(() {});
+        return;
+      }
+      setState(() {});
+    });
+  }
   double _battlefieldCameraZoom = 1.0;
   double _cameraZoomPeak = 1.0;
   double _cameraZoomRemainingSec = 0.0;
@@ -1603,22 +1623,74 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             _animTimers.add(tDeathDarken);
           }
 
-          // Trigger independent 9-frame slash/shield sheet on impacted targets
-          // Exclude offensive Shield Bash / Shield Slam strikes so stunned enemies show a hit slash, not a defensive shield!
-          if (!event.isInterrupt && (!event.isHeal || isEnemyTargetWithLifesteal)) {
-            final bool isDefensiveShieldSkill = !impactSkillName.contains('Bash') &&
-                !impactSkillName.contains('Slam') &&
-                (impactSkillName.contains('Aegis') ||
-                    impactSkillName.contains('Phalanx') ||
-                    impactSkillName.contains('Bulwark') ||
-                    impactSkillName.contains('Bastion') ||
-                    impactSkillName.contains('Block'));
+          // Trigger independent sprite-sheet VFX on impacted / healed targets
+          if (!event.isInterrupt && event.isHeal && !isEnemyTargetWithLifesteal) {
+            const String healSheet = 'assets/animations/vfx/heal_vfx_sheet.png';
+            final Set<String> healIds = {event.healTargetId ?? event.targetId, ...event.secondaryTargetHits.keys};
+            for (final hid in healIds) {
+              _activeImpactSlashUnits[hid] = healSheet;
+            }
+            final tHealClear = Timer(Duration(milliseconds: _scaledMs(520)), () {
+              if (mounted) {
+                setState(() {
+                  for (final hid in healIds) {
+                    if (_activeImpactSlashUnits[hid] == healSheet) {
+                      _activeImpactSlashUnits.remove(hid);
+                    }
+                  }
+                });
+              }
+            });
+            _animTimers.add(tHealClear);
+          } else if (!event.isInterrupt && (!event.isHeal || isEnemyTargetWithLifesteal)) {
+            final lowerSkill = impactSkillName.toLowerCase();
+            final bool isDefensiveShieldSkill = !lowerSkill.contains('bash') &&
+                !lowerSkill.contains('slam') &&
+                (lowerSkill.contains('aegis') ||
+                    lowerSkill.contains('phalanx') ||
+                    lowerSkill.contains('bulwark') ||
+                    lowerSkill.contains('bastion') ||
+                    lowerSkill.contains('block'));
+            final bool isPlagueSkill = lowerSkill.contains('plague') ||
+                lowerSkill.contains('miasm') ||
+                lowerSkill.contains('corrosive') ||
+                lowerSkill.contains('blight') ||
+                lowerSkill.contains('venom') ||
+                lowerSkill.contains('necrotic');
+            final bool isFireSkill = lowerSkill.contains('meteor') ||
+                lowerSkill.contains('molten') ||
+                lowerSkill.contains('pyre') ||
+                lowerSkill.contains('solar') ||
+                lowerSkill.contains('ember') ||
+                lowerSkill.contains('calamity') ||
+                lowerSkill.contains('slag');
+            final bool isBloodSkill = lowerSkill.contains('blood') ||
+                lowerSkill.contains('siphon') ||
+                lowerSkill.contains('crimson') ||
+                lowerSkill.contains('vein') ||
+                lowerSkill.contains('exsanguin') ||
+                lowerSkill.contains('hemorrhage') ||
+                lowerSkill.contains('bleed');
             final String slashSheet = isDefensiveShieldSkill
                 ? 'assets/animations/vfx/fire_shield_sheet.png'
-                : 'assets/animations/vfx/crimson_slash_sheet.png';
+                : (isPlagueSkill
+                    ? 'assets/animations/vfx/plague_vfx_sheet.png'
+                    : (isFireSkill
+                        ? 'assets/animations/vfx/molten_pillar_vfx_sheet.png'
+                        : (isBloodSkill
+                            ? 'assets/animations/vfx/blood_burst_vfx_sheet.png'
+                            : 'assets/animations/vfx/crimson_slash_sheet.png')));
             final Set<String> slashIds = {event.targetId, ...event.secondaryTargetHits.keys};
             for (final sid in slashIds) {
               _activeImpactSlashUnits[sid] = slashSheet;
+            }
+            String? lifestealHealId;
+            if (isEnemyTargetWithLifesteal && effectiveHeal > 0) {
+              final cand = event.healTargetId ?? event.attackerId;
+              if (!slashIds.contains(cand)) {
+                lifestealHealId = cand;
+                _activeImpactSlashUnits[cand] = 'assets/animations/vfx/heal_vfx_sheet.png';
+              }
             }
             final tSlashClear = Timer(Duration(milliseconds: _scaledMs(520)), () {
               if (mounted) {
@@ -1627,6 +1699,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     if (_activeImpactSlashUnits[sid] == slashSheet) {
                       _activeImpactSlashUnits.remove(sid);
                     }
+                  }
+                  if (lifestealHealId != null &&
+                      _activeImpactSlashUnits[lifestealHealId] == 'assets/animations/vfx/heal_vfx_sheet.png') {
+                    _activeImpactSlashUnits.remove(lifestealHealId);
                   }
                 });
               }
@@ -2063,6 +2139,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   @override
   void dispose() {
     _forgeStrikeTimer?.cancel();
+    _uiGcdRefreshTimer?.cancel();
     _battlefieldFocusNode.dispose();
     _frameTicker?.dispose();
     _visualFrameTick.dispose();
@@ -2501,45 +2578,65 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   child: Stack(
                   fit: StackFit.expand,
                   children: [
-                  // Atmospheric Multi-Layer Parallax Battlefield Arena Backdrop
+                  // Atmospheric Multi-Layer Parallax or Zone-Specific Battleground Arena Backdrop
                   Positioned.fill(
                     child: RepaintBoundary(
-                      child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // Layer 1: Distant Sky & Atmosphere
-                        Image.asset(
-                          'assets/images/backgrounds/sky parallax.png',
-                          cacheWidth: 1600,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          errorBuilder: (context, error, stackTrace) => Image.asset(
-                            widget.backdropAsset ??
-                                (widget.isBossEncounter
-                                    ? 'assets/images/backgrounds/battlefield_ashen_throne.jpg'
-                                    : 'assets/images/backgrounds/battlefield_ashen_plains.png'),
-                            cacheWidth: 1600,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        // Layer 2: Distant Ruined Gothic Citadel & Ash Peaks
-                        Image.asset(
-                          'assets/images/backgrounds/mountain parallax.png',
-                          cacheWidth: 1600,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.center,
-                          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                        ),
-                        // Layer 3: Foreground Battlefield Field (Cleanly seated in backdrop)
-                        Image.asset(
-                          'assets/images/backgrounds/foreground parallax.png',
-                          cacheWidth: 1600,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.bottomCenter,
-                          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
+                      child: Builder(
+                        builder: (context) {
+                          final String resolvedBackdrop = widget.backdropAsset ??
+                              (widget.isBossEncounter
+                                  ? 'assets/images/backgrounds/battlefield_ashen_throne.jpg'
+                                  : 'assets/images/backgrounds/battlefield_ashen_plains.png');
+                          final bool useParallaxPlains =
+                              resolvedBackdrop == 'assets/images/backgrounds/battlefield_ashen_plains.png';
+                          if (!useParallaxPlains) {
+                            return Image.asset(
+                              resolvedBackdrop,
+                              cacheWidth: 1280,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.center,
+                              errorBuilder: (_, _, _) => Image.asset(
+                                'assets/images/backgrounds/battlefield_ashen_plains.png',
+                                cacheWidth: 1280,
+                                fit: BoxFit.cover,
+                              ),
+                            );
+                          }
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // Layer 1: Distant Sky & Atmosphere
+                              Image.asset(
+                                'assets/images/backgrounds/sky parallax.png',
+                                cacheWidth: 1280,
+                                fit: BoxFit.cover,
+                                alignment: Alignment.topCenter,
+                                errorBuilder: (context, error, stackTrace) => Image.asset(
+                                  'assets/images/backgrounds/battlefield_ashen_plains.png',
+                                  cacheWidth: 1280,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              // Layer 2: Distant Ruined Gothic Citadel & Ash Peaks
+                              Image.asset(
+                                'assets/images/backgrounds/mountain parallax.png',
+                                cacheWidth: 1280,
+                                fit: BoxFit.cover,
+                                alignment: Alignment.center,
+                                errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                              ),
+                              // Layer 3: Foreground Battlefield Field (Cleanly seated in backdrop)
+                              Image.asset(
+                                'assets/images/backgrounds/foreground parallax.png',
+                                cacheWidth: 1280,
+                                fit: BoxFit.cover,
+                                alignment: Alignment.bottomCenter,
+                                errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                     ),
                   ),
 
@@ -10101,7 +10198,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         }) {
           final double slotSize = isNarrow ? 50.0 : 58.0;
           final int bonusCinderPerAtk = _engine.playerUnits.where((u) => u.isAshSculptor).firstOrNull?.bonusCinderPerAttack ?? 0;
-          final int cinderYield = ((skill?.rank ?? 1) >= 3 ? 14 : ((skill?.rank ?? 1) == 2 ? 12 : 10)) + bonusCinderPerAtk;
+          final int cinderYield = ((skill?.rank ?? 1) >= 3 ? 11 : ((skill?.rank ?? 1) == 2 ? 9 : 7)) + bonusCinderPerAtk;
 
           final richTooltipSpan = skill != null
               ? TextSpan(
@@ -10433,7 +10530,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
         final companions = _engine.playerUnits.where((u) => !u.isAshSculptor && u.id != 'ash_sculptor' && u.isAlive).toList();
 
-        return Container(
+        return RepaintBoundary(
+          child: Container(
           padding: EdgeInsets.symmetric(horizontal: isNarrow ? 6 : 12, vertical: isLandscapeMobile ? 2 : (isNarrow ? 5 : 8)),
           decoration: BoxDecoration(
             color: const Color(0xFF1B1926),
@@ -10896,19 +10994,23 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
                   final bool isFinisher = skill.cinderCost >= 80;
                   final bool isGenerator = skill.cinderCost == 0;
-                  final int cinderYield = (skill.rank >= 3 ? 14 : (skill.rank == 2 ? 12 : 10)) + unit.bonusCinderPerAttack;
+                  final int cinderYield = (skill.rank >= 3 ? 11 : (skill.rank == 2 ? 9 : 7)) + unit.bonusCinderPerAttack;
                   final double cdRemaining = _engine.skillTreeState.getCooldownRemaining(skill.id);
-                  final bool isOnCooldown = cdRemaining > 0.0;
+                  final double gcdRemaining = _uiGlobalCooldownRemaining;
+                  final double effectiveCd = max(cdRemaining, gcdRemaining);
+                  final bool isOnCooldown = effectiveCd > 0.0;
                   final bool isEnabled = unit.isAlive && !isOnCooldown && (isGenerator || (unit.crucibleCinders >= skill.cinderCost));
                   final double progress = isGenerator
                       ? 1.0
                       : (unit.crucibleCinders / max(1, skill.cinderCost)).clamp(0.0, 1.0);
 
-                  final String subtitleText = isOnCooldown
+                  final String subtitleText = cdRemaining > 0.0
                       ? '${cdRemaining.toStringAsFixed(1)}s CD'
-                      : (isGenerator
-                          ? '+$cinderYield🔥'
-                          : '${skill.cinderCost}🔥');
+                      : (gcdRemaining > 0.0
+                          ? '${gcdRemaining.toStringAsFixed(1)}s'
+                          : (isGenerator
+                              ? '+$cinderYield🔥'
+                              : '${skill.cinderCost}🔥'));
 
                   return Padding(
                     padding: EdgeInsets.only(right: slotIdx < 4 ? 8.0 : 0.0),
@@ -10929,9 +11031,11 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                       progress: progress,
                       isGenerator: isGenerator,
                       isFinisher: isFinisher,
-                      cooldownRemaining: cdRemaining,
+                      cooldownRemaining: effectiveCd,
                       tooltipMessage: '${skill.name} (Rank ${skill.rank}/${skill.maxRank}): ${skill.currentRankDescription}',
                       onPressed: () {
+                        if (_uiGlobalCooldownRemaining > 0.0) return;
+                        _triggerUiGlobalCooldown();
                         if (isFinisher) {
                           _startForgeStrikeFinisher(unit, explicitTarget, actionType: skill.actionType);
                         } else {
@@ -10951,6 +11055,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               ),
             ],
           ),
+        ),
         );
       },
     );

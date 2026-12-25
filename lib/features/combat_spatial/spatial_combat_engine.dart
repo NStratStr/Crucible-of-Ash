@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'models/spatial_combat_models.dart';
 import 'models/crucible_skill_tree_models.dart';
 import '../../shared/models/unit_entity.dart';
@@ -23,6 +25,66 @@ enum EncounterPhase {
 class SpatialCombatEngine extends ChangeNotifier {
   static const int tickThreshold = 10000;
   static const int ticksPerSecond = 30;
+  static const String _savedFormationPrefsKey = 'saved_player_formation_v1';
+
+  /// Remembers player's preferred pre-battle (column, row) per unitId across battles.
+  static final Map<String, ({int col, int row})> savedPlayerFormation = {};
+
+  /// When true (set by AppShell at app startup), pre-battle moves persist to SharedPreferences.
+  static bool persistFormationToDisk = false;
+
+  static Future<void> loadSavedFormation() async {
+    persistFormationToDisk = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_savedFormationPrefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        savedPlayerFormation.clear();
+        for (final entry in decoded.entries) {
+          final v = entry.value;
+          if (v is List && v.length == 2 && v[0] is num && v[1] is num) {
+            final col = (v[0] as num).toInt();
+            final row = (v[1] as num).toInt();
+            if (col >= 0 && col <= 2 && row >= 0 && row <= 2) {
+              savedPlayerFormation[entry.key.toString()] = (col: col, row: row);
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> clearSavedFormation() async {
+    savedPlayerFormation.clear();
+    if (!persistFormationToDisk) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_savedFormationPrefsKey);
+    } catch (_) {}
+  }
+
+  void _saveCurrentPreBattleFormation() {
+    if (!isPreBattlePhase) return;
+    for (final u in playerUnits) {
+      if (u.isAlive && u.occupiedNodes.isNotEmpty) {
+        final n = u.occupiedNodes.first;
+        if (n.column >= 0 && n.column <= 2 && n.row >= 0 && n.row <= 2) {
+          savedPlayerFormation[u.id] = (col: n.column, row: n.row);
+        }
+      }
+    }
+    if (!persistFormationToDisk) return;
+    try {
+      final payload = jsonEncode(
+        savedPlayerFormation.map((k, v) => MapEntry(k, [v.col, v.row])),
+      );
+      SharedPreferences.getInstance().then((prefs) {
+        prefs.setString(_savedFormationPrefsKey, payload);
+      });
+    } catch (_) {}
+  }
 
   final List<CombatUnitState> playerUnits = [];
   final List<CombatUnitState> enemyUnits = [];
@@ -1002,6 +1064,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         const GridNode(column: 0, row: 0), // Slot 1: Vanguard Minion (Frontline Top)
         const GridNode(column: 1, row: 2), // Slot 2: Caster Minion (Backline Mid)
       ];
+      final Set<String> usedSpawnTiles = {};
 
       final int squadCount = min(3, playerEntities.length);
       for (int i = 0; i < squadCount; i++) {
@@ -1037,7 +1100,38 @@ class SpatialCombatEngine extends ChangeNotifier {
         final String unitId = isCommanderLead
             ? 'ash_sculptor'
             : (isCorruptedCompanion ? (i == 1 ? 'iron_footman' : 'grave_duelist') : p.id);
-        final autoNode = autoFormationNodes[i];
+        GridNode autoNode = autoFormationNodes[i];
+        final savedPos = savedPlayerFormation[unitId];
+        if (savedPos != null &&
+            savedPos.col >= 0 &&
+            savedPos.col <= 2 &&
+            savedPos.row >= 0 &&
+            savedPos.row <= 2 &&
+            !usedSpawnTiles.contains('${savedPos.col},${savedPos.row}')) {
+          autoNode = GridNode(column: savedPos.col, row: savedPos.row);
+        } else if (usedSpawnTiles.contains('${autoNode.column},${autoNode.row}')) {
+          GridNode? fallbackNode;
+          for (final candidate in autoFormationNodes) {
+            if (!usedSpawnTiles.contains('${candidate.column},${candidate.row}')) {
+              fallbackNode = candidate;
+              break;
+            }
+          }
+          if (fallbackNode == null) {
+            for (int r = 0; r <= 2 && fallbackNode == null; r++) {
+              for (int c = 0; c <= 2; c++) {
+                if (!usedSpawnTiles.contains('$c,$r')) {
+                  fallbackNode = GridNode(column: c, row: r);
+                  break;
+                }
+              }
+            }
+          }
+          if (fallbackNode != null) autoNode = fallbackNode;
+        }
+        if (i < maxDeployableUnits) {
+          usedSpawnTiles.add('${autoNode.column},${autoNode.row}');
+        }
 
         // Stagger unit starting AP so turns and incoming hits occur asynchronously
         final int finalSpeed = isCommanderLead
@@ -5107,6 +5201,7 @@ class SpatialCombatEngine extends ChangeNotifier {
 
     unit.occupiedNodes.clear();
     unit.occupiedNodes.add(GridNode(column: targetCol, row: targetRow, occupantUnitId: unit.id));
+    _saveCurrentPreBattleFormation();
     lastBannerMessage = '📍 ${unit.name.toUpperCase()} DEPLOYED to (Col ${targetCol + 1}, Row $targetRow)';
     addLog('${unit.name} deployed from bench to Col ${targetCol + 1}, Row $targetRow.');
     notifyListeners();
@@ -5612,6 +5707,7 @@ class SpatialCombatEngine extends ChangeNotifier {
       final costStr = isPreBattlePhase ? '[Pre-Battle Swap]' : '[-2,500 AP / -25% Swap]';
       lastBannerMessage = '⇄ FORMATION SWAP: ${unit.name} exchanged positions with ${existingOccupant.name} $costStr';
       addLog('FORMATION SWAP: ${unit.name} and ${existingOccupant.name} swapped tiles $costStr.');
+      _saveCurrentPreBattleFormation();
       notifyListeners();
       return true;
     }
@@ -5635,6 +5731,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         final costStr = isPreBattlePhase ? '[Pre-Battle Free Placement]' : '[-2,500 AP / -25%]';
         addLog('${unit.name} shifted from (Col ${oldCol + 1}, Row $oldRow) to (Col ${targetCol + 1}, Row $targetRow) $costStr.');
       }
+      _saveCurrentPreBattleFormation();
       notifyListeners();
       return true;
     }
