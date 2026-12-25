@@ -75,6 +75,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
   CrucibleSkillBranch _selectedBranch = CrucibleSkillBranch.wrath;
   String? _selectedSkillId;
   int _selectedCompanionSlot = 1;
+  int _laneFilter = 0; // 0 = All, 1 = Top Branch, 2 = Bottom Branch
 
   @override
   void initState() {
@@ -901,6 +902,7 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                     }
                     final branches = state.visibleBranchesForActiveClass;
                     _selectedBranch = branches.first;
+                    _laneFilter = 0;
                     _selectedSkillId = state.getSkillsForBranch(_selectedBranch).firstOrNull?.id;
                   });
                   widget.onCommanderIdentityChanged?.call();
@@ -1205,12 +1207,50 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     final topKeystone = _buildKeystoneForBranch(topBranch, state, compact: true);
     final botKeystone = _buildKeystoneForBranch(botBranch, state, compact: true);
 
+    Widget buildLanePill(int idx, String label, Color color) {
+      final bool active = _laneFilter == idx;
+      return InkWell(
+        onTap: () => setState(() => _laneFilter = idx),
+        borderRadius: BorderRadius.circular(5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: active ? color.withValues(alpha: 0.22) : const Color(0xFF141620),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: active ? color : Colors.white12,
+              width: active ? 1.3 : 0.9,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: active ? color : Colors.white60,
+              fontSize: 8.0,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (topKeystone != null && botKeystone != null) ...[
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              buildLanePill(0, 'ALL PATHS', const Color(0xFFFFD54F)),
+              buildLanePill(1, _getBranchTitle(topBranch), _getBranchColor(topBranch)),
+              buildLanePill(2, _getBranchTitle(botBranch), _getBranchColor(botBranch)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (topKeystone != null && botKeystone != null && _laneFilter == 0) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1219,6 +1259,12 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
                 Expanded(child: botKeystone),
               ],
             ),
+            const SizedBox(height: 8),
+          ] else if (_laneFilter == 1 && topKeystone != null) ...[
+            topKeystone,
+            const SizedBox(height: 8),
+          ] else if (_laneFilter == 2 && botKeystone != null) ...[
+            botKeystone,
             const SizedBox(height: 8),
           ],
           _buildUnifiedClassTreeCanvas(state, topBranch, botBranch),
@@ -1256,8 +1302,8 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
         const double headerHeight = 34.0;
         const double laneGap = 32.0;
 
-    final topSkills = state.getSkillsForBranch(topBranch);
-    final botSkills = state.getSkillsForBranch(botBranch);
+    final topSkills = _laneFilter == 2 ? <CrucibleSkillNode>[] : state.getSkillsForBranch(topBranch);
+    final botSkills = _laneFilter == 1 ? <CrucibleSkillNode>[] : state.getSkillsForBranch(botBranch);
     final apexSkills = _apexSkillsForActiveClass(state);
     final allVisibleSkills = [...topSkills, ...botSkills, ...apexSkills];
 
@@ -1294,18 +1340,20 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
     });
 
     final double topGutter = hasSkipEdge ? 24.0 : 8.0;
-    int topMaxRows = 1;
+    int topMaxRows = topSkills.isEmpty ? 0 : 1;
     for (final s in topSkills) {
       topMaxRows = topMaxRows > (rowMap[s.id]! + 1) ? topMaxRows : (rowMap[s.id]! + 1);
     }
-    int botMaxRows = 1;
+    int botMaxRows = botSkills.isEmpty ? 0 : 1;
     for (final s in botSkills) {
       botMaxRows = botMaxRows > (rowMap[s.id]! + 1) ? botMaxRows : (rowMap[s.id]! + 1);
     }
 
     final double topLaneStartY = headerHeight + topGutter + 14.0;
-    final double dividerY = topLaneStartY + topMaxRows * rowSpacing - 4.0;
-    final double botLaneStartY = dividerY + laneGap;
+    final double dividerY = topSkills.isEmpty
+        ? topLaneStartY
+        : topLaneStartY + topMaxRows * rowSpacing - 4.0;
+    final double botLaneStartY = topSkills.isEmpty ? topLaneStartY : dividerY + laneGap;
 
     final Map<String, Rect> nodeRects = {};
     for (final s in topSkills) {
@@ -1428,49 +1476,53 @@ class _CrucibleSkillTreeDialogState extends State<CrucibleSkillTreeDialog> {
             clipBehavior: Clip.none,
             children: [
               // Subtle Top & Bottom Lane Background Bands
-              Positioned(
-                left: 6,
-                right: colSpacing + nodeWidth + 8,
-                top: topLaneStartY - 12,
-                height: dividerY - (topLaneStartY - 12),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: topColor.withValues(alpha: 0.045),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: topColor.withValues(alpha: 0.14), width: 0.8),
+              if (topSkills.isNotEmpty)
+                Positioned(
+                  left: 6,
+                  right: colSpacing + nodeWidth + 8,
+                  top: topLaneStartY - 12,
+                  height: dividerY - (topLaneStartY - 12),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: topColor.withValues(alpha: 0.045),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: topColor.withValues(alpha: 0.14), width: 0.8),
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 6,
-                right: colSpacing + nodeWidth + 8,
-                top: botLaneStartY - 10,
-                height: canvasHeight - botLaneStartY + 2,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: botColor.withValues(alpha: 0.045),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: botColor.withValues(alpha: 0.14), width: 0.8),
+              if (botSkills.isNotEmpty)
+                Positioned(
+                  left: 6,
+                  right: colSpacing + nodeWidth + 8,
+                  top: botLaneStartY - 10,
+                  height: canvasHeight - botLaneStartY + 2,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: botColor.withValues(alpha: 0.045),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: botColor.withValues(alpha: 0.14), width: 0.8),
+                    ),
                   ),
                 ),
-              ),
               // Lane Headers
-              Positioned(
-                left: padX,
-                top: topLaneStartY - 10,
-                child: Text(
-                  '${_getBranchTitle(topBranch)} PATH',
-                  style: TextStyle(color: topColor.withValues(alpha: 0.85), fontSize: 7.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+              if (topSkills.isNotEmpty)
+                Positioned(
+                  left: padX,
+                  top: topLaneStartY - 10,
+                  child: Text(
+                    '${_getBranchTitle(topBranch)} PATH',
+                    style: TextStyle(color: topColor.withValues(alpha: 0.85), fontSize: 7.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                  ),
                 ),
-              ),
-              Positioned(
-                left: padX,
-                top: dividerY + 6,
-                child: Text(
-                  '${_getBranchTitle(botBranch)} PATH',
-                  style: TextStyle(color: botColor.withValues(alpha: 0.85), fontSize: 7.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+              if (botSkills.isNotEmpty)
+                Positioned(
+                  left: padX,
+                  top: topSkills.isEmpty ? topLaneStartY - 10 : dividerY + 6,
+                  child: Text(
+                    '${_getBranchTitle(botBranch)} PATH',
+                    style: TextStyle(color: botColor.withValues(alpha: 0.85), fontSize: 7.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                  ),
                 ),
-              ),
 
               // 4 Tier Column Headers
               ...List.generate(4, (c) {

@@ -2903,22 +2903,61 @@ class SpatialCombatEngine extends ChangeNotifier {
     final sculptor = playerUnits.where((u) => u.isAshSculptor).firstOrNull ?? livingAllies.first;
     final target = livingEnemies.first;
 
+    final int nowMs = DateTime.now().millisecondsSinceEpoch;
     switch (fam) {
       case AshenFamiliarType.cinderHound:
         final dmg = applyDamageToTarget(target, (actingAlly.effectiveAttack * 0.85 * scale).round(), attacker: sculptor, isPhysical: false);
         target.burnDuration = max(target.burnDuration, 90);
+        lastBannerMessage = '🐾 ${fam.displayName.toUpperCase()}: Ember Pounce scorches ${target.name} ($dmg DMG)';
         addLog('FAMILIAR (Cinder Hound): Ember Pounce scorches ${target.name} for $dmg DMG + Burn!');
+        dispatchAction(SpatialActionEvent(
+          id: 'fam_${nowMs}_cinder',
+          attackerId: sculptor.id,
+          attackerName: fam.displayName,
+          skillName: 'Ember Pounce',
+          targetId: target.id,
+          targetName: target.name,
+          damage: dmg,
+          isPlayerAttacker: true,
+          timestampMs: nowMs,
+          isHolyOrMagic: true,
+        ));
         break;
       case AshenFamiliarType.boneRaven:
         final dmg = applyDamageToTarget(target, (actingAlly.effectiveAttack * 0.75 * scale).round(), attacker: sculptor, isPhysical: true);
         target.armor = max(0, target.armor - (20 * scale).round());
         sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 8);
+        lastBannerMessage = '🐾 ${fam.displayName.toUpperCase()}: Gale Peck hits ${target.name} ($dmg DMG • +8🔥)';
         addLog('FAMILIAR (Bone Raven): Gale Peck strikes ${target.name} for $dmg DMG (-20 Armor, +8 Cinders)!');
+        dispatchAction(SpatialActionEvent(
+          id: 'fam_${nowMs}_raven',
+          attackerId: sculptor.id,
+          attackerName: fam.displayName,
+          skillName: 'Gale Peck',
+          targetId: target.id,
+          targetName: target.name,
+          damage: dmg,
+          isPlayerAttacker: true,
+          timestampMs: nowMs,
+        ));
         break;
       case AshenFamiliarType.mireToad:
         final dmg = applyDamageToTarget(target, (actingAlly.effectiveAttack * 0.70 * scale).round(), attacker: sculptor, isPhysical: false);
         target.poisonStacks += 3;
+        lastBannerMessage = '🐾 ${fam.displayName.toUpperCase()}: Venom Spit blights ${target.name} ($dmg DMG • +3 Poison)';
         addLog('FAMILIAR (Mire Toad): Venom Spit hits ${target.name} for $dmg DMG (+3 Poison)!');
+        dispatchAction(SpatialActionEvent(
+          id: 'fam_${nowMs}_toad',
+          attackerId: sculptor.id,
+          attackerName: fam.displayName,
+          skillName: 'Venom Spit',
+          targetId: target.id,
+          targetName: target.name,
+          damage: dmg,
+          isPlayerAttacker: true,
+          timestampMs: nowMs,
+          isHolyOrMagic: true,
+        ));
         break;
       case AshenFamiliarType.sanctuaryOwl:
         livingAllies.sort((a, b) => (a.hp / a.maxHp).compareTo(b.hp / b.maxHp));
@@ -2927,15 +2966,49 @@ class SpatialCombatEngine extends ChangeNotifier {
         final shield = (35 * scale).round();
         lowest.hp = min(lowest.maxHp, lowest.hp + heal);
         lowest.aegisShield += shield;
+        lastBannerMessage = '🐾 ${fam.displayName.toUpperCase()}: Ward Chirp mends ${lowest.name} (+$heal HP • +$shield Aegis)';
         addLog('FAMILIAR (Sanctuary Owl): Ward Chirp mends ${lowest.name} (+$heal HP, +$shield Aegis)!');
+        dispatchAction(SpatialActionEvent(
+          id: 'fam_${nowMs}_owl',
+          attackerId: sculptor.id,
+          attackerName: fam.displayName,
+          skillName: 'Ward Chirp',
+          targetId: lowest.id,
+          targetName: lowest.name,
+          damage: 0,
+          isHeal: true,
+          healAmount: heal,
+          healTargetId: lowest.id,
+          isPlayerAttacker: true,
+          timestampMs: nowMs,
+          isHolyOrMagic: true,
+        ));
         break;
       case AshenFamiliarType.abyssalDrake:
         int totalDmg = 0;
-        for (final e in livingEnemies) {
-          totalDmg += applyDamageToTarget(e, (actingAlly.effectiveAttack * 0.95 * scale).round(), attacker: sculptor, isPhysical: false);
+        final Map<String, int> secondaryHits = {};
+        for (int i = 0; i < livingEnemies.length; i++) {
+          final e = livingEnemies[i];
+          final hit = applyDamageToTarget(e, (actingAlly.effectiveAttack * 0.95 * scale).round(), attacker: sculptor, isPhysical: false);
+          totalDmg += hit;
+          if (i > 0) secondaryHits[e.id] = hit;
         }
         sculptor.crucibleCinders = min(100, sculptor.crucibleCinders + 6);
+        lastBannerMessage = '🐾 ${fam.displayName.toUpperCase()}: Ashen Breath scorches all foes ($totalDmg DMG • +6🔥)';
         addLog('FAMILIAR (Abyssal Drake): Ashen Breath engulfs all foes for $totalDmg DMG (+6 Cinders)!');
+        dispatchAction(SpatialActionEvent(
+          id: 'fam_${nowMs}_drake',
+          attackerId: sculptor.id,
+          attackerName: fam.displayName,
+          skillName: 'Ashen Breath',
+          targetId: target.id,
+          targetName: target.name,
+          damage: totalDmg,
+          secondaryTargetHits: secondaryHits,
+          isPlayerAttacker: true,
+          timestampMs: nowMs,
+          isHolyOrMagic: true,
+        ));
         break;
     }
   }

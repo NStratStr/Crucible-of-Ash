@@ -1203,6 +1203,46 @@ class _AppShellState extends State<AppShell> {
     int? casualtiesOverride,
     BattlePerformanceSummary? battleReport,
   }) {
+    final bool isArenaVictory = _isArenaBattle || (_activeNode?.id.startsWith('arena_') == true);
+    if (isArenaVictory) {
+      final int arenaGoldBase = _activeNode?.rewardIchor ?? 180;
+      final int arenaSigilsBase = _activeNode?.rewardSigils ?? 1;
+      final bool gotArenaReward = DailyRewardLimitsService().consumeArenaReward();
+      final int earnedArenaGold = gotArenaReward ? arenaGoldBase : 0;
+      final int earnedArenaSigils = gotArenaReward ? arenaSigilsBase : 0;
+      final int preXpSculptorLevel = _crucibleSkillTreeState.sculptorLevel;
+      final levelUps = gotArenaReward ? _grantBrigadeXp(90) : <String>[];
+      setState(() {
+        _pvpWins++;
+        _isArenaBattle = false;
+        _totalIchor += earnedArenaGold;
+        _bloodlineSigils += earnedArenaSigils;
+        _activeNode = null;
+        final revivedAllies = _tickManager.allies.map((u) => u.copyWith(currentHp: u.maxHp)).toList();
+        _tickManager.updateSquads(allies: revivedAllies);
+      });
+      _savePvpRecord();
+      _saveCurrentState();
+      if (!gotArenaReward) {
+        levelUps.add('Daily Arena reward cap reached (${DailyRewardLimitsService.maxArenaRewardsPerDay}/${DailyRewardLimitsService.maxArenaRewardsPerDay}) — Rank win recorded!');
+      } else if (_crucibleSkillTreeState.sculptorLevel > preXpSculptorLevel) {
+        levelUps.insert(0, 'Ash Sculptor (Lv. $preXpSculptorLevel➔${_crucibleSkillTreeState.sculptorLevel})');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              gotArenaReward
+                  ? '⚔️ ARENA VICTORY! +$earnedArenaGold Gold, +$earnedArenaSigils Sigil(s) • Record: ${_pvpWins}W-${_pvpLosses}L'
+                  : '⚔️ ARENA VICTORY (Practice)! Daily 5/5 cap reached • Record: ${_pvpWins}W-${_pvpLosses}L',
+            ),
+            backgroundColor: const Color(0xFF2E7D32),
+          ),
+        );
+      }
+      return;
+    }
+
     final isLinearStage = _activeNode?.id.startsWith('linear_') == true;
     final String? stageCode = isLinearStage ? _activeNode!.id.replaceFirst('linear_', '') : null;
     final stageNum = _activeNode?.depth ?? 1;
@@ -1310,13 +1350,7 @@ class _AppShellState extends State<AppShell> {
       final int sculptorLevelsGained = _crucibleSkillTreeState.sculptorLevel - preXpSculptorLevel;
       final int bossMilestoneSp = 0;
       if (_isArenaBattle) {
-        _pvpWins++;
         _isArenaBattle = false;
-        _savePvpRecord();
-        final bool gotArenaReward = DailyRewardLimitsService().consumeArenaReward();
-        if (!gotArenaReward) {
-          levelUps.add('Daily Arena reward cap reached (${DailyRewardLimitsService.maxArenaRewardsPerDay}/${DailyRewardLimitsService.maxArenaRewardsPerDay}) — Rank win recorded!');
-        }
       }
       if (bossMilestoneSp > 0) {
         _crucibleSkillTreeState.availableSkillPoints += bossMilestoneSp;
@@ -2526,9 +2560,10 @@ class _AppShellState extends State<AppShell> {
 
   void _onCombatDefeat() {
     _activeGauntletTrial = null;
-    if (_isArenaBattle) {
+    if (_isArenaBattle || _activeNode?.id.startsWith('arena_') == true) {
       _pvpLosses++;
       _isArenaBattle = false;
+      _activeNode = null;
       _savePvpRecord();
     }
     // User requested rule: On death/wipe in a delve, player recovers 50% of accumulated delve loot
@@ -3093,8 +3128,30 @@ class _AppShellState extends State<AppShell> {
       pvpWins: _pvpWins,
       pvpLosses: _pvpLosses,
       onChallenge: (challenger) {
+        final arenaNode = CampaignNode(
+          id: 'arena_${challenger.id}',
+          depth: challenger.recommendedLevel,
+          verticalRatio: 0.5,
+          type: CampaignNodeType.skirmish,
+          name: 'Crucible Arena: ${challenger.title}',
+          description: challenger.subtitle,
+          nextNodeIds: const [],
+          rewardIchor: challenger.rewardGold,
+          rewardOre: 0,
+          rewardSigils: challenger.rewardSigils,
+          customBackgroundAsset: 'assets/images/backgrounds/battlefield_abyssal_rift.jpg',
+          isCurrent: true,
+          isReachable: true,
+        );
+        final healedAllies = _tickManager.allies.map((u) {
+          return u.currentHp <= 0 ? u.copyWith(currentHp: u.maxHp) : u;
+        }).toList();
+        _tickManager.updateSquads(allies: healedAllies);
+        _activeNode = arenaNode;
+        _activeDelveRoom = null;
+        _activeEnemyWaves = [challenger.enemies];
         _isArenaBattle = true;
-        _resetEncounter(challenger.enemies, BattleModifier.none, true);
+        _resetEncounter(challenger.enemies, BattleModifier.none, true, [challenger.enemies]);
         setState(() {
           _currentIndex = 1; // Switch to Battle Tab
         });
@@ -3754,6 +3811,9 @@ class _AppShellState extends State<AppShell> {
                     onOpenPlinthSculptory: _openPlinthSculptorySheet,
                     onBackToStandardCombat: () {
                       _isArenaBattle = false;
+                      if (_activeNode?.id.startsWith('arena_') == true) {
+                        _activeNode = null;
+                      }
                       GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);
                       setState(() {
                         _currentIndex = 0; // Return to Campaign Map
