@@ -2513,7 +2513,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                           fit: BoxFit.cover,
                           alignment: Alignment.topCenter,
                           errorBuilder: (context, error, stackTrace) => Image.asset(
-                            widget.backdropAsset ?? 'assets/images/backgrounds/battlefield_ashen_plains.png',
+                            widget.backdropAsset ??
+                                (widget.isBossEncounter
+                                    ? 'assets/images/backgrounds/battlefield_ashen_throne.jpg'
+                                    : 'assets/images/backgrounds/battlefield_ashen_plains.png'),
                             cacheWidth: 1600,
                             fit: BoxFit.cover,
                           ),
