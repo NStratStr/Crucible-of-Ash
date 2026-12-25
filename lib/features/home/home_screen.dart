@@ -42,6 +42,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenRefinery;
   final VoidCallback? onOpenFamiliars;
   final VoidCallback? onOpenArena;
+  final VoidCallback? onOpenWorldBoss;
   final int claimableBountyCount;
   final int unspentSkillPoints;
   final bool guideFirstSkillUpgrade;
@@ -89,6 +90,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenRefinery,
     this.onOpenFamiliars,
     this.onOpenArena,
+    this.onOpenWorldBoss,
     this.claimableBountyCount = 0,
     this.unspentSkillPoints = 0,
     this.guideFirstSkillUpgrade = false,
@@ -413,6 +415,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       'ARENA',
                       style: TextStyle(
                         color: Color(0xFFFF8A80),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 9.5,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (widget.onOpenWorldBoss != null) ...[
+            const SizedBox(width: 6),
+            InkWell(
+              onTap: widget.onOpenWorldBoss,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF281812),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFF9100).withValues(alpha: 0.7)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.whatshot, color: Color(0xFFFFB74D), size: 14),
+                    SizedBox(width: 4),
+                    Text(
+                      'WORLD BOSS',
+                      style: TextStyle(
+                        color: Color(0xFFFFB74D),
                         fontWeight: FontWeight.bold,
                         fontSize: 9.5,
                         letterSpacing: 0.6,

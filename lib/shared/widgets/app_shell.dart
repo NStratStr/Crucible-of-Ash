@@ -39,6 +39,8 @@ import '../../features/relics/relic_service.dart';
 import '../../features/ftue/awakening_dialog.dart';
 import '../../features/ftue/ftue_guidance_banner.dart';
 import '../../features/combat_spatial/crucible_arena_dialog.dart';
+import '../../features/combat_spatial/world_boss_dialog.dart';
+import '../../features/combat_spatial/world_boss_service.dart';
 import '../../features/ftue/ftue_service.dart';
 import '../../features/ftue/ftue_stage.dart';
 import '../../features/home/ashen_refinery_dialog.dart';
@@ -66,6 +68,7 @@ class _AppShellState extends State<AppShell> {
   int _pvpWins = 0;
   int _pvpLosses = 0;
   bool _isArenaBattle = false;
+  bool _isWorldBossBattle = false;
   static const String _pvpWinsPrefsKey = 'crucible_pvp_wins_v1';
   static const String _pvpLossesPrefsKey = 'crucible_pvp_losses_v1';
 
@@ -172,6 +175,7 @@ class _AppShellState extends State<AppShell> {
     _refineryService = AshenRefineryService()..load();
     _familiarService = FamiliarService()..load();
     DailyRewardLimitsService().init();
+    WorldBossService().init();
     _loadPvpRecord();
     SpatialCombatEngine.loadSavedFormation();
     _resetEncounter(null, BattleModifier.none, false);
@@ -1203,6 +1207,10 @@ class _AppShellState extends State<AppShell> {
     int? casualtiesOverride,
     BattlePerformanceSummary? battleReport,
   }) {
+    if (_isWorldBossBattle || _activeNode?.id == 'world_boss_daily') {
+      _handleWorldBossCompletion(battleReport?.totalDamageDealt ?? WorldBossService.bossMaxHp);
+      return;
+    }
     final bool isArenaVictory = _isArenaBattle || (_activeNode?.id.startsWith('arena_') == true);
     if (isArenaVictory) {
       final int arenaGoldBase = _activeNode?.rewardIchor ?? 180;
@@ -2558,7 +2566,11 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _onCombatDefeat() {
+  void _onCombatDefeat({int damageDealt = 0}) {
+    if (_isWorldBossBattle || _activeNode?.id == 'world_boss_daily') {
+      _handleWorldBossCompletion(damageDealt);
+      return;
+    }
     _activeGauntletTrial = null;
     if (_isArenaBattle || _activeNode?.id.startsWith('arena_') == true) {
       _pvpLosses++;
@@ -3121,6 +3133,134 @@ class _AppShellState extends State<AppShell> {
     return 'assets/images/backgrounds/battlefield_ashen_plains.png';
   }
 
+  void _handleWorldBossCompletion(int damageDealt) {
+    final payout = WorldBossService().resolveAttempt(damageDealt);
+    RelicEntity? forgedRelic;
+    if (!payout.isPracticeRun && payout.bonusRelicRarity != null) {
+      forgedRelic = _relicService.forgeRandomRelic(
+        rarity: payout.bonusRelicRarity,
+        chapter: _currentChapter,
+        sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      );
+    }
+
+    setState(() {
+      _isWorldBossBattle = false;
+      _activeNode = null;
+      _activeDelveRoom = null;
+      _activeEnemyWaves = null;
+      if (!payout.isPracticeRun) {
+        _totalIchor += payout.gold;
+        _cursedOre += payout.ore;
+        _bloodlineSigils += payout.sigils;
+        if (payout.catalysts > 0) {
+          for (int i = 0; i < payout.catalysts; i++) {
+            final bucket = i % 3;
+            if (bucket == 0) {
+              _brimSlagCores++;
+            } else if (bucket == 1) {
+              _solarIron++;
+            } else {
+              _quicksilver++;
+            }
+          }
+        }
+        if (payout.familiarCores > 0) {
+          _familiarService.addFamiliarCores(payout.familiarCores);
+        }
+      }
+      final revivedAllies = _tickManager.allies.map((u) => u.copyWith(currentHp: u.maxHp)).toList();
+      _tickManager.updateSquads(allies: revivedAllies);
+      _currentIndex = 0;
+    });
+
+    GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);
+    _saveCurrentState();
+
+    if (mounted) {
+      final parts = <String>[
+        '🔥 ${payout.tier.label} TIER',
+        'DMG: ${payout.damageDealt}${payout.isNewBest ? " (NEW BEST!)" : ""}',
+      ];
+      if (payout.isPracticeRun) {
+        parts.add(payout.bonusItemLabel);
+      } else {
+        final guar = <String>[
+          '+${payout.gold}G',
+          '+${payout.ore} Ore',
+          if (payout.sigils > 0) '+${payout.sigils} Sigil',
+          if (payout.catalysts > 0) '+${payout.catalysts} Cat',
+          if (payout.familiarCores > 0) '+${payout.familiarCores} Core',
+        ];
+        parts.add(guar.join(' '));
+        if (forgedRelic != null) {
+          parts.add('POOL WIN: ${forgedRelic.name} (${forgedRelic.rarity.name.toUpperCase()})');
+        } else if (payout.bonusItemLabel.isNotEmpty) {
+          parts.add('POOL WIN: ${payout.bonusItemLabel}');
+        }
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            parts.join(' • '),
+            style: const TextStyle(color: Color(0xFFFFE082), fontWeight: FontWeight.bold, fontSize: 11.5),
+          ),
+          backgroundColor: const Color(0xFF241311),
+          duration: const Duration(seconds: 6),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(color: payout.tier.color, width: 1.2),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _openWorldBossDialog() {
+    WorldBossDialog.show(
+      context,
+      sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      onChallenge: () {
+        final boss = WorldBossService.buildWorldBossEnemy(
+          sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+        );
+        final wbNode = CampaignNode(
+          id: 'world_boss_daily',
+          depth: _crucibleSkillTreeState.sculptorLevel,
+          verticalRatio: 0.5,
+          type: CampaignNodeType.boss,
+          name: 'World Boss: ${WorldBossService.bossName}',
+          description: 'Deal as much damage as possible to climb tiers and roll the bonus loot pool.',
+          nextNodeIds: const [],
+          rewardIchor: 0,
+          rewardOre: 0,
+          rewardSigils: 0,
+          customBackgroundAsset: 'assets/images/backgrounds/battlefield_ashen_throne.jpg',
+          isCurrent: true,
+          isReachable: true,
+        );
+        final healedAllies = _tickManager.allies.map((u) {
+          return u.currentHp <= 0 ? u.copyWith(currentHp: u.maxHp) : u;
+        }).toList();
+        _tickManager.updateSquads(allies: healedAllies);
+        _activeNode = wbNode;
+        _activeDelveRoom = null;
+        _activeEnemyWaves = [
+          [boss],
+        ];
+        _isArenaBattle = false;
+        _isWorldBossBattle = true;
+        _resetEncounter([boss], BattleModifier.none, true, [
+          [boss],
+        ]);
+        setState(() {
+          _currentIndex = 1; // Switch to Battle Tab
+        });
+      },
+    );
+  }
+
   void _openCrucibleArenaDialog() {
     CrucibleArenaDialog.show(
       context,
@@ -3177,6 +3317,7 @@ class _AppShellState extends State<AppShell> {
       onOpenRefinery: _openRefineryDialog,
       onOpenFamiliars: _openFamiliarMenagerieDialog,
       onOpenArena: _openCrucibleArenaDialog,
+      onOpenWorldBoss: _openWorldBossDialog,
       isFamiliarsUnlocked: _isFamiliarsUnlocked,
       claimableBountyCount: _claimableSanctuaryBountyCount,
       activeGeneral: _activeGeneralType,
@@ -3783,8 +3924,8 @@ class _AppShellState extends State<AppShell> {
                     onVictoryWithReport: (casualties, report) {
                       _onCombatVictory(casualtiesOverride: casualties, battleReport: report);
                     },
-                    onDefeat: () {
-                      _onCombatDefeat();
+                    onDefeatWithDamage: (dmg) {
+                      _onCombatDefeat(damageDealt: dmg);
                       GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);
                       setState(() {
                         _currentIndex = 0; // Return to Campaign Map
@@ -3811,7 +3952,9 @@ class _AppShellState extends State<AppShell> {
                     onOpenPlinthSculptory: _openPlinthSculptorySheet,
                     onBackToStandardCombat: () {
                       _isArenaBattle = false;
-                      if (_activeNode?.id.startsWith('arena_') == true) {
+                      _isWorldBossBattle = false;
+                      if (_activeNode?.id.startsWith('arena_') == true ||
+                          _activeNode?.id == 'world_boss_daily') {
                         _activeNode = null;
                       }
                       GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);

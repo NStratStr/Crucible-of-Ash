@@ -41,6 +41,7 @@ class SpatialBattleScreen extends StatefulWidget {
   final ValueChanged<int>? onVictoryWithCasualties;
   final void Function(int casualties, BattlePerformanceSummary report)? onVictoryWithReport;
   final VoidCallback? onDefeat;
+  final ValueChanged<int>? onDefeatWithDamage;
   final List<dynamic>? initialPlayerUnits; // UnitEntity or CombatUnitState
   final List<dynamic>? initialEnemyUnits;
   final List<List<UnitEntity>>? enemyWaves;
@@ -79,6 +80,7 @@ class SpatialBattleScreen extends StatefulWidget {
     this.onVictoryWithCasualties,
     this.onVictoryWithReport,
     this.onDefeat,
+    this.onDefeatWithDamage,
     this.initialPlayerUnits,
     this.initialEnemyUnits,
     this.enemyWaves,
@@ -3521,11 +3523,17 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                           textColor: const Color(0xFFFFF9C4),
                                           glowColor: const Color(0x6600E676),
                                         )
-                                      else if (_engine.isDefeat && widget.onDefeat != null)
+                                      else if (_engine.isDefeat && (widget.onDefeat != null || widget.onDefeatWithDamage != null))
                                         _buildGothicActionButton(
                                           icon: Icons.home,
                                           label: 'RETURN TO CAMP',
-                                          onPressed: widget.onDefeat,
+                                          onPressed: () {
+                                            if (widget.onDefeatWithDamage != null) {
+                                              widget.onDefeatWithDamage!(_engine.totalDamageDealt);
+                                            } else {
+                                              widget.onDefeat?.call();
+                                            }
+                                          },
                                           gradientColors: const [Color(0xFFC62828), Color(0xFF880E16)],
                                           borderColor: const Color(0xFFFF8A80),
                                           textColor: Colors.white,
