@@ -167,6 +167,7 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
       rarity: isRoleCraft ? _rarityForCraftTier(activeTier) : null,
       chapter: widget.currentChapter,
       stageDepth: widget.completedLinearStages + 1,
+      sculptorLevel: widget.sculptorLevel,
       forcedSetType: forcedSetType,
     );
 
@@ -2526,7 +2527,33 @@ class _RelicForgeScreenState extends State<RelicForgeScreen> {
                   'GEAR TIER (SCULPTOR LV.${widget.sculptorLevel}):',
                   style: const TextStyle(color: Color(0xFF8E8EA0), fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
+                Builder(
+                  builder: (context) {
+                    final int pTier = RelicEntity.forgeTierForLevel(widget.sculptorLevel);
+                    final double pMult = RelicEntity.forgeTierStatMultiplier(pTier);
+                    final int? nextLv = pTier >= 5 ? null : (pTier == 1 ? 20 : (pTier + 1) * 10);
+                    return Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF241D12),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: const Color(0xFFFFD54F).withValues(alpha: 0.5)),
+                      ),
+                      child: Text(
+                        nextLv != null
+                            ? 'POWER T$pTier (${pMult.toStringAsFixed(2)}×) • NEXT LV.$nextLv'
+                            : 'POWER T$pTier (${pMult.toStringAsFixed(2)}×) MAX',
+                        style: const TextStyle(
+                          color: Color(0xFFFFD54F),
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 for (final t in [
                   (tier: 1, label: 'TIER I • RARE (Lv.1)', reqLv: 1, color: const Color(0xFF42A5F5)),
                   (tier: 2, label: 'TIER II • EPIC (Lv.5)', reqLv: 5, color: const Color(0xFFAB47BC)),

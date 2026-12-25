@@ -35,6 +35,7 @@ void main() {
             onSelectNode: (_) {},
             currentChapter: 1,
             maxUnlockedChapter: 2,
+            sculptorLevel: 10,
             onChapterChanged: (ch) => switchedChapter = ch,
           ),
         ),
@@ -74,6 +75,29 @@ void main() {
       await tester.pump();
 
       expect(switchedChapter, equals(1));
+    });
+
+    testWidgets('Shows locked LV.10 badge when Chapter 2 is unlocked but Sculptor level is below 10', (tester) async {
+      final nodes = CampaignMapGenerator.generateCampaignForChapter(1);
+      int switchedChapter = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CampaignMapScreen(
+            nodes: nodes,
+            onSelectNode: (_) {},
+            currentChapter: 1,
+            maxUnlockedChapter: 2,
+            sculptorLevel: 5,
+            onChapterChanged: (ch) => switchedChapter = ch,
+          ),
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('next_chapter_button')), findsNothing);
+      expect(find.byKey(const ValueKey('next_chapter_locked_badge')), findsOneWidget);
+      expect(find.text('LV.10'), findsOneWidget);
+      expect(switchedChapter, equals(0));
     });
   });
 }

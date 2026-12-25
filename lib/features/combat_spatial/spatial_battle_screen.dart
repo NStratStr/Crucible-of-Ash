@@ -13,6 +13,7 @@ import '../settings/settings_service.dart';
 import '../relics/relic_service.dart';
 import '../generals/general_command_service.dart';
 import '../plinths/plinth_service.dart';
+import '../summoning/familiar_service.dart';
 import 'models/spatial_combat_models.dart';
 import 'spatial_combat_engine.dart';
 import 'models/crucible_skill_tree_models.dart';
@@ -54,6 +55,8 @@ class SpatialBattleScreen extends StatefulWidget {
   final GeneralCommandService? commandService;
   final PlinthService? plinthService;
   final CrucibleSkillTreeState? skillTreeState;
+  final AshenFamiliarType? activeFamiliar;
+  final int familiarRank;
   final VoidCallback? onOpenPlinthSculptory;
   final int maxDeployableUnits;
   final int spindleTier;
@@ -90,6 +93,8 @@ class SpatialBattleScreen extends StatefulWidget {
     this.commandService,
     this.plinthService,
     this.skillTreeState,
+    this.activeFamiliar,
+    this.familiarRank = 1,
     this.onOpenPlinthSculptory,
     this.maxDeployableUnits = 2,
     this.spindleTier = 1,
@@ -445,6 +450,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       onUnitStatUpgraded: widget.onUnitStatUpgraded,
     );
     _engine.isActionPauseEnabled = true;
+    _engine.setActiveFamiliar(widget.activeFamiliar, rank: widget.familiarRank);
     for (final u in [..._engine.playerUnits, ..._engine.enemyUnits]) {
       _visualUnitHp[u.id] = u.hp;
       _lastCommittedUnitHp[u.id] = u.hp;
@@ -2213,6 +2219,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       onUnitStatUpgraded: widget.onUnitStatUpgraded,
     );
     _engine.isActionPauseEnabled = true;
+    _engine.setActiveFamiliar(widget.activeFamiliar, rank: widget.familiarRank);
     for (final u in [..._engine.playerUnits, ..._engine.enemyUnits]) {
       _visualUnitHp[u.id] = u.hp;
       _lastCommittedUnitHp[u.id] = u.hp;
@@ -10618,6 +10625,44 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             ),
                             const SizedBox(width: 6),
                             buildCinderMeter(),
+                            if (_engine.activeFamiliar != null) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                preferBelow: false,
+                                message:
+                                    '${_engine.activeFamiliar!.displayName} (Rank ${_engine.familiarRank}): ${_engine.activeFamiliar!.bonusSummaryForRank(_engine.familiarRank)} • Procs every 4 ally actions',
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1E1428),
+                                    borderRadius: BorderRadius.circular(3),
+                                    border: Border.all(
+                                      color: _engine.activeFamiliar!.color.withValues(alpha: 0.7),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _engine.activeFamiliar!.icon,
+                                        size: 10,
+                                        color: _engine.activeFamiliar!.color,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${_engine.activeFamiliar!.displayName.toUpperCase()} R${_engine.familiarRank}',
+                                        style: TextStyle(
+                                          fontSize: 7.5,
+                                          color: _engine.activeFamiliar!.color,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),

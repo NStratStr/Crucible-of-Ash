@@ -817,6 +817,7 @@ class RelicService extends ChangeNotifier {
     RelicRarity? rarity,
     int chapter = 1,
     int stageDepth = 1,
+    int sculptorLevel = 1,
     RelicSetType? forcedSetType,
     RelicSlot? forcedSlot,
     RelicJewelType? socketedJewel,
@@ -826,6 +827,7 @@ class RelicService extends ChangeNotifier {
       rarity: rarity,
       chapter: chapter,
       stageDepth: stageDepth,
+      sculptorLevel: sculptorLevel,
       forcedSetType: forcedSetType,
       forcedSlot: forcedSlot,
       socketedJewel: socketedJewel,
@@ -848,6 +850,7 @@ class RelicService extends ChangeNotifier {
     RelicRarity? rarity,
     int chapter = 1,
     int stageDepth = 1,
+    int sculptorLevel = 1,
     RelicSetType? forcedSetType,
     RelicSlot? forcedSlot,
     RelicJewelType? socketedJewel,
@@ -881,9 +884,13 @@ class RelicService extends ChangeNotifier {
       }
     }
 
-    final multiplier = rollRarity == RelicRarity.legendary
+    final baseRarityMult = rollRarity == RelicRarity.legendary
         ? 2.2
         : (rollRarity == RelicRarity.epic ? 1.6 : (rollRarity == RelicRarity.rare ? 1.0 : 0.65));
+    final forgeTierMult = RelicEntity.forgeTierStatMultiplier(
+      RelicEntity.forgeTierForLevel(sculptorLevel),
+    );
+    final multiplier = baseRarityMult * forgeTierMult;
 
     int atk = 0;
     int def = 0;

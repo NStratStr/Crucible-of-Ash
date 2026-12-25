@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../core/services/daily_reward_limits_service.dart';
 import '../../shared/models/relic_entity.dart';
 import '../../shared/models/unit_entity.dart';
 import '../../shared/widgets/gothic_header_bar.dart';
@@ -869,6 +870,29 @@ class _CatacombDelveScreenState extends State<CatacombDelveScreen> {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(width: 6),
+                    // Daily Reward Limits Pill (Tower & Delve)
+                    Builder(
+                      builder: (context) {
+                        final limits = DailyRewardLimitsService();
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF131B26),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: const Color(0xFF69F0AE).withValues(alpha: 0.45)),
+                          ),
+                          child: Text(
+                            'REWARDS T:${limits.towerRemaining}/${DailyRewardLimitsService.maxTowerRewardsPerDay} D:${limits.delveRemaining}/${DailyRewardLimitsService.maxDelveRewardsPerDay}',
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF69F0AE),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(width: 6),
                     // Crypt Keys Pill

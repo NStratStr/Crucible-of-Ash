@@ -64,8 +64,32 @@ class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
   int _totalIchor = 150;
   int _pvpWins = 0;
-  final int _pvpLosses = 0;
+  int _pvpLosses = 0;
   bool _isArenaBattle = false;
+  static const String _pvpWinsPrefsKey = 'crucible_pvp_wins_v1';
+  static const String _pvpLossesPrefsKey = 'crucible_pvp_losses_v1';
+
+  Future<void> _loadPvpRecord() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final wins = prefs.getInt(_pvpWinsPrefsKey) ?? 0;
+      final losses = prefs.getInt(_pvpLossesPrefsKey) ?? 0;
+      if (mounted) {
+        setState(() {
+          _pvpWins = wins;
+          _pvpLosses = losses;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _savePvpRecord() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_pvpWinsPrefsKey, _pvpWins);
+      await prefs.setInt(_pvpLossesPrefsKey, _pvpLosses);
+    } catch (_) {}
+  }
   int _cursedOre = 50;
   int _bloodlineSigils = 0;
   int _brimSlagCores = 2;
@@ -147,6 +171,8 @@ class _AppShellState extends State<AppShell> {
     _ftueService = FtueService();
     _refineryService = AshenRefineryService()..load();
     _familiarService = FamiliarService()..load();
+    DailyRewardLimitsService().init();
+    _loadPvpRecord();
     SpatialCombatEngine.loadSavedFormation();
     _resetEncounter(null, BattleModifier.none, false);
     _inventory = [];
@@ -1286,7 +1312,11 @@ class _AppShellState extends State<AppShell> {
       if (_isArenaBattle) {
         _pvpWins++;
         _isArenaBattle = false;
-        DailyRewardLimitsService().consumeArenaReward();
+        _savePvpRecord();
+        final bool gotArenaReward = DailyRewardLimitsService().consumeArenaReward();
+        if (!gotArenaReward) {
+          levelUps.add('Daily Arena reward cap reached (${DailyRewardLimitsService.maxArenaRewardsPerDay}/${DailyRewardLimitsService.maxArenaRewardsPerDay}) — Rank win recorded!');
+        }
       }
       if (bossMilestoneSp > 0) {
         _crucibleSkillTreeState.availableSkillPoints += bossMilestoneSp;
@@ -2496,6 +2526,11 @@ class _AppShellState extends State<AppShell> {
 
   void _onCombatDefeat() {
     _activeGauntletTrial = null;
+    if (_isArenaBattle) {
+      _pvpLosses++;
+      _isArenaBattle = false;
+      _savePvpRecord();
+    }
     // User requested rule: On death/wipe in a delve, player recovers 50% of accumulated delve loot
     final int consolationAsh = max(25, (_dungeonDelveIchor * 0.50).round());
     final int consolationOre = (_dungeonDelveOre * 0.50).round();
@@ -2619,6 +2654,21 @@ class _AppShellState extends State<AppShell> {
               _launchDelveCombat(room, squadWithHp);
             },
             onExtractionConfirmed: ({required ichor, required ore, required sigils, required plinthShards}) {
+              final limits = DailyRewardLimitsService();
+              final bool hasDelveReward = limits.consumeDelveReward();
+              final bool hasTowerReward =
+                  _delveService.bestFloorCleared >= 1 ? limits.consumeTowerReward() : false;
+              if (!hasDelveReward && !hasTowerReward) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Daily reward limit reached (Delve ${DailyRewardLimitsService.maxDelveRewardsPerDay}/day • Tower ${DailyRewardLimitsService.maxTowerRewardsPerDay}/day) — practice run completed!',
+                    ),
+                    backgroundColor: const Color(0xFF37474F),
+                  ),
+                );
+                return;
+              }
               final int delveCatalystRoll = (ichor + ore) % 3;
               int addSlag = 0;
               int addSolar = 0;
@@ -3224,6 +3274,8 @@ class _AppShellState extends State<AppShell> {
         _crucibleSkillTreeState = CrucibleSkillTreeState()
           ..availableSkillPoints = 0;
         _pvpWins = 0;
+        _pvpLosses = 0;
+        _savePvpRecord();
         SpatialCombatEngine.clearSavedFormation();
         _totalIchor = 150;
         _cursedOre = 50;
@@ -3609,6 +3661,18 @@ class _AppShellState extends State<AppShell> {
                     onOpenSculptorStatus: _openOutOfBattleSkillTree,
                     onOpenSettings: () => SettingsDialog.show(context, onResetSave: _resetToFreshPrologue),
                     onChapterChanged: (ch) {
+                      final reqLv = CampaignMapGenerator.requiredSculptorLevelForChapter(ch);
+                      if (ch > _currentChapter && _crucibleSkillTreeState.sculptorLevel < reqLv) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Chapter $ch requires Ash Sculptor Lv. $reqLv (Current: Lv. ${_crucibleSkillTreeState.sculptorLevel}).',
+                            ),
+                            backgroundColor: const Color(0xFF37474F),
+                          ),
+                        );
+                        return;
+                      }
                       setState(() {
                         _currentChapter = ch;
                         _campaignNodes = CampaignMapGenerator.generateCampaignForChapter(ch);
@@ -3618,6 +3682,7 @@ class _AppShellState extends State<AppShell> {
                     completedLinearStages: _completedLinearStages,
                     stageStars: _stageStarsForActiveTier,
                     availableSkillPoints: _crucibleSkillTreeState.availableSkillPoints,
+                    sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
                     onSweepStage: _handleInstantExtractStage,
                   ),
                   // Tab 1: Tactical Arena (Spatial Battlefield)
@@ -3671,6 +3736,10 @@ class _AppShellState extends State<AppShell> {
                     relicService: _relicService,
                     plinthService: _plinthService,
                     skillTreeState: _crucibleSkillTreeState,
+                    activeFamiliar: _familiarService.activeFamiliar,
+                    familiarRank: _familiarService.activeFamiliar != null
+                        ? _familiarService.rankOf(_familiarService.activeFamiliar!)
+                        : 1,
                     initialGold: _totalIchor,
                     initialOre: _cursedOre,
                     initialSigils: _bloodlineSigils,
@@ -3684,6 +3753,7 @@ class _AppShellState extends State<AppShell> {
                     onUnitStatUpgraded: _applyPersistedUnitStatUpgrade,
                     onOpenPlinthSculptory: _openPlinthSculptorySheet,
                     onBackToStandardCombat: () {
+                      _isArenaBattle = false;
                       GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);
                       setState(() {
                         _currentIndex = 0; // Return to Campaign Map

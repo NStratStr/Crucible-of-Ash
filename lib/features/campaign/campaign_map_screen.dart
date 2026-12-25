@@ -3,6 +3,7 @@ import '../../core/combat_math.dart';
 import '../../shared/models/expedition_boon.dart';
 import 'ascension_tier_data.dart';
 import 'ascension_tier_dialog.dart';
+import 'campaign_map_generator.dart';
 import 'campaign_node.dart';
 import 'linear_campaign_stage.dart';
 
@@ -214,6 +215,7 @@ class CampaignMapScreen extends StatefulWidget {
   final int completedLinearStages;
   final Map<String, int> stageStars;
   final int availableSkillPoints;
+  final int sculptorLevel;
   final ValueChanged<LinearCampaignStage>? onSweepStage;
 
   const CampaignMapScreen({
@@ -246,6 +248,7 @@ class CampaignMapScreen extends StatefulWidget {
     this.completedLinearStages = 0,
     this.stageStars = const {},
     this.availableSkillPoints = 0,
+    this.sculptorLevel = 1,
     this.onSweepStage,
   });
 
@@ -420,13 +423,63 @@ class _CampaignMapScreenState extends State<CampaignMapScreen> {
                 ),
               ),
               if (widget.currentChapter < widget.maxUnlockedChapter && widget.onChapterChanged != null)
-                IconButton(
-                  key: const ValueKey('next_chapter_button'),
-                  tooltip: 'Next Chapter',
-                  icon: Icon(Icons.chevron_right, size: 18, color: theme.secondaryColor),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                  onPressed: () => widget.onChapterChanged!(widget.currentChapter + 1),
+                Builder(
+                  builder: (context) {
+                    final int nextCh = widget.currentChapter + 1;
+                    final int reqLv = CampaignMapGenerator.requiredSculptorLevelForChapter(nextCh);
+                    final bool isLevelLocked = widget.sculptorLevel < reqLv;
+                    if (!isLevelLocked) {
+                      return IconButton(
+                        key: const ValueKey('next_chapter_button'),
+                        tooltip: 'Next Chapter',
+                        icon: Icon(Icons.chevron_right, size: 18, color: theme.secondaryColor),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                        onPressed: () => widget.onChapterChanged!(nextCh),
+                      );
+                    }
+                    return Tooltip(
+                      message: 'Chapter $nextCh requires Ash Sculptor Lv. $reqLv (Current: Lv. ${widget.sculptorLevel})',
+                      child: InkWell(
+                        key: const ValueKey('next_chapter_locked_badge'),
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Chapter $nextCh requires Ash Sculptor Lv. $reqLv (Current: Lv. ${widget.sculptorLevel}).',
+                              ),
+                              backgroundColor: const Color(0xFF37474F),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(4),
+                        child: Container(
+                          margin: const EdgeInsets.only(left: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A1620),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.lock_outline, size: 10, color: Colors.amber),
+                              const SizedBox(width: 2),
+                              Text(
+                                'LV.$reqLv',
+                                style: const TextStyle(
+                                  fontSize: 8.0,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.amber,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),

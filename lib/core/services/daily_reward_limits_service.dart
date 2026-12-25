@@ -20,6 +20,7 @@ class DailyRewardLimitsService {
   int _towerUsed = 0;
   int _delveUsed = 0;
   int _arenaUsed = 0;
+  bool _initialized = false;
 
   String _todayString() {
     final now = DateTime.now();
@@ -33,7 +34,9 @@ class DailyRewardLimitsService {
       _towerUsed = 0;
       _delveUsed = 0;
       _arenaUsed = 0;
-      _persist();
+      if (_initialized) {
+        _persist();
+      }
     }
   }
 
@@ -44,11 +47,13 @@ class DailyRewardLimitsService {
       _towerUsed = prefs.getInt(_keyTowerUsed) ?? 0;
       _delveUsed = prefs.getInt(_keyDelveUsed) ?? 0;
       _arenaUsed = prefs.getInt(_keyArenaUsed) ?? 0;
+      _initialized = true;
       _rolloverIfNeeded();
     } catch (_) {}
   }
 
   Future<void> _persist() async {
+    if (!_initialized) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_keyDate, _lastDate);
