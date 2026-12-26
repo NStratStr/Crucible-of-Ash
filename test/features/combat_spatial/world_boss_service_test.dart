@@ -1,9 +1,12 @@
 import 'dart:math';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ashen_crucible/core/combat_math.dart';
 import 'package:ashen_crucible/core/services/boss_loot_pity_service.dart';
 import 'package:ashen_crucible/core/services/daily_reward_limits_service.dart';
+import 'package:ashen_crucible/features/combat_spatial/models/spatial_combat_models.dart';
 import 'package:ashen_crucible/features/combat_spatial/spatial_combat_engine.dart';
+import 'package:ashen_crucible/features/combat_spatial/world_boss_result_dialog.dart';
 import 'package:ashen_crucible/features/combat_spatial/world_boss_service.dart';
 import 'package:ashen_crucible/shared/models/relic_entity.dart';
 import 'package:ashen_crucible/shared/models/unit_entity.dart';
@@ -317,6 +320,125 @@ void main() {
         DailyRewardLimitsService.formattedTimeUntilReset(now: DateTime(2026, 12, 25, 23, 20)),
         '40m',
       );
+    });
+  });
+
+  group('WorldBossResultDialog Widget Tests', () {
+    testWidgets('renders cleanly at 852x393 landscape and triggers Challenge Again', (tester) async {
+      tester.view.physicalSize = const Size(852, 393);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      bool challengedAgain = false;
+      final boss = WorldBossService.rotation.first;
+      final tier = WorldBossService.tierForDamage(12400);
+      final payout = WorldBossPayout(
+        tier: tier,
+        damageDealt: 12400,
+        isNewBest: true,
+        isPracticeRun: false,
+        gold: tier.guaranteedGold,
+        ore: tier.guaranteedOre,
+        sigils: tier.guaranteedSigils,
+        catalysts: 1,
+        familiarCores: 0,
+        bonusRelicRarity: RelicRarity.epic,
+        bonusItemLabel: 'Epic Relic (Pool)',
+      );
+      const relic = RelicEntity(
+        id: 'test_wb_relic',
+        name: 'Cinderforged Edge',
+        slot: RelicSlot.weapon,
+        rarity: RelicRarity.epic,
+        setType: RelicSetType.pyrebound,
+        bonusAttack: 42,
+        description: 'Test World Boss reward relic.',
+      );
+      const report = BattlePerformanceSummary(
+        totalDamageDealt: 12400,
+        totalDamageTaken: 3200,
+        totalHealingDone: 640,
+        totalShieldingDone: 300,
+        totalCinderGenerated: 140,
+        durationSeconds: 90,
+        casualties: 0,
+        unitStats: [
+          CombatUnitPerformance(
+            unitId: 'ash_sculptor',
+            unitName: 'Blood Alchemist',
+            damageDealt: 8400,
+            damageTaken: 1200,
+            healingDone: 400,
+            shieldingDone: 0,
+            cinderGenerated: 90,
+            hpRemaining: 1200,
+            maxHp: 2400,
+            isCommander: true,
+          ),
+          CombatUnitPerformance(
+            unitId: 'vanguard_1',
+            unitName: 'Iron Vanguard',
+            damageDealt: 4000,
+            damageTaken: 2000,
+            healingDone: 240,
+            shieldingDone: 300,
+            cinderGenerated: 50,
+            hpRemaining: 900,
+            maxHp: 2800,
+            isCommander: false,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    WorldBossResultDialog.show(
+                      ctx,
+                      boss: boss,
+                      payout: payout,
+                      forgedRelic: relic,
+                      triggeredPity: true,
+                      pityClears: 0,
+                      attemptsRemaining: 1,
+                      rageStacksReached: 5,
+                      endedByTimer: true,
+                      bossDefeated: false,
+                      report: report,
+                      onChallengeAgain: () => challengedAgain = true,
+                    );
+                  },
+                  child: const Text('OPEN RESULT'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('OPEN RESULT'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('RAID TIMER COMPLETE'), findsOneWidget);
+      expect(find.text('GOLD'), findsOneWidget);
+      expect(find.text('12,400 DMG'), findsOneWidget);
+      expect(find.text('★ NEW BEST!'), findsOneWidget);
+      expect(find.text('★ PITY 5/5 GUARANTEE'), findsOneWidget);
+      expect(find.text('Cinderforged Edge'), findsOneWidget);
+      expect(find.text('Blood Alchemist'), findsOneWidget);
+      expect(find.text('Iron Vanguard'), findsOneWidget);
+      expect(find.text('CHALLENGE AGAIN (1/2)'), findsOneWidget);
+      expect(find.text('CLAIM & CONTINUE'), findsOneWidget);
+
+      await tester.tap(find.text('CHALLENGE AGAIN (1/2)'));
+      await tester.pumpAndSettle();
+      expect(challengedAgain, isTrue);
     });
   });
 }

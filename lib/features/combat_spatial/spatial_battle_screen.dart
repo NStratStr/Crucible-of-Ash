@@ -43,6 +43,13 @@ class SpatialBattleScreen extends StatefulWidget {
   final void Function(int casualties, BattlePerformanceSummary report)? onVictoryWithReport;
   final VoidCallback? onDefeat;
   final ValueChanged<int>? onDefeatWithDamage;
+  final void Function(
+    int damageDealt,
+    BattlePerformanceSummary report, {
+    required bool endedByTimer,
+    required bool bossDefeated,
+    required int rageStacks,
+  })? onWorldBossComplete;
   final List<dynamic>? initialPlayerUnits; // UnitEntity or CombatUnitState
   final List<dynamic>? initialEnemyUnits;
   final List<List<UnitEntity>>? enemyWaves;
@@ -83,6 +90,7 @@ class SpatialBattleScreen extends StatefulWidget {
     this.onVictoryWithReport,
     this.onDefeat,
     this.onDefeatWithDamage,
+    this.onWorldBossComplete,
     this.initialPlayerUnits,
     this.initialEnemyUnits,
     this.enemyWaves,
@@ -388,7 +396,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   double _cameraZoomRemainingSec = 0.0;
   double _cameraZoomDurationSec = 0.25;
   bool _isSlowMoFinisher = false;
-  bool _worldBossTimeoutTriggered = false;
+  bool _worldBossCompleted = false;
 
   // Option 3: Interactive Forge Strike Tactile Finisher
   bool _isForgeStrikeActive = false;
@@ -513,17 +521,34 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   void _onEngineUpdate() {
     if (!mounted) return;
 
-    if (widget.isWorldBoss &&
-        !_worldBossTimeoutTriggered &&
-        !_engine.isVictory &&
-        !_engine.isDefeat &&
-        _engine.currentTick >= WorldBossService.raidDurationSeconds * 30) {
-      _worldBossTimeoutTriggered = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        widget.onDefeatWithDamage?.call(_engine.totalDamageDealt);
-      });
-      return;
+    if (widget.isWorldBoss && !_worldBossCompleted) {
+      final bool timedOut = !_engine.isVictory &&
+          !_engine.isDefeat &&
+          _engine.currentTick >= WorldBossService.raidDurationSeconds * 30;
+      if (timedOut || _engine.isDefeat || _engine.isVictory) {
+        _worldBossCompleted = true;
+        _engine.isRunning = false;
+        final bool endedByTimer = timedOut;
+        final bool bossDefeated = _engine.isVictory;
+        final report = _engine.buildPerformanceSummary();
+        final int dmg = _engine.totalDamageDealt;
+        final int rage = _engine.worldBossRageStacks;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (widget.onWorldBossComplete != null) {
+            widget.onWorldBossComplete!(
+              dmg,
+              report,
+              endedByTimer: endedByTimer,
+              bossDefeated: bossDefeated,
+              rageStacks: rage,
+            );
+          } else {
+            widget.onDefeatWithDamage?.call(dmg);
+          }
+        });
+        return;
+      }
     }
 
     // GDD Sec 7.1: Ashen Reckoning Phase Transition Tracking
@@ -2234,7 +2259,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   }
 
   void _restartCombatEncounter() {
-    _worldBossTimeoutTriggered = false;
+    _worldBossCompleted = false;
     for (final t in _animTimers) {
       t.cancel();
     }
@@ -3161,7 +3186,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                     ),
 
                   // Victory / Defeat Tactical Overlay Banner
-                  if ((_engine.isVictory || _engine.isDefeat) && !_holdEndOfBattleOverlay)
+                  if ((_engine.isVictory || _engine.isDefeat) &&
+                      !_holdEndOfBattleOverlay &&
+                      !(widget.isWorldBoss && _worldBossCompleted))
                     Positioned.fill(
                       child: Container(
                         color: Colors.black.withValues(alpha: 0.85),

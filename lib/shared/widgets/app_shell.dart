@@ -41,6 +41,7 @@ import '../../features/ftue/awakening_dialog.dart';
 import '../../features/ftue/ftue_guidance_banner.dart';
 import '../../features/combat_spatial/crucible_arena_dialog.dart';
 import '../../features/combat_spatial/world_boss_dialog.dart';
+import '../../features/combat_spatial/world_boss_result_dialog.dart';
 import '../../features/combat_spatial/world_boss_service.dart';
 import '../../features/ftue/ftue_service.dart';
 import '../../features/ftue/ftue_stage.dart';
@@ -70,6 +71,7 @@ class _AppShellState extends State<AppShell> {
   int _pvpLosses = 0;
   bool _isArenaBattle = false;
   bool _isWorldBossBattle = false;
+  int _worldBossRunCounter = 0;
   static const String _pvpWinsPrefsKey = 'crucible_pvp_wins_v1';
   static const String _pvpLossesPrefsKey = 'crucible_pvp_losses_v1';
 
@@ -3135,7 +3137,13 @@ class _AppShellState extends State<AppShell> {
     return 'assets/images/backgrounds/battlefield_ashen_plains.png';
   }
 
-  void _handleWorldBossCompletion(int damageDealt) {
+  void _handleWorldBossCompletion(
+    int damageDealt, {
+    BattlePerformanceSummary? report,
+    bool endedByTimer = false,
+    bool bossDefeated = false,
+    int rageStacks = 0,
+  }) {
     final bossDef = WorldBossService.activeBoss;
     final payout = WorldBossService().resolveAttempt(damageDealt);
     bool triggeredPity = false;
@@ -3192,89 +3200,70 @@ class _AppShellState extends State<AppShell> {
     _saveCurrentState();
 
     if (mounted) {
-      final parts = <String>[
-        '🔥 ${payout.tier.label} TIER',
-        'DMG: ${payout.damageDealt}${payout.isNewBest ? " (NEW BEST!)" : ""}',
-      ];
-      if (payout.isPracticeRun) {
-        parts.add(payout.bonusItemLabel);
-      } else {
-        final guar = <String>[
-          '+${payout.gold}G',
-          '+${payout.ore} Ore',
-          if (payout.sigils > 0) '+${payout.sigils} Sigil',
-          if (payout.catalysts > 0) '+${payout.catalysts} Cat',
-          if (payout.familiarCores > 0) '+${payout.familiarCores} Core',
-        ];
-        parts.add(guar.join(' '));
-        if (forgedRelic != null) {
-          final prefix = triggeredPity ? 'PITY 5/5' : 'POOL WIN';
-          parts.add('$prefix: ${forgedRelic.name} (${forgedRelic.rarity.name.toUpperCase()})');
-        } else if (payout.bonusItemLabel.isNotEmpty) {
-          parts.add('POOL WIN: ${payout.bonusItemLabel}');
-        }
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            parts.join(' • '),
-            style: const TextStyle(color: Color(0xFFFFE082), fontWeight: FontWeight.bold, fontSize: 11.5),
-          ),
-          backgroundColor: const Color(0xFF241311),
-          duration: const Duration(seconds: 6),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: payout.tier.color, width: 1.2),
-          ),
-        ),
+      GlobalAudioService().playSfx('sfx_victory', volumeMultiplier: 0.70);
+      WorldBossResultDialog.show(
+        context,
+        boss: bossDef,
+        payout: payout,
+        forgedRelic: forgedRelic,
+        triggeredPity: triggeredPity,
+        pityClears: BossLootPityService().clearsWithoutRare,
+        attemptsRemaining: WorldBossService().attemptsRemaining,
+        rageStacksReached: rageStacks,
+        endedByTimer: endedByTimer,
+        bossDefeated: bossDefeated,
+        report: report,
+        onChallengeAgain: _launchWorldBossRaid,
       );
     }
+  }
+
+  void _launchWorldBossRaid() {
+    final bossDef = WorldBossService.activeBoss;
+    final boss = WorldBossService.buildWorldBossEnemy(
+      sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+      boss: bossDef,
+    );
+    final wbNode = CampaignNode(
+      id: 'world_boss_daily',
+      depth: _crucibleSkillTreeState.sculptorLevel,
+      verticalRatio: 0.5,
+      type: CampaignNodeType.boss,
+      name: 'World Boss: ${bossDef.name}',
+      description: '${bossDef.affixLabel} — ${bossDef.weaknessLabel}',
+      nextNodeIds: const [],
+      rewardIchor: 0,
+      rewardOre: 0,
+      rewardSigils: 0,
+      customBackgroundAsset: bossDef.backdropAsset,
+      isCurrent: true,
+      isReachable: true,
+    );
+    final healedAllies = _tickManager.allies.map((u) {
+      return u.currentHp <= 0 ? u.copyWith(currentHp: u.maxHp) : u;
+    }).toList();
+    _tickManager.updateSquads(allies: healedAllies);
+    _activeNode = wbNode;
+    _activeDelveRoom = null;
+    _activeEnemyWaves = [
+      [boss],
+    ];
+    _isArenaBattle = false;
+    _isWorldBossBattle = true;
+    _worldBossRunCounter++;
+    _resetEncounter([boss], BattleModifier.none, true, [
+      [boss],
+    ]);
+    setState(() {
+      _currentIndex = 1; // Switch to Battle Tab
+    });
   }
 
   void _openWorldBossDialog() {
     WorldBossDialog.show(
       context,
       sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
-      onChallenge: () {
-        final bossDef = WorldBossService.activeBoss;
-        final boss = WorldBossService.buildWorldBossEnemy(
-          sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
-          boss: bossDef,
-        );
-        final wbNode = CampaignNode(
-          id: 'world_boss_daily',
-          depth: _crucibleSkillTreeState.sculptorLevel,
-          verticalRatio: 0.5,
-          type: CampaignNodeType.boss,
-          name: 'World Boss: ${bossDef.name}',
-          description: '${bossDef.affixLabel} — ${bossDef.weaknessLabel}',
-          nextNodeIds: const [],
-          rewardIchor: 0,
-          rewardOre: 0,
-          rewardSigils: 0,
-          customBackgroundAsset: bossDef.backdropAsset,
-          isCurrent: true,
-          isReachable: true,
-        );
-        final healedAllies = _tickManager.allies.map((u) {
-          return u.currentHp <= 0 ? u.copyWith(currentHp: u.maxHp) : u;
-        }).toList();
-        _tickManager.updateSquads(allies: healedAllies);
-        _activeNode = wbNode;
-        _activeDelveRoom = null;
-        _activeEnemyWaves = [
-          [boss],
-        ];
-        _isArenaBattle = false;
-        _isWorldBossBattle = true;
-        _resetEncounter([boss], BattleModifier.none, true, [
-          [boss],
-        ]);
-        setState(() {
-          _currentIndex = 1; // Switch to Battle Tab
-        });
-      },
+      onChallenge: _launchWorldBossRaid,
     );
   }
 
@@ -3902,7 +3891,7 @@ class _AppShellState extends State<AppShell> {
                   ),
                   // Tab 1: Tactical Arena (Spatial Battlefield)
                   SpatialBattleScreen(
-                    key: ValueKey('${_activeNode?.id ?? "sunder"}_${_currentChapter}_$_currentIndex'),
+                    key: ValueKey('${_activeNode?.id ?? "sunder"}_${_currentChapter}_${_currentIndex}_$_worldBossRunCounter'),
                     initialPlayerUnits: _tickManager.allies,
                     initialEnemyUnits: _tickManager.enemies,
                     enemyWaves: _activeEnemyWaves,
@@ -3948,6 +3937,15 @@ class _AppShellState extends State<AppShell> {
                       setState(() {
                         _currentIndex = 0; // Return to Campaign Map
                       });
+                    },
+                    onWorldBossComplete: (dmg, report, {required endedByTimer, required bossDefeated, required rageStacks}) {
+                      _handleWorldBossCompletion(
+                        dmg,
+                        report: report,
+                        endedByTimer: endedByTimer,
+                        bossDefeated: bossDefeated,
+                        rageStacks: rageStacks,
+                      );
                     },
                     relicService: _relicService,
                     plinthService: _plinthService,
