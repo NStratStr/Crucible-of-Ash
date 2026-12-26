@@ -98,8 +98,8 @@ flutter:
     - assets/images/UI/Skull Shield Icon Transparent.png
     - assets/images/UI/Solar Inquisitor - ASH - 02 -  ASN - G3 Tansparent.png
     - assets/audio/combat_bgm_ambient.mp3
-    - assets/audio/sanctuary_bgm.wav
-    - assets/audio/boss_delve_bgm.wav
+    - assets/audio/sanctuary_bgm.mp3
+    - assets/audio/boss_delve_bgm.mp3
     - assets/audio/sfx_arrow.wav
     - assets/audio/sfx_block.wav
     - assets/audio/sfx_blood.wav

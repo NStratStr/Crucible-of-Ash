@@ -25,9 +25,9 @@ class GlobalAudioService {
   bool _bgmNeedsUserGesture = false;
 
   /// Standard ambient BGM tracks bundled in pubspec.yaml
-  static const String bgmSanctuary = 'audio/sanctuary_bgm.wav';
+  static const String bgmSanctuary = 'audio/sanctuary_bgm.mp3';
   static const String bgmCombat = 'audio/combat_bgm_ambient.mp3';
-  static const String bgmBoss = 'audio/boss_delve_bgm.wav';
+  static const String bgmBoss = 'audio/boss_delve_bgm.mp3';
 
   String? get currentBgmAsset => _currentBgmAsset;
 
