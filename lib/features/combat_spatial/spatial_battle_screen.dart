@@ -1711,8 +1711,8 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 lowerSkill.contains('ritual') ||
                 lowerSkill.contains('exsanguin') ||
                 lowerSkill.contains('flay') ||
-                lowerSkill.contains('world-eater') ||
-                (widget.isWorldBoss && !event.isPlayerAttacker);
+                lowerSkill.contains('world-eater');
+            final bool isWorldBossFallback = widget.isWorldBoss && !event.isPlayerAttacker;
             final bool isSolarUltimateSkill = lowerSkill.contains('sunburst') ||
                 lowerSkill.contains('solar') ||
                 lowerSkill.contains('radiant') ||
@@ -1749,14 +1749,14 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 ? 'assets/animations/vfx/lightning_aegis_vfx_sheet.png'
                 : (isVoidSkill
                     ? 'assets/animations/vfx/void_portal_vfx_sheet.png'
-                    : (isChaosCurseSkill
-                        ? 'assets/animations/vfx/chaos_eye_vfx_sheet.png'
-                        : (isSolarUltimateSkill
-                            ? 'assets/animations/vfx/solar_vortex_vfx_sheet.png'
-                            : (isPlagueSkill
-                                ? 'assets/animations/vfx/plague_vfx_sheet.png'
-                                : (isFireSkill
-                                    ? 'assets/animations/vfx/molten_pillar_vfx_sheet.png'
+                    : (isPlagueSkill
+                        ? 'assets/animations/vfx/plague_vfx_sheet.png'
+                        : (isFireSkill
+                            ? 'assets/animations/vfx/molten_pillar_vfx_sheet.png'
+                            : (isChaosCurseSkill || isWorldBossFallback
+                                ? 'assets/animations/vfx/chaos_eye_vfx_sheet.png'
+                                : (isSolarUltimateSkill
+                                    ? 'assets/animations/vfx/solar_vortex_vfx_sheet.png'
                                     : (isBloodSkill
                                         ? 'assets/animations/vfx/blood_burst_vfx_sheet.png'
                                         : (isArcaneBladeSkill
@@ -8999,6 +8999,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     final nextTier = tiers.where((t) => t.minDamage > dmg).firstOrNull;
     final int remSec = max(0, WorldBossService.raidDurationSeconds - (_engine.currentTick ~/ 30));
     final bool isFrenzy = remSec <= 20;
+    final wb = _engine.enemyUnits.where((u) => u.isAlive && u.id.startsWith('world_boss_')).firstOrNull;
+    final int untilSkill = wb != null ? (3 - (wb.actionCycleCount % 3)) : 3;
+    final bool isSkillNextHit = untilSkill == 1;
     final String clockText = '${(remSec ~/ 60).toString().padLeft(2, '0')}:${(remSec % 60).toString().padLeft(2, '0')}';
     final String nextText = nextTier != null
         ? '+${_fmtDamage(nextTier.minDamage - dmg)} to ${nextTier.label}'
@@ -9099,6 +9102,24 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             ],
           ),
           const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isSkillNextHit ? '⚡ SKILL NEXT HIT!' : 'Skill in $untilSkill',
+                style: TextStyle(
+                  color: isSkillNextHit ? const Color(0xFFFF8A80) : Colors.white54,
+                  fontSize: 8.0,
+                  fontWeight: isSkillNextHit ? FontWeight.w900 : FontWeight.bold,
+                ),
+              ),
+              Text(
+                'Every 3rd hit',
+                style: const TextStyle(color: Colors.white38, fontSize: 7.5),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
           LayoutBuilder(
             builder: (ctx, box) {
               final w = box.maxWidth;

@@ -521,7 +521,7 @@ class WorldBossService {
   }) {
     final def = boss ?? activeBoss;
     final int lv = max(5, sculptorLevel + 4);
-    final int scaledAtk = ((185 + (sculptorLevel * 18)) * def.atkScale).round();
+    final int scaledAtk = ((340 + (sculptorLevel * 48)) * def.atkScale).round();
     final int scaledDef = ((155 + (sculptorLevel * 10)) * def.defScale).round();
     return UnitEntity(
       id: 'world_boss_${def.id}',

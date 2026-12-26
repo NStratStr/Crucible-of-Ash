@@ -2081,9 +2081,10 @@ class SpatialCombatEngine extends ChangeNotifier {
         .firstOrNull;
 
     if (bossUnit != null && !bossUnit.isStaggered) {
-      final bool isGorg = bossUnit.id.contains('gorgoroth') || bossUnit.templateId.contains('gorgoroth');
-      final bool isMalakor = bossUnit.id.contains('malakor') || bossUnit.templateId.contains('malakor') || bossUnit.hasKineticBastion;
-      final bool isMorvath = bossUnit.id.contains('morvath') || bossUnit.templateId.contains('morvath') || bossUnit.isNecroticMireActive;
+      final bool isWorldBossUnit = bossUnit.id.startsWith('world_boss_');
+      final bool isGorg = !isWorldBossUnit && (bossUnit.id.contains('gorgoroth') || bossUnit.templateId.contains('gorgoroth'));
+      final bool isMalakor = !isWorldBossUnit && (bossUnit.id.contains('malakor') || bossUnit.templateId.contains('malakor') || bossUnit.hasKineticBastion);
+      final bool isMorvath = !isWorldBossUnit && (bossUnit.id.contains('morvath') || bossUnit.templateId.contains('morvath') || bossUnit.isNecroticMireActive);
 
       if (isGorg) {
         final bool isPhase2Enkindled = bossUnit.hp <= (bossUnit.maxHp * 0.50);
@@ -2450,6 +2451,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     bool ignoreArmor = false,
     bool isPhysical = true,
     bool isAoe = false,
+    double armorPenetration = 0.0,
   }) {
     if (target.isPlayer && isDebugGodModeEnabled) {
       addLog('🛡️ [DEV GOD MODE] ${target.name} absorbed all incoming damage.');
@@ -2540,7 +2542,12 @@ class SpatialCombatEngine extends ChangeNotifier {
         }
       }
     }
-    final applied = target.takeDamage(finalDmg.round(), ignoreArmor: ignoreArmor, isPhysical: isPhysical);
+    final applied = target.takeDamage(
+      finalDmg.round(),
+      ignoreArmor: ignoreArmor,
+      isPhysical: isPhysical,
+      armorPenetration: armorPenetration,
+    );
     if (!target.isPlayer &&
         target.isAlive &&
         (target.hasBreakBar || target.footprint == UnitFootprint.quadColossus2x2) &&
@@ -3138,6 +3145,8 @@ class SpatialCombatEngine extends ChangeNotifier {
       _executeVanguardAction(unit, explicitTarget: explicitTarget, actionType: actionType);
     } else if (unit.archetype == UnitArchetype.backlineCaster) {
       _executeCasterAction(unit, explicitTarget: explicitTarget, actionType: actionType);
+    } else if (unit.id.startsWith('world_boss_')) {
+      _executeWorldBossTurn(unit);
     } else if (unit.id == 'gorgoroth_boss' || unit.archetype == UnitArchetype.colossusBehemoth) {
       // Regular attack if not channeling
       if (unit.pendingIntent == null) {
@@ -3161,6 +3170,114 @@ class SpatialCombatEngine extends ChangeNotifier {
         }
       }
     }
+  }
+
+  /// World Boss combat turn cadence:
+  /// - Attacks 1 & 2: Heavy 'World-Eater Crush' with armor penetration & % Max HP scaling.
+  /// - Every 3rd Attack: Devastating squad-wide signature skill unique to each rotating boss.
+  void _executeWorldBossTurn(CombatUnitState unit) {
+    final livingPlayers = playerUnits.where((u) => u.isAlive).toList();
+    if (livingPlayers.isEmpty) return;
+
+    unit.actionCycleCount++;
+    final bool isSignatureTurn = unit.actionCycleCount % 3 == 0;
+
+    if (isSignatureTurn) {
+      final bool isGorg = unit.id.contains('gorgoroth') || unit.templateId.contains('gorgoroth');
+      final bool isMorvath = unit.id.contains('morvath') || unit.templateId.contains('morvath');
+      final String skillName = isGorg
+          ? 'Cataclysmic Pyre'
+          : (isMorvath ? 'Plague Cataclysm' : 'Abyssal Soul Rift');
+
+      CombatUnitState? primaryTarget;
+      int primaryDmg = 0;
+      int totalDmg = 0;
+      final Map<String, int> secondaryHits = {};
+
+      for (final ally in livingPlayers) {
+        final int rawDmg = (unit.attack * 2.15).round() + (ally.maxHp * 0.12).round();
+        final int dmg = applyDamageToTarget(
+          ally,
+          rawDmg,
+          attacker: unit,
+          trajectory: AttackTrajectory.lobbedMagic,
+          isPhysical: false,
+          isAoe: true,
+          armorPenetration: 0.35,
+        );
+        totalDmg += dmg;
+        if (isGorg) {
+          ally.burnDuration = max(ally.burnDuration, 90);
+          ally.armor = max(0, ally.armor - 20);
+        } else if (isMorvath) {
+          ally.poisonStacks += 2;
+          ally.vulnerableDuration = max(ally.vulnerableDuration, 90);
+        } else {
+          ally.vulnerableDuration = max(ally.vulnerableDuration, 90);
+        }
+        if (primaryTarget == null) {
+          primaryTarget = ally;
+          primaryDmg = dmg;
+        } else {
+          secondaryHits[ally.id] = dmg;
+        }
+      }
+
+      if (!isGorg && !isMorvath) {
+        final sculptor = livingPlayers.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;
+        if (sculptor != null) {
+          sculptor.crucibleCinders = max(0, sculptor.crucibleCinders - 15);
+        }
+      }
+
+      lastBannerMessage = '💀 ${unit.name.toUpperCase()} UNLEASHES ${skillName.toUpperCase()}!';
+      addLog('💀 WORLD BOSS SKILL: ${unit.name} unleashes $skillName for $totalDmg total squad DMG!');
+      if (primaryTarget != null) {
+        dispatchAction(SpatialActionEvent(
+          id: 'wb_sig_${currentTick}_${unit.id}',
+          attackerId: unit.id,
+          attackerName: unit.name,
+          skillName: skillName,
+          targetId: primaryTarget.id,
+          targetName: primaryTarget.name,
+          damage: primaryDmg,
+          secondaryTargetHits: secondaryHits,
+          isCrit: true,
+          isSignatureSkill: true,
+          isHolyOrMagic: true,
+          isPlayerAttacker: false,
+          pattern: TargetPattern.horizontalRowScythe,
+          timestampMs: DateTime.now().millisecondsSinceEpoch,
+        ));
+      }
+      return;
+    }
+
+    final target = _resolveColumnTarget(unitCol: 1, targetingPlayers: true) ??
+        _resolveColumnTarget(unitCol: 2, targetingPlayers: true) ??
+        livingPlayers.first;
+    final int rawDmg = (unit.attack * 1.30).round() + (target.maxHp * 0.08).round();
+    final int dmg = applyDamageToTarget(
+      target,
+      rawDmg,
+      attacker: unit,
+      isPhysical: true,
+      armorPenetration: 0.25,
+    );
+    final int cycleStep = unit.actionCycleCount % 3;
+    addLog('${unit.name} crushes ${target.name} with World-Eater Crush for $dmg DMG ($cycleStep/3).');
+    dispatchAction(SpatialActionEvent(
+      id: 'act_${currentTick}_${unit.id}',
+      attackerId: unit.id,
+      attackerName: unit.name,
+      skillName: 'World-Eater Crush',
+      targetId: target.id,
+      targetName: target.name,
+      damage: dmg,
+      isPlayerAttacker: false,
+      pattern: TargetPattern.singleTarget,
+      timestampMs: DateTime.now().millisecondsSinceEpoch,
+    ));
   }
 
   /// Applies Crucible Grafted Trait proc & Active Commander Aura on any attack or signature skill

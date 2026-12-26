@@ -196,6 +196,96 @@ void main() {
       expect(engine.worldBossRageStacks, 2);
       expect(wb.attack, greaterThan(atkAfter1));
     });
+
+    test('World Boss unleashes a heavy AoE signature skill on every 3rd attack', () {
+      const sculptor = UnitEntity(
+        id: 'ash_sculptor',
+        speciesId: 'ash_sculptor',
+        name: 'Ash Sculptor',
+        generation: 1,
+        archetype: Archetype.occultist,
+        slot: FormationSlot.back1,
+        level: 7,
+        maxLevel: 50,
+        currentHp: 5000,
+        maxHp: 5000,
+        attack: 80,
+        defense: 150,
+        speed: 80,
+        nativeTraitId: 'iron_skin',
+        lineageAncestors: [],
+      );
+      const vanguard = UnitEntity(
+        id: 'hero_vanguard',
+        speciesId: 'iron_footman',
+        name: 'Iron Vanguard',
+        generation: 1,
+        archetype: Archetype.juggernaut,
+        slot: FormationSlot.front1,
+        level: 7,
+        maxLevel: 50,
+        currentHp: 5000,
+        maxHp: 5000,
+        attack: 60,
+        defense: 150,
+        speed: 70,
+        nativeTraitId: 'iron_skin',
+        lineageAncestors: [],
+      );
+      // Archon of the Sunken Crypt (rotation[2]) -> Abyssal Soul Rift on 3rd hit
+      final archonDef = WorldBossService.rotation[2];
+      final bossEntity = WorldBossService.buildWorldBossEnemy(sculptorLevel: 7, boss: archonDef);
+      expect(bossEntity.attack, ((340 + 7 * 48) * archonDef.atkScale).round());
+
+      final engine = SpatialCombatEngine(
+        initialPlayerEntities: [sculptor, vanguard],
+        initialEnemyEntities: [bossEntity],
+        isBossEncounter: true,
+      );
+      engine.isPreBattlePhase = false;
+      engine.isRunning = true;
+      engine.isTurnExecutionPaused = false;
+      engine.isActionPauseEnabled = false;
+
+      final wb = engine.enemyUnits.first;
+
+      final sculptorUnit = engine.playerUnits.firstWhere((u) => u.id == 'ash_sculptor');
+      final vanguardUnit = engine.playerUnits.firstWhere((u) => u.id == 'hero_vanguard');
+      sculptorUnit.crucibleCinders = 50;
+
+      // Hit 1: World-Eater Crush
+      final hpBeforeHit1 = vanguardUnit.hp + sculptorUnit.hp;
+      wb.currentAp = SpatialCombatEngine.tickThreshold;
+      engine.stepTick();
+      expect(wb.actionCycleCount, 1);
+      final hit1Dmg = hpBeforeHit1 - (vanguardUnit.hp + sculptorUnit.hp);
+      expect(hit1Dmg, greaterThan(200));
+
+      // Hit 2: World-Eater Crush
+      final hpBeforeHit2 = vanguardUnit.hp + sculptorUnit.hp;
+      wb.currentAp = SpatialCombatEngine.tickThreshold;
+      engine.stepTick();
+      expect(wb.actionCycleCount, 2);
+      final hit2Dmg = hpBeforeHit2 - (vanguardUnit.hp + sculptorUnit.hp);
+      expect(hit2Dmg, greaterThan(200));
+
+      // Hit 3: Abyssal Soul Rift (hits ALL living allies + Vulnerable + Cinder drain)
+      final sHpBefore3 = sculptorUnit.hp;
+      final vHpBefore3 = vanguardUnit.hp;
+      final cindersBefore3 = sculptorUnit.crucibleCinders;
+      wb.currentAp = SpatialCombatEngine.tickThreshold;
+      engine.stepTick();
+      expect(wb.actionCycleCount, 3);
+      expect(sculptorUnit.hp, lessThan(sHpBefore3));
+      expect(vanguardUnit.hp, lessThan(vHpBefore3));
+      final hit3TotalDmg = (sHpBefore3 - sculptorUnit.hp) + (vHpBefore3 - vanguardUnit.hp);
+      expect(hit3TotalDmg, greaterThan(hit1Dmg * 2));
+      expect(sculptorUnit.vulnerableDuration, greaterThan(0));
+      expect(vanguardUnit.vulnerableDuration, greaterThan(0));
+      // Vanguard's Tempered Anvil grants +3 when hit; Archon drains 15 (net -12)
+      expect(sculptorUnit.crucibleCinders, cindersBefore3 + 3 - 15);
+      expect(engine.lastBannerMessage, contains('ABYSSAL SOUL RIFT'));
+    });
   });
 
   group('BossLootPityService & Reset Countdown', () {
