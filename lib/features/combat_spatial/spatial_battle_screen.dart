@@ -2631,24 +2631,11 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         right: false,
         top: !isLandscapeMobile,
         bottom: !isLandscapeMobile,
-        child: Column(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            // Top HUD: Status Banner, Focus Bar & Boss Telemetry (edge-to-edge bar with Dynamic Island horizontal SafeArea)
-            if (!_isZenMode)
-              ColoredBox(
-                color: const Color(0xFF161622),
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: RepaintBoundary(
-                    child: _buildTopStatusRibbon(gorgoroth, isLandscapeMobile: isLandscapeMobile),
-                  ),
-                ),
-              ),
-
-            // Live Tactical Battlefield (Enemy 3-Rows + Clash Line + Player 3-Rows)
-            Expanded(
-              flex: 5,
+            // Full-Bleed Live Tactical Battlefield (Enemy 3-Rows + Clash Line + Player 3-Rows)
+            Positioned.fill(
               child: ValueListenableBuilder<int>(
                 valueListenable: _visualFrameTick,
                 builder: (context, _, child) => Transform.scale(
@@ -2833,9 +2820,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             padding: EdgeInsets.only(
                               left: isDesktop ? 24.0 : 14.0,
                               right: isDesktop ? 24.0 : 14.0,
-                              // Full top clearance for Row 0 standing models (1.62*tileH) + overhead Armor/HP badges so nothing clips into the Top Ribbon!
-                              top: _is2DGridView ? ((tile2DHeight * 0.64) + 44.0) : 28.0,
-                              bottom: isLandscapeMobile ? 10.0 : 6.0,
+                              // Full top clearance for floating ribbon + bottom clearance for floating skill dock!
+                              top: _is2DGridView ? ((tile2DHeight * 0.64) + 52.0) : 44.0,
+                              bottom: isLandscapeMobile ? 86.0 : 108.0,
                             ),
                             child: _is2DGridView
                                 ? ValueListenableBuilder<int>(
@@ -3041,16 +3028,13 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
 // Layer 3 moved to backdrop so it never obscures bottom row tiles
 
-                  // Live World Boss Damage-Tier Bar (top-center during World Boss raids)
+                  // Live World Boss Damage-Tier Card (docked top-right off the units!)
                   if (widget.isWorldBoss && !_engine.isVictory && !_engine.isDefeat)
                     Positioned(
-                      top: 6,
-                      left: 12,
+                      top: _isZenMode ? 8 : (isLandscapeMobile ? 42 : 48),
                       right: 12,
                       child: IgnorePointer(
-                        child: Center(
-                          child: _buildLiveWorldBossTierBar(),
-                        ),
+                        child: _buildLiveWorldBossTierBar(),
                       ),
                     ),
 
@@ -3661,27 +3645,52 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
               ),
             ),
 
-            // Option 1: Clean Turn-Based Hero HUD (edge-to-edge dark bar with horizontal SafeArea for Dynamic Island)
-            ColoredBox(
-              color: _engine.isPreBattlePhase ? const Color(0xFF0F111A) : const Color(0xFF1B1926),
+            // Floating Translucent Top HUD Ribbon (never steals vertical arena height!)
+            if (!_isZenMode)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: RepaintBoundary(
+                    child: _buildTopStatusRibbon(gorgoroth, isLandscapeMobile: isLandscapeMobile),
+                  ),
+                ),
+              ),
+
+            // Floating Centered Bottom Skill Dock (hugs content width — zero dead black bars!)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
               child: SafeArea(
                 top: false,
                 bottom: false,
-                child: _engine.isPreBattlePhase
-                    ? _buildPreBattleStagingDock(isLandscapeMobile: isLandscapeMobile)
-                    : (_engine.playerUnits.isNotEmpty
-                        ? _buildSculptorCommanderTray(
-                            _engine.playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull ??
-                                _engine.playerUnits.first,
-                            isLandscapeMobile: isLandscapeMobile,
-                          )
-                        : _buildCombatPacingStatusTray(isLandscapeMobile: isLandscapeMobile)),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: _engine.isPreBattlePhase
+                      ? _buildPreBattleStagingDock(isLandscapeMobile: isLandscapeMobile)
+                      : (_engine.playerUnits.isNotEmpty
+                          ? _buildSculptorCommanderTray(
+                              _engine.playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull ??
+                                  _engine.playerUnits.first,
+                              isLandscapeMobile: isLandscapeMobile,
+                            )
+                          : _buildCombatPacingStatusTray(isLandscapeMobile: isLandscapeMobile)),
+                ),
               ),
             ),
 
             // Slide-up Combat Chronicle Log Drawer (On-demand inspection overlay)
             if (_isLogDrawerVisible)
-              _buildLogDrawerOverlay(isLandscapeMobile: isLandscapeMobile),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: isLandscapeMobile ? 84 : 108,
+                child: _buildLogDrawerOverlay(isLandscapeMobile: isLandscapeMobile),
+              ),
           ],
         ),
       ),
@@ -4178,10 +4187,16 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     final bool showTimeline = _timelineExpandedOverride ?? !isLandscapeMobile;
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: isLandscapeMobile ? 6 : 10, vertical: isLandscapeMobile ? 2 : 5),
-      decoration: const BoxDecoration(
-        color: Color(0xFF161622),
-        border: Border(bottom: BorderSide(color: Color(0xFF282838), width: 1.0)),
+      padding: EdgeInsets.symmetric(horizontal: isLandscapeMobile ? 8 : 12, vertical: isLandscapeMobile ? 4 : 6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFF0E0D14).withValues(alpha: 0.72),
+            const Color(0xFF0E0D14).withValues(alpha: 0.0),
+          ],
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -4206,69 +4221,19 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                       _buildAshenReckoningPill(),
                       const SizedBox(width: 6),
 
-                      // 2. Top-Bar Crucible Skill Tree Shortcut (Always accessible)
-                      GestureDetector(
-                        onTap: () {
-                          _playSfx('sfx_card.wav');
-                          CrucibleSkillTreeDialog.show(context, _engine).then((_) {
-                            setState(() {});
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF14241B), Color(0xFF0F1A13)],
-                            ),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: const Color(0xFF69F0AE).withValues(alpha: 0.85),
-                              width: 1.0,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF69F0AE).withValues(alpha: 0.25),
-                                blurRadius: 5,
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.account_tree_rounded, color: Color(0xFF69F0AE), size: 13),
-                              const SizedBox(width: 4),
-                              Text(
-                                _engine.skillTreeState.availableSkillPoints > 0
-                                    ? 'SKILLS & UPGRADES (${_engine.skillTreeState.availableSkillPoints}★)'
-                                    : 'SKILLS & UPGRADES',
-                                style: const TextStyle(
-                                  color: Color(0xFF69F0AE),
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 9.0,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-
-                      // 3. Interactive Squad Roles & How Units Help Guide Button
+                      // 2. Compact Guide Icon Button (Skills & Upgrades already sits on the floating bottom dock)
                 Tooltip(
                   message: 'Open Squad & Unit Guide: See how your companions auto-fight, buff the Ash Sculptor, and cast ★ Signature Skills',
                   child: GestureDetector(
                     onTap: _openSquadGuideDialog,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF231D14), Color(0xFF17120C)],
-                        ),
-                        borderRadius: BorderRadius.circular(4),
+                        color: const Color(0xFF191512).withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(5),
                         border: Border.all(
-                          color: const Color(0xFFFFD54F).withValues(alpha: 0.85),
-                          width: 1.0,
+                          color: const Color(0xFFFFD54F).withValues(alpha: 0.7),
+                          width: 0.9,
                         ),
                       ),
                       child: const Row(
@@ -4279,9 +4244,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                             color: Color(0xFFFFD54F),
                             size: 13,
                           ),
-                          SizedBox(width: 4),
+                          SizedBox(width: 3),
                           Text(
-                            'UNIT ROLES & GUIDE',
+                            'GUIDE',
                             style: TextStyle(
                               color: Color(0xFFFFE082),
                               fontWeight: FontWeight.w900,
@@ -9040,51 +9005,42 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         : 'MAX TIER • 100% POOL';
 
     return Container(
-      constraints: const BoxConstraints(maxWidth: 460),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      width: 230,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF140D0E).withValues(alpha: 0.90),
-        borderRadius: BorderRadius.circular(8),
+        color: const Color(0xFF140D0E).withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(
           color: (isFrenzy ? const Color(0xFFFF1744) : currentTier.color).withValues(alpha: 0.85),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isFrenzy ? const Color(0xFFFF1744) : currentTier.color).withValues(alpha: 0.30),
+            color: (isFrenzy ? const Color(0xFFFF1744) : currentTier.color).withValues(alpha: 0.28),
             blurRadius: 10,
           ),
         ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(Icons.whatshot, color: currentTier.color, size: 13),
-              const SizedBox(width: 4),
+              Icon(Icons.whatshot, color: currentTier.color, size: 12),
+              const SizedBox(width: 3),
               Text(
                 currentTier.label,
                 style: TextStyle(
                   color: currentTier.color,
-                  fontSize: 9.5,
+                  fontSize: 9.0,
                   fontWeight: FontWeight.w900,
-                  letterSpacing: 0.7,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '${_fmtDamage(dmg)} DMG',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.6,
                 ),
               ),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                margin: const EdgeInsets.only(right: 6),
                 decoration: BoxDecoration(
                   color: isFrenzy ? const Color(0xFFFF1744).withValues(alpha: 0.28) : const Color(0xFF231F2B),
                   borderRadius: BorderRadius.circular(4),
@@ -9094,14 +9050,32 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   isFrenzy ? 'FRENZY $clockText' : '⏱ $clockText',
                   style: TextStyle(
                     color: isFrenzy ? const Color(0xFFFF8A80) : Colors.white,
-                    fontSize: 8.5,
+                    fontSize: 8.2,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Text(
-                nextText,
-                style: const TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.bold),
+                '${_fmtDamage(dmg)} DMG',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  nextText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 7.8, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -10822,21 +10796,31 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
         return RepaintBoundary(
           child: Container(
-          padding: EdgeInsets.symmetric(horizontal: isNarrow ? 6 : 12, vertical: isLandscapeMobile ? 2 : (isNarrow ? 5 : 8)),
+          constraints: BoxConstraints(
+            maxWidth: isNarrow ? double.infinity : 760,
+          ),
+          margin: EdgeInsets.only(
+            left: isNarrow ? 4 : 12,
+            right: isNarrow ? 4 : 12,
+            bottom: isLandscapeMobile ? 4 : 8,
+          ),
+          padding: EdgeInsets.symmetric(horizontal: isNarrow ? 8 : 12, vertical: isLandscapeMobile ? 4 : (isNarrow ? 5 : 7)),
           decoration: BoxDecoration(
-            color: const Color(0xFF1B1926),
-            border: Border(
-              top: BorderSide(
-                color: isApexReady ? const Color(0xFFFFD54F) : disc.primaryColor,
-                width: isApexReady ? 2.0 : 1.5,
-              ),
-              bottom: BorderSide(color: Colors.black.withValues(alpha: 0.6), width: 1.0),
+            color: const Color(0xFF14121E).withValues(alpha: 0.80),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: (isApexReady ? const Color(0xFFFFD54F) : disc.primaryColor).withValues(alpha: 0.80),
+              width: isApexReady ? 1.8 : 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: (isApexReady ? const Color(0xFFFFD54F) : disc.primaryColor).withValues(alpha: 0.2),
-                blurRadius: 10,
-                offset: const Offset(0, -2),
+                color: Colors.black.withValues(alpha: 0.55),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+              BoxShadow(
+                color: (isApexReady ? const Color(0xFFFFD54F) : disc.primaryColor).withValues(alpha: 0.22),
+                blurRadius: 12,
               ),
             ],
           ),
