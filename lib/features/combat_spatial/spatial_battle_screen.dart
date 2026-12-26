@@ -388,6 +388,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   double _cameraZoomRemainingSec = 0.0;
   double _cameraZoomDurationSec = 0.25;
   bool _isSlowMoFinisher = false;
+  bool _worldBossTimeoutTriggered = false;
 
   // Option 3: Interactive Forge Strike Tactile Finisher
   bool _isForgeStrikeActive = false;
@@ -511,6 +512,19 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
   void _onEngineUpdate() {
     if (!mounted) return;
+
+    if (widget.isWorldBoss &&
+        !_worldBossTimeoutTriggered &&
+        !_engine.isVictory &&
+        !_engine.isDefeat &&
+        _engine.currentTick >= WorldBossService.raidDurationSeconds * 30) {
+      _worldBossTimeoutTriggered = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onDefeatWithDamage?.call(_engine.totalDamageDealt);
+      });
+      return;
+    }
 
     // GDD Sec 7.1: Ashen Reckoning Phase Transition Tracking
     final currentPhase = _engine.currentPhase;
@@ -2220,6 +2234,7 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
   }
 
   void _restartCombatEncounter() {
+    _worldBossTimeoutTriggered = false;
     for (final t in _animTimers) {
       t.cancel();
     }
@@ -9017,6 +9032,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     final int mythicCap = tiers.last.minDamage;
     final double ratio = (dmg / mythicCap).clamp(0.0, 1.0);
     final nextTier = tiers.where((t) => t.minDamage > dmg).firstOrNull;
+    final int remSec = max(0, WorldBossService.raidDurationSeconds - (_engine.currentTick ~/ 30));
+    final bool isFrenzy = remSec <= 20;
+    final String clockText = '${(remSec ~/ 60).toString().padLeft(2, '0')}:${(remSec % 60).toString().padLeft(2, '0')}';
     final String nextText = nextTier != null
         ? '+${_fmtDamage(nextTier.minDamage - dmg)} to ${nextTier.label}'
         : 'MAX TIER • 100% POOL';
@@ -9027,9 +9045,15 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       decoration: BoxDecoration(
         color: const Color(0xFF140D0E).withValues(alpha: 0.90),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: currentTier.color.withValues(alpha: 0.85), width: 1.2),
+        border: Border.all(
+          color: (isFrenzy ? const Color(0xFFFF1744) : currentTier.color).withValues(alpha: 0.85),
+          width: 1.2,
+        ),
         boxShadow: [
-          BoxShadow(color: currentTier.color.withValues(alpha: 0.28), blurRadius: 10),
+          BoxShadow(
+            color: (isFrenzy ? const Color(0xFFFF1744) : currentTier.color).withValues(alpha: 0.30),
+            blurRadius: 10,
+          ),
         ],
       ),
       child: Column(
@@ -9058,6 +9082,23 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 ),
               ),
               const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(
+                  color: isFrenzy ? const Color(0xFFFF1744).withValues(alpha: 0.28) : const Color(0xFF231F2B),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: isFrenzy ? const Color(0xFFFF5252) : Colors.white24),
+                ),
+                child: Text(
+                  isFrenzy ? 'FRENZY $clockText' : '⏱ $clockText',
+                  style: TextStyle(
+                    color: isFrenzy ? const Color(0xFFFF8A80) : Colors.white,
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
               Text(
                 nextText,
                 style: const TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.bold),

@@ -1,9 +1,60 @@
 import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/combat_math.dart';
 import '../../shared/models/relic_entity.dart';
 import '../../shared/models/unit_entity.dart';
+import '../persistence/cloud_auth_service.dart';
+
+class WorldBossDefinition {
+  final String id;
+  final String name;
+  final String speciesId;
+  final String titleTag;
+  final String affixLabel;
+  final String weaknessLabel;
+  final String avatarAsset;
+  final String backdropAsset;
+  final String nativeTraitId;
+  final Color accentColor;
+  final double atkScale;
+  final double defScale;
+  final int speed;
+
+  const WorldBossDefinition({
+    required this.id,
+    required this.name,
+    required this.speciesId,
+    required this.titleTag,
+    required this.affixLabel,
+    required this.weaknessLabel,
+    required this.avatarAsset,
+    required this.backdropAsset,
+    required this.nativeTraitId,
+    required this.accentColor,
+    this.atkScale = 1.0,
+    this.defScale = 1.0,
+    this.speed = 96,
+  });
+}
+
+class WorldBossLeaderboardEntry {
+  final String playerName;
+  final String bossId;
+  final int damage;
+  final String tierLabel;
+  final bool isCurrentUser;
+
+  const WorldBossLeaderboardEntry({
+    required this.playerName,
+    required this.bossId,
+    required this.damage,
+    required this.tierLabel,
+    this.isCurrentUser = false,
+  });
+}
 
 class WorldBossDamageTier {
   final String id;
@@ -69,8 +120,66 @@ class WorldBossService {
   factory WorldBossService() => instance;
 
   static const int maxDailyRewards = 2;
+  static const int raidDurationSeconds = 90;
   static const int bossMaxHp = 500000;
   static const String bossName = 'Gorgoroth, the World-Eater';
+
+  static const List<WorldBossDefinition> rotation = [
+    WorldBossDefinition(
+      id: 'gorgoroth',
+      name: 'Gorgoroth, the World-Eater',
+      speciesId: 'gorgoroth_flayed',
+      titleTag: 'PYRE TITAN',
+      affixLabel: 'Molten Carapace: High Armor, heavy AoE slams',
+      weaknessLabel: 'Best: Interrupts, Bleed & Sustain',
+      avatarAsset: 'assets/images/gorgoroth_the_flayed.png',
+      backdropAsset: 'assets/images/backgrounds/battlefield_ashen_throne.jpg',
+      nativeTraitId: 'blood_sovereign',
+      accentColor: Color(0xFFFF6D00),
+      atkScale: 1.0,
+      defScale: 1.0,
+      speed: 96,
+    ),
+    WorldBossDefinition(
+      id: 'morvath',
+      name: 'Morvath, the Defiler',
+      speciesId: 'morvath_defiler',
+      titleTag: 'PLAGUE ARCHON',
+      affixLabel: 'Miasma Cloud: Fast strikes & debuff pressure',
+      weaknessLabel: 'Best: Cleanse, Shield & Burst Crits',
+      avatarAsset: 'assets/images/morvath_the_defiler.png',
+      backdropAsset: 'assets/images/backgrounds/battlefield_abyssal_rift.jpg',
+      nativeTraitId: 'plague_hex',
+      accentColor: Color(0xFF69F0AE),
+      atkScale: 1.08,
+      defScale: 0.90,
+      speed: 108,
+    ),
+    WorldBossDefinition(
+      id: 'sunken_archon',
+      name: 'Archon of the Sunken Crypt',
+      speciesId: 'sanguine_archon',
+      titleTag: 'ABYSSAL SOVEREIGN',
+      affixLabel: 'Spectral Ward: High speed & curse volleys',
+      weaknessLabel: 'Best: Solar Ultimates & Single-Target DPS',
+      avatarAsset: 'assets/images/sunken_crypt_archon.png',
+      backdropAsset: 'assets/images/backgrounds/battlefield_sunken_necropolis.jpg',
+      nativeTraitId: 'plague_hex',
+      accentColor: Color(0xFFBA68C8),
+      atkScale: 0.96,
+      defScale: 1.06,
+      speed: 112,
+    ),
+  ];
+
+  /// Returns the rotating World Boss for [date] (defaults to today).
+  static WorldBossDefinition bossForDate([DateTime? date]) {
+    final d = date ?? DateTime.now();
+    final dayIndex = d.toUtc().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    return rotation[dayIndex.abs() % rotation.length];
+  }
+
+  static WorldBossDefinition get activeBoss => bossForDate();
 
   static const String _keyDate = 'world_boss_date_v1';
   static const String _keyAttemptsUsed = 'world_boss_attempts_v1';
@@ -329,16 +438,96 @@ class WorldBossService {
     );
   }
 
-  /// Creates the high-HP World Boss raid encounter enemy.
-  static UnitEntity buildWorldBossEnemy({int sculptorLevel = 1}) {
+  /// Submits the player's best World Boss damage to Firestore when signed in.
+  /// Silently no-ops offline or in unit tests where Firebase is unavailable.
+  Future<bool> submitLeaderboardScore({
+    required int damage,
+    WorldBossDefinition? boss,
+  }) async {
+    try {
+      if (Firebase.apps.isEmpty) return false;
+      final auth = CloudAuthService();
+      final user = auth.currentUser;
+      if (user == null) return false;
+      final b = boss ?? activeBoss;
+      final tier = tierForDamage(damage);
+      final docRef = FirebaseFirestore.instance
+          .collection('world_boss_leaderboard')
+          .doc('${b.id}_${user.uid}');
+      await docRef.set({
+        'uid': user.uid,
+        'playerName': auth.userIdentifier,
+        'bossId': b.id,
+        'damage': damage,
+        'tierLabel': tier.label,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Fetches the top World Boss scores from Firestore for [boss].
+  /// Returns a graceful local entry if offline or Firebase is unavailable.
+  Future<List<WorldBossLeaderboardEntry>> fetchTopScores({
+    WorldBossDefinition? boss,
+    int limit = 5,
+  }) async {
+    final b = boss ?? activeBoss;
+    try {
+      if (Firebase.apps.isEmpty) return _localFallbackLeaderboard(b);
+      final uid = CloudAuthService().currentUser?.uid;
+      final snap = await FirebaseFirestore.instance
+          .collection('world_boss_leaderboard')
+          .where('bossId', isEqualTo: b.id)
+          .orderBy('damage', descending: true)
+          .limit(limit)
+          .get();
+      if (snap.docs.isEmpty) return _localFallbackLeaderboard(b);
+      return snap.docs.map((doc) {
+        final d = doc.data();
+        final dmg = (d['damage'] as num?)?.toInt() ?? 0;
+        return WorldBossLeaderboardEntry(
+          playerName: (d['playerName'] as String?) ?? 'Alchemist',
+          bossId: b.id,
+          damage: dmg,
+          tierLabel: (d['tierLabel'] as String?) ?? tierForDamage(dmg).label,
+          isCurrentUser: uid != null && d['uid'] == uid,
+        );
+      }).toList();
+    } catch (_) {
+      return _localFallbackLeaderboard(b);
+    }
+  }
+
+  List<WorldBossLeaderboardEntry> _localFallbackLeaderboard(WorldBossDefinition b) {
+    if (_bestDamage <= 0) return const [];
+    return [
+      WorldBossLeaderboardEntry(
+        playerName: CloudAuthService().userIdentifier,
+        bossId: b.id,
+        damage: _bestDamage,
+        tierLabel: tierForDamage(_bestDamage).label,
+        isCurrentUser: true,
+      ),
+    ];
+  }
+
+  /// Creates the high-HP World Boss raid encounter enemy for today's rotating boss.
+  static UnitEntity buildWorldBossEnemy({
+    int sculptorLevel = 1,
+    WorldBossDefinition? boss,
+  }) {
+    final def = boss ?? activeBoss;
     final int lv = max(5, sculptorLevel + 4);
-    final int scaledAtk = 140 + (sculptorLevel * 12);
-    final int scaledDef = 120 + (sculptorLevel * 8);
+    final int scaledAtk = ((140 + (sculptorLevel * 12)) * def.atkScale).round();
+    final int scaledDef = ((120 + (sculptorLevel * 8)) * def.defScale).round();
     return UnitEntity(
-      id: 'world_boss_gorgoroth',
-      speciesId: 'gorgoroth_flayed',
-      name: bossName,
-      customAvatarAsset: 'assets/images/gorgoroth_the_flayed.png',
+      id: 'world_boss_${def.id}',
+      speciesId: def.speciesId,
+      name: def.name,
+      customAvatarAsset: def.avatarAsset,
       generation: 5,
       rarity: UnitRarity.legendary,
       archetype: Archetype.juggernaut,
@@ -349,10 +538,10 @@ class WorldBossService {
       maxHp: bossMaxHp,
       attack: scaledAtk,
       defense: scaledDef,
-      speed: 96,
+      speed: def.speed,
       critRate: 0.16,
-      nativeTraitId: 'blood_sovereign',
-      lineageAncestors: const ['Primordial Titan', 'Gorgoroth'],
+      nativeTraitId: def.nativeTraitId,
+      lineageAncestors: const ['Primordial Titan'],
     );
   }
 }

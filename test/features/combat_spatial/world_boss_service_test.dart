@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ashen_crucible/core/services/boss_loot_pity_service.dart';
+import 'package:ashen_crucible/core/services/daily_reward_limits_service.dart';
 import 'package:ashen_crucible/features/combat_spatial/world_boss_service.dart';
 import 'package:ashen_crucible/shared/models/relic_entity.dart';
 
@@ -99,15 +101,81 @@ void main() {
     });
 
     test('buildWorldBossEnemy spawns 500,000 HP raid boss scaled by sculptor level', () {
+      final active = WorldBossService.activeBoss;
       final lowBoss = WorldBossService.buildWorldBossEnemy(sculptorLevel: 1);
       final highBoss = WorldBossService.buildWorldBossEnemy(sculptorLevel: 20);
-      expect(lowBoss.speciesId, 'gorgoroth_flayed');
+      expect(lowBoss.speciesId, active.speciesId);
       expect(lowBoss.maxHp, WorldBossService.bossMaxHp);
       expect(lowBoss.currentHp, WorldBossService.bossMaxHp);
-      expect(lowBoss.name, WorldBossService.bossName);
+      expect(lowBoss.name, active.name);
       expect(highBoss.attack, greaterThan(lowBoss.attack));
       expect(highBoss.defense, greaterThan(lowBoss.defense));
       expect(highBoss.level, greaterThan(lowBoss.level));
+    });
+
+    test('bossForDate rotates through all 3 World Bosses across consecutive days', () {
+      final d0 = DateTime.utc(2026, 12, 25);
+      final d1 = d0.add(const Duration(days: 1));
+      final d2 = d0.add(const Duration(days: 2));
+      final d3 = d0.add(const Duration(days: 3));
+      final ids = {
+        WorldBossService.bossForDate(d0).id,
+        WorldBossService.bossForDate(d1).id,
+        WorldBossService.bossForDate(d2).id,
+      };
+      expect(ids, equals({'gorgoroth', 'morvath', 'sunken_archon'}));
+      expect(WorldBossService.bossForDate(d3).id, WorldBossService.bossForDate(d0).id);
+
+      final morvath = WorldBossService.buildWorldBossEnemy(
+        sculptorLevel: 10,
+        boss: WorldBossService.rotation[1],
+      );
+      expect(morvath.speciesId, 'morvath_defiler');
+      expect(morvath.customAvatarAsset, contains('morvath_the_defiler.png'));
+    });
+
+    test('offline leaderboard safely falls back to local best score', () async {
+      final svc = WorldBossService();
+      svc.resolveAttempt(7500, rng: _FixedRandom(nextDoubleVal: 0.99));
+      final submitted = await svc.submitLeaderboardScore(damage: 7500);
+      expect(submitted, isFalse);
+      final top = await svc.fetchTopScores();
+      expect(top.length, 1);
+      expect(top.first.damage, 7500);
+      expect(top.first.tierLabel, 'GOLD');
+      expect(top.first.isCurrentUser, isTrue);
+    });
+  });
+
+  group('BossLootPityService & Reset Countdown', () {
+    setUp(() {
+      BossLootPityService().resetForTesting();
+    });
+
+    test('guarantees Epic+ bonus on 5th consecutive miss and resets on win', () {
+      final pity = BossLootPityService();
+      expect(pity.recordBossAttempt(wonBonusRelic: false), isFalse);
+      expect(pity.clearsWithoutRare, 1);
+      expect(pity.recordBossAttempt(wonBonusRelic: true), isFalse);
+      expect(pity.clearsWithoutRare, 0);
+
+      for (int i = 0; i < BossLootPityService.pityThreshold - 1; i++) {
+        expect(pity.recordBossAttempt(wonBonusRelic: false), isFalse);
+      }
+      expect(pity.isGuaranteeActive, isTrue);
+      expect(pity.recordBossAttempt(wonBonusRelic: false), isTrue);
+      expect(pity.clearsWithoutRare, 0);
+    });
+
+    test('formattedTimeUntilReset formats hours and minutes cleanly', () {
+      expect(
+        DailyRewardLimitsService.formattedTimeUntilReset(now: DateTime(2026, 12, 25, 20, 15)),
+        '3h 45m',
+      );
+      expect(
+        DailyRewardLimitsService.formattedTimeUntilReset(now: DateTime(2026, 12, 25, 23, 20)),
+        '40m',
+      );
     });
   });
 }

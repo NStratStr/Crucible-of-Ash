@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/audio/global_audio_service.dart';
 import '../../core/services/daily_reward_limits_service.dart';
+import '../../core/services/boss_loot_pity_service.dart';
 import '../../core/combat_math.dart';
 import '../../features/campaign/ascension_tier_data.dart';
 import '../../features/campaign/blood_altar_dialog.dart';
@@ -176,6 +177,7 @@ class _AppShellState extends State<AppShell> {
     _familiarService = FamiliarService()..load();
     DailyRewardLimitsService().init();
     WorldBossService().init();
+    BossLootPityService().init();
     _loadPvpRecord();
     SpatialCombatEngine.loadSavedFormation();
     _resetEncounter(null, BattleModifier.none, false);
@@ -3134,14 +3136,26 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _handleWorldBossCompletion(int damageDealt) {
+    final bossDef = WorldBossService.activeBoss;
     final payout = WorldBossService().resolveAttempt(damageDealt);
+    bool triggeredPity = false;
     RelicEntity? forgedRelic;
-    if (!payout.isPracticeRun && payout.bonusRelicRarity != null) {
-      forgedRelic = _relicService.forgeRandomRelic(
-        rarity: payout.bonusRelicRarity,
-        chapter: _currentChapter,
-        sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+    if (!payout.isPracticeRun) {
+      if (payout.isNewBest) {
+        WorldBossService().submitLeaderboardScore(damage: damageDealt, boss: bossDef);
+      }
+      triggeredPity = BossLootPityService().recordBossAttempt(
+        wonBonusRelic: payout.bonusRelicRarity != null,
       );
+      final RelicRarity? finalRelicRarity =
+          payout.bonusRelicRarity ?? (triggeredPity ? RelicRarity.epic : null);
+      if (finalRelicRarity != null) {
+        forgedRelic = _relicService.forgeRandomRelic(
+          rarity: finalRelicRarity,
+          chapter: _currentChapter,
+          sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+        );
+      }
     }
 
     setState(() {
@@ -3194,7 +3208,8 @@ class _AppShellState extends State<AppShell> {
         ];
         parts.add(guar.join(' '));
         if (forgedRelic != null) {
-          parts.add('POOL WIN: ${forgedRelic.name} (${forgedRelic.rarity.name.toUpperCase()})');
+          final prefix = triggeredPity ? 'PITY 5/5' : 'POOL WIN';
+          parts.add('$prefix: ${forgedRelic.name} (${forgedRelic.rarity.name.toUpperCase()})');
         } else if (payout.bonusItemLabel.isNotEmpty) {
           parts.add('POOL WIN: ${payout.bonusItemLabel}');
         }
@@ -3222,21 +3237,23 @@ class _AppShellState extends State<AppShell> {
       context,
       sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
       onChallenge: () {
+        final bossDef = WorldBossService.activeBoss;
         final boss = WorldBossService.buildWorldBossEnemy(
           sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
+          boss: bossDef,
         );
         final wbNode = CampaignNode(
           id: 'world_boss_daily',
           depth: _crucibleSkillTreeState.sculptorLevel,
           verticalRatio: 0.5,
           type: CampaignNodeType.boss,
-          name: 'World Boss: ${WorldBossService.bossName}',
-          description: 'Deal as much damage as possible to climb tiers and roll the bonus loot pool.',
+          name: 'World Boss: ${bossDef.name}',
+          description: '${bossDef.affixLabel} — ${bossDef.weaknessLabel}',
           nextNodeIds: const [],
           rewardIchor: 0,
           rewardOre: 0,
           rewardSigils: 0,
-          customBackgroundAsset: 'assets/images/backgrounds/battlefield_ashen_throne.jpg',
+          customBackgroundAsset: bossDef.backdropAsset,
           isCurrent: true,
           isReachable: true,
         );
