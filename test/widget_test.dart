@@ -13,11 +13,13 @@ void main() {
     await tester.pumpWidget(const AshenCrucibleApp());
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Verify streamlined 4-pillar navigation bar items render
+    // Verify Sanctuary lands first and all 4 streamlined navigation tabs render
+    expect(find.text('Sanctuary'), findsWidgets);
     expect(find.text('Campaign'), findsWidgets);
     expect(find.text('Warband'), findsWidgets);
     expect(find.text('Relic Forge'), findsWidgets);
-    expect(find.text('Sanctuary'), findsWidgets);
+    expect(find.text('WORLD BOSS'), findsOneWidget);
+    expect(find.text('ARENA'), findsOneWidget);
   });
 
   testWidgets('Tapping Warband tab opens unified Skill Tree, Unit Upgrades, and Squad hub', (WidgetTester tester) async {
@@ -43,6 +45,10 @@ void main() {
 
     await tester.pumpWidget(const AshenCrucibleApp(enableAutoBattle: false));
     await tester.pump(const Duration(milliseconds: 200));
+
+    // Navigate from Sanctuary landing tab to Campaign Map
+    await tester.tap(find.text('Campaign').last);
+    await tester.pump(const Duration(milliseconds: 300));
 
     // Tap ENDGAME GAUNTLET button on Campaign Map
     expect(find.text('ENDGAME GAUNTLET'), findsOneWidget);
@@ -105,6 +111,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(const AshenCrucibleApp(enableAutoBattle: false));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Navigate from Sanctuary landing tab to Campaign Map
+    await tester.tap(find.text('Campaign').last);
     await tester.pump(const Duration(milliseconds: 300));
 
     // Verify Linear Story mode rendered by default

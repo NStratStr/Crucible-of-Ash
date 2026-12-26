@@ -38,7 +38,6 @@ import '../../features/delves/delve_service.dart';
 import '../../features/delves/catacomb_delve_screen.dart';
 import '../../features/relics/relic_service.dart';
 import '../../features/ftue/awakening_dialog.dart';
-import '../../features/ftue/ftue_guidance_banner.dart';
 import '../../features/combat_spatial/crucible_arena_dialog.dart';
 import '../../features/combat_spatial/world_boss_dialog.dart';
 import '../../features/combat_spatial/world_boss_result_dialog.dart';
@@ -65,7 +64,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _currentIndex = 0;
+  int _currentIndex = 4; // Sanctuary Town View is the primary landing screen
   int _totalIchor = 150;
   int _pvpWins = 0;
   int _pvpLosses = 0;
@@ -674,29 +673,6 @@ class _AppShellState extends State<AppShell> {
     _onSelectCampaignNode(node);
   }
 
-  void _handleLaunchFtueStageAction() {
-    switch (_ftueService.currentStage) {
-      case FtueStage.awakening:
-        _showAwakeningDialog();
-        break;
-      case FtueStage.encounter1:
-        _launchLinearCampaignStage(1, 1);
-        break;
-      case FtueStage.encounter2:
-        _launchLinearCampaignStage(1, 2);
-        break;
-      case FtueStage.crucibleFusion:
-        _launchLinearCampaignStage(1, 3);
-        break;
-      case FtueStage.encounter3:
-        _launchLinearCampaignStage(1, 5);
-        break;
-      case FtueStage.completed:
-        _showAwakeningDialog();
-        break;
-    }
-  }
-
   void _syncSculptorCommanderIdentity() {
     final String portrait = _crucibleSkillTreeState.activePortraitAsset;
     final updatedAllies = _tickManager.allies.map((u) {
@@ -1232,6 +1208,7 @@ class _AppShellState extends State<AppShell> {
         _activeNode = null;
         final revivedAllies = _tickManager.allies.map((u) => u.copyWith(currentHp: u.maxHp)).toList();
         _tickManager.updateSquads(allies: revivedAllies);
+        _currentIndex = 4; // Return to Sanctuary Hub
       });
       _savePvpRecord();
       _saveCurrentState();
@@ -3193,7 +3170,7 @@ class _AppShellState extends State<AppShell> {
       }
       final revivedAllies = _tickManager.allies.map((u) => u.copyWith(currentHp: u.maxHp)).toList();
       _tickManager.updateSquads(allies: revivedAllies);
-      _currentIndex = 0;
+      _currentIndex = 4; // Return to Sanctuary Hub
     });
 
     GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);
@@ -3345,6 +3322,19 @@ class _AppShellState extends State<AppShell> {
           _crucibleSkillTreeState.allSkills.values.where((s) => s.isUnlocked).length <= 1,
       onOpenCatacombDelves: _openCatacombDelveSheet,
       onOpenSettings: () => SettingsDialog.show(context, onResetSave: _resetToFreshPrologue),
+      onQuickReset: _showQuickResetDialog,
+      onReplayAwakening: _showAwakeningDialog,
+      onToggleFullscreen: () {
+        final supported = PlatformFullscreen.toggleFullscreen();
+        if (!supported && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Fullscreen toggle is unavailable in this browser tab.'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      },
       onCloudDataRestored: () async {
         try {
           final cloudData = await CloudAuthService().fetchSaveFromCloud();
@@ -3514,7 +3504,7 @@ class _AppShellState extends State<AppShell> {
         _activeGauntletTrial = null;
         _activeExpeditionBoons.clear();
         _campaignNodes = CampaignMapGenerator.generateCampaignForChapter(1);
-        _currentIndex = 0; // Return to Campaign / Home
+        _currentIndex = 4; // Return to Sanctuary Home
 
         final starterSquad = StarterBrigades.createSoloStarterSquad(GeneralType.vladislav);
         _inventory = [];
@@ -3734,102 +3724,6 @@ class _AppShellState extends State<AppShell> {
         bottom: !hideBottomBar,
         child: Column(
           children: [
-            if (_currentIndex != 1 && MediaQuery.of(context).size.height >= 480)
-              Row(
-                children: [
-                  Expanded(
-                    child: FtueGuidanceBanner(
-                      ftueService: _ftueService,
-                      onLaunchStageAction: _handleLaunchFtueStageAction,
-                      onReplayAwakening: _showAwakeningDialog,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Tooltip(
-                      message: 'Reload Latest Build or Reset Save to Prologue',
-                      child: InkWell(
-                        onTap: _showQuickResetDialog,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1B1514),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: const Color(0xFFFFB74D).withValues(alpha: 0.7),
-                              width: 1.1,
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.restart_alt_rounded, color: Color(0xFFFFB74D), size: 15),
-                              SizedBox(width: 4),
-                              Text(
-                                'RESET',
-                                style: TextStyle(
-                                  color: Color(0xFFFFB74D),
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Tooltip(
-                      message: 'Enter or Exit Fullscreen (Esc)',
-                      child: InkWell(
-                        onTap: () {
-                          final supported = PlatformFullscreen.toggleFullscreen();
-                          if (!supported && mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Fullscreen toggle is unavailable in this browser tab.'),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF15151D),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: const Color(0xFF00E5FF).withValues(alpha: 0.65),
-                              width: 1.1,
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.fullscreen_rounded, color: Color(0xFF00E5FF), size: 15),
-                              SizedBox(width: 4),
-                              Text(
-                                'FULLSCREEN',
-                                style: TextStyle(
-                                  color: Color(0xFF00E5FF),
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             Expanded(
               child: IndexedStack(
                 index: _currentIndex,
@@ -3967,6 +3861,10 @@ class _AppShellState extends State<AppShell> {
                     onUnitStatUpgraded: _applyPersistedUnitStatUpgrade,
                     onOpenPlinthSculptory: _openPlinthSculptorySheet,
                     onBackToStandardCombat: () {
+                      final bool returnToSanctuary = _isArenaBattle ||
+                          _isWorldBossBattle ||
+                          _activeNode?.id.startsWith('arena_') == true ||
+                          _activeNode?.id == 'world_boss_daily';
                       _isArenaBattle = false;
                       _isWorldBossBattle = false;
                       if (_activeNode?.id.startsWith('arena_') == true ||
@@ -3975,7 +3873,7 @@ class _AppShellState extends State<AppShell> {
                       }
                       GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);
                       setState(() {
-                        _currentIndex = 0; // Return to Campaign Map
+                        _currentIndex = returnToSanctuary ? 4 : 0;
                       });
                     },
                   ),
@@ -4061,9 +3959,9 @@ class _AppShellState extends State<AppShell> {
               child: SafeArea(
                 top: false,
                 child: BottomNavigationBar(
-                  currentIndex: _currentIndex == 2
-                      ? 1
-                      : (_currentIndex == 3 ? 2 : (_currentIndex == 4 ? 3 : 0)),
+                  currentIndex: _currentIndex == 4
+                      ? 0
+                      : (_currentIndex == 0 ? 1 : (_currentIndex == 2 ? 2 : 3)),
                   type: BottomNavigationBarType.fixed,
                   elevation: 0,
                   backgroundColor: Colors.transparent,
@@ -4081,16 +3979,29 @@ class _AppShellState extends State<AppShell> {
                   onTap: (index) {
                     GlobalAudioService().playBgm(GlobalAudioService.bgmSanctuary);
                     if (index == 0) {
-                      setState(() => _currentIndex = 0);
-                    } else if (index == 1) {
-                      setState(() => _currentIndex = 2);
-                    } else if (index == 2) {
-                      setState(() => _currentIndex = 3);
-                    } else if (index == 3) {
                       setState(() => _currentIndex = 4);
+                    } else if (index == 1) {
+                      setState(() => _currentIndex = 0);
+                    } else if (index == 2) {
+                      setState(() => _currentIndex = 2);
+                    } else if (index == 3) {
+                      setState(() => _currentIndex = 3);
                     }
                   },
                   items: [
+                    BottomNavigationBarItem(
+                      icon: Badge(
+                        isLabelVisible: _bloodlineSigils > 0,
+                        backgroundColor: const Color(0xFFFF4081),
+                        textColor: Colors.white,
+                        label: Text(
+                          '$_bloodlineSigils',
+                          style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900),
+                        ),
+                        child: const Icon(Icons.castle_rounded, size: 20),
+                      ),
+                      label: 'Sanctuary',
+                    ),
                     const BottomNavigationBarItem(
                       icon: Icon(Icons.map_rounded, size: 20),
                       label: 'Campaign',
@@ -4111,19 +4022,6 @@ class _AppShellState extends State<AppShell> {
                     const BottomNavigationBarItem(
                       icon: Icon(Icons.auto_awesome, size: 20),
                       label: 'Relic Forge',
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Badge(
-                        isLabelVisible: _bloodlineSigils > 0,
-                        backgroundColor: const Color(0xFFFF4081),
-                        textColor: Colors.white,
-                        label: Text(
-                          '$_bloodlineSigils',
-                          style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900),
-                        ),
-                        child: const Icon(Icons.castle_rounded, size: 20),
-                      ),
-                      label: 'Sanctuary',
                     ),
                   ],
                 ),

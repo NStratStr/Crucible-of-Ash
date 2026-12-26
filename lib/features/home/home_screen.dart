@@ -58,6 +58,9 @@ class HomeScreen extends StatefulWidget {
     required String reagentType,
   })? onUpgradeFacility;
   final VoidCallback? onCloudDataRestored;
+  final VoidCallback? onQuickReset;
+  final VoidCallback? onReplayAwakening;
+  final VoidCallback? onToggleFullscreen;
   final bool showCloseButton;
 
   const HomeScreen({
@@ -99,6 +102,9 @@ class HomeScreen extends StatefulWidget {
     this.isFamiliarsUnlocked = true,
     this.onUpgradeFacility,
     this.onCloudDataRestored,
+    this.onQuickReset,
+    this.onReplayAwakening,
+    this.onToggleFullscreen,
     this.showCloseButton = true,
   });
 
@@ -341,12 +347,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const Text(
-                        'COMMAND CITADEL • CHAPTER HEADQUARTERS',
-                        style: TextStyle(
+                      Text(
+                        '${profile.name.toUpperCase()} • CH. ${widget.currentChapter}${widget.currentAscension > 0 ? " (A${widget.currentAscension})" : ""}',
+                        style: const TextStyle(
                           color: Colors.white60,
                           fontSize: 8.5,
-                          letterSpacing: 0.8,
+                          letterSpacing: 0.7,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -368,7 +374,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             },
             borderRadius: BorderRadius.circular(6),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
                 color: const Color(0xFF1B1B26),
                 borderRadius: BorderRadius.circular(6),
@@ -396,68 +402,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ),
           ),
-          if (widget.onOpenArena != null || widget.onOpenWorldBoss != null) ...[
-            const SizedBox(width: 6),
-            Builder(
-              builder: (ctx) {
-                final int wbLeft = WorldBossService().attemptsRemaining;
-                final int arenaLeft = DailyRewardLimitsService().arenaRemaining;
-                final int totalLeft = wbLeft + arenaLeft;
-                return InkWell(
-                  onTap: () => _showTrialsAndDailyCapsDialog(ctx),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF281615),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: (wbLeft > 0 ? const Color(0xFFFF9100) : const Color(0xFFFF5252)).withValues(alpha: 0.72),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.local_fire_department,
-                          color: wbLeft > 0 ? const Color(0xFFFFB74D) : const Color(0xFFFF8A80),
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'TRIALS',
-                          style: TextStyle(
-                            color: Color(0xFFFFE082),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 9.5,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                        if (totalLeft > 0) ...[
-                          const SizedBox(width: 5),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE65100),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '$totalLeft',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 8.0,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
           const SizedBox(width: 8),
 
           // Tri-Currency Display
@@ -468,7 +412,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             valueColor: const Color(0xFFFFE082),
             tooltip: 'Gold (Upgrades, Forging & Training)',
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           _buildCurrencyPill(
             icon: Icons.diamond_outlined,
             iconColor: const Color(0xFF26A69A),
@@ -476,7 +420,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             valueColor: const Color(0xFF80CBC4),
             tooltip: 'Cursed Ore (Relic Forging & Sanctuary)',
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           _buildCurrencyPill(
             icon: Icons.military_tech,
             iconColor: const Color(0xFFFF80AB),
@@ -485,44 +429,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             tooltip: 'Bloodline Sigils (Summoning & Hospice)',
           ),
 
-          const SizedBox(width: 10),
-
-          // Cloud Account & Sync Button
-          InkWell(
-            onTap: () {
-              CloudAccountDialog.show(
-                context,
-                onCloudDataRestored: widget.onCloudDataRestored,
-              );
-            },
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF161626),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFF26A69A).withValues(alpha: 0.6),
-                  width: 1.0,
-                ),
-              ),
-              child: Row(
-                children: const [
-                  Icon(Icons.cloud_sync, color: Color(0xFF80CBC4), size: 16),
-                  SizedBox(width: 5),
-                  Text(
-                    'CLOUD',
-                    style: TextStyle(
-                      color: Color(0xFF80CBC4),
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
           const SizedBox(width: 8),
 
           // 1-Tap Audio Mute Toggle
@@ -539,7 +445,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 },
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
                   decoration: BoxDecoration(
                     color: const Color(0xFF1E1E2C),
                     borderRadius: BorderRadius.circular(8),
@@ -558,14 +464,108 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               );
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
 
-          // Settings / Telco Shield Button
-          InkWell(
-            onTap: widget.onOpenSettings,
-            borderRadius: BorderRadius.circular(8),
+          // Consolidated Utilities Menu (Settings, Cloud, Codex, Prologue, Fullscreen, Reset)
+          PopupMenuButton<String>(
+            tooltip: 'Menu & Settings',
+            color: const Color(0xFF1A1724),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
+            ),
+            onSelected: (value) {
+              switch (value) {
+                case 'settings':
+                  widget.onOpenSettings();
+                  break;
+                case 'cloud':
+                  CloudAccountDialog.show(
+                    context,
+                    onCloudDataRestored: widget.onCloudDataRestored,
+                  );
+                  break;
+                case 'codex':
+                  widget.onOpenAffinityCodex();
+                  break;
+                case 'prologue':
+                  widget.onReplayAwakening?.call();
+                  break;
+                case 'fullscreen':
+                  widget.onToggleFullscreen?.call();
+                  break;
+                case 'reset':
+                  widget.onQuickReset?.call();
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'settings',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings, color: Color(0xFFFFD54F), size: 17),
+                    SizedBox(width: 8),
+                    Text('Settings', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'cloud',
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_sync, color: Color(0xFF80CBC4), size: 17),
+                    SizedBox(width: 8),
+                    Text('Cloud Save & Account', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'codex',
+                child: Row(
+                  children: [
+                    Icon(Icons.menu_book, color: Color(0xFF80CBC4), size: 17),
+                    SizedBox(width: 8),
+                    Text('Affinity Codex', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  ],
+                ),
+              ),
+              if (widget.onReplayAwakening != null)
+                const PopupMenuItem(
+                  value: 'prologue',
+                  child: Row(
+                    children: [
+                      Icon(Icons.auto_stories_outlined, color: Color(0xFFFFE082), size: 17),
+                      SizedBox(width: 8),
+                      Text('Replay Prologue', style: TextStyle(color: Colors.white, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              if (widget.onToggleFullscreen != null)
+                const PopupMenuItem(
+                  value: 'fullscreen',
+                  child: Row(
+                    children: [
+                      Icon(Icons.fullscreen_rounded, color: Color(0xFF00E5FF), size: 17),
+                      SizedBox(width: 8),
+                      Text('Toggle Fullscreen', style: TextStyle(color: Colors.white, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              if (widget.onQuickReset != null)
+                const PopupMenuItem(
+                  value: 'reset',
+                  child: Row(
+                    children: [
+                      Icon(Icons.restart_alt_rounded, color: Color(0xFFFFB74D), size: 17),
+                      SizedBox(width: 8),
+                      Text('Refresh / Reset Save', style: TextStyle(color: Color(0xFFFFB74D), fontSize: 12)),
+                    ],
+                  ),
+                ),
+            ],
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
                 color: const Color(0xFF1E1E2C),
                 borderRadius: BorderRadius.circular(8),
@@ -573,72 +573,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
                   width: 1.0,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
-                    blurRadius: 6,
-                  ),
-                ],
               ),
-              child: Row(
-                children: [
-                  Image.asset(
-                    'assets/images/UI/Settings Shield Icon Transparent.png',
-                    width: 18,
-                    height: 18,
-                    errorBuilder: (_, _, _) => const Icon(Icons.settings, color: Color(0xFFFFD54F), size: 16),
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'SETTINGS',
-                    style: TextStyle(
-                      color: Color(0xFFFFD54F),
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // Affinity Codex Button in Header
-          InkWell(
-            onTap: widget.onOpenAffinityCodex,
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E1E2C),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFF26A69A).withValues(alpha: 0.6),
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF26A69A).withValues(alpha: 0.15),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-              child: Row(
-                children: const [
-                  Icon(Icons.menu_book, color: Color(0xFF80CBC4), size: 16),
-                  SizedBox(width: 5),
-                  Text(
-                    'CODEX',
-                    style: TextStyle(
-                      color: Color(0xFF80CBC4),
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ],
-              ),
+              child: const Icon(Icons.menu_rounded, color: Color(0xFFFFD54F), size: 17),
             ),
           ),
 
@@ -762,71 +698,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
 
-              // Floating Status Pill in Top-Left (Commander & Location)
-              Positioned(
-                top: 10,
-                left: 14,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xDD0A0A12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.5)),
-                    boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 10)],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(profile.icon, color: profile.themeColor, size: 18),
-                      const SizedBox(width: 7),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${profile.name.toUpperCase()} • CH. ${widget.currentChapter}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.0,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.7,
-                            ),
-                          ),
-                          Text(
-                            'FRONTIER SANCTUARY BASIN (A${widget.currentAscension})',
-                            style: const TextStyle(
-                              color: Color(0xFFFFD54F),
-                              fontSize: 8.0,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        onTap: widget.onOpenBrigadeRoster,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF222234),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: Colors.white24),
-                          ),
-                          child: const Text(
-                            'ROSTER',
-                            style: TextStyle(
-                              color: Color(0xFFFFD54F),
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Top-Right Prompt Ribbon (never clips off the right edge)
+              // Top-Right Prompt Ribbon (Commander & Chapter now live in the single top header)
               if (!isCompact)
                 Positioned(
                   top: 10,
@@ -1084,7 +956,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'STAGE 1 CLEARED! Tap SKILLS (${widget.unspentSkillPoints}★) below to unlock & equip your 2nd Skill before Battle 2.',
+                                  'STAGE 1 CLEARED! Unlock & equip your 2nd Skill before Battle 2.',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 12,
@@ -1094,6 +966,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                               ),
                               const SizedBox(width: 8),
+                              ElevatedButton(
+                                onPressed: widget.onOpenSkillTree ?? widget.onOpenBrigadeRoster,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF69F0AE),
+                                  foregroundColor: Colors.black,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                ),
+                                child: Text(
+                                  'OPEN SKILLS (${widget.unspentSkillPoints}★)',
+                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
                               TextButton(
                                 onPressed: () => setState(() => _dismissedSkillTutorial = true),
                                 child: const Text(
@@ -1110,16 +998,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
 
-            // Floating Quick Action Dock Overlay over Sanctuary background
+            // Focused Citadel Action Dock: featured World Boss & Arena + non-duplicated utilities
             if (hasFloatingDock)
             Positioned(
-              left: 24,
-              right: 24,
-              bottom: 12,
+              left: 16,
+              right: 16,
+              bottom: 10,
               child: Center(
                 child: Container(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  constraints: const BoxConstraints(maxWidth: 740),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       begin: Alignment.topCenter,
@@ -1129,7 +1017,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         Color(0xF2101018),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.55), width: 1.2),
                     boxShadow: [
                       BoxShadow(
@@ -1144,131 +1032,77 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                      IgnorePointer(
-                        ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
-                        child: Opacity(
-                          opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn('CAMPAIGN', Icons.map_outlined, const Color(0xFFFFD54F), widget.onOpenCampaign),
-                        ),
-                      ),
-                      Container(
-                        decoration: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial)
-                            ? BoxDecoration(
-                                color: const Color(0xFF69F0AE).withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFF69F0AE), width: 1.6),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF69F0AE).withValues(alpha: 0.55),
-                                    blurRadius: 14,
-                                    spreadRadius: 1,
-                                  ),
-                                ],
-                              )
-                            : null,
-                        child: _buildQuickActionBtn(
-                          'SKILLS',
-                          Icons.auto_fix_high,
-                          (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
-                          widget.onOpenSkillTree ?? widget.onOpenBrigadeRoster,
-                          badgeText: widget.unspentSkillPoints > 0 ? '${widget.unspentSkillPoints}★' : null,
-                          badgeColor: const Color(0xFF69F0AE),
-                        ),
-                      ),
-                      IgnorePointer(
-                        ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
-                        child: Opacity(
-                          opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn(
-                            'RETINUE',
-                            Icons.groups_outlined,
-                            const Color(0xFFE0E0E8),
-                            widget.onOpenRetinueSquad ?? widget.onOpenBrigadeRoster,
+                        if (widget.onOpenWorldBoss != null) ...[
+                          _buildFeaturedTrialBtn(
+                            label: 'WORLD BOSS',
+                            badge: '${WorldBossService().attemptsRemaining}/${WorldBossService.maxDailyRewards}',
+                            icon: Icons.whatshot,
+                            accentColor: const Color(0xFFFF9100),
+                            bgColor: const Color(0xFF331B0E),
+                            onTap: widget.onOpenWorldBoss!,
                           ),
-                        ),
-                      ),
-                      IgnorePointer(
-                        ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
-                        child: Opacity(
-                          opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn(
-                            'SUMMON',
-                            Icons.auto_awesome,
-                            widget.bloodlineSigils > 0 ? const Color(0xFFFFD54F) : const Color(0xFFE0A0FF),
-                            widget.onOpenSummoning,
-                            badgeText: widget.bloodlineSigils > 0 ? '${widget.bloodlineSigils}✦' : null,
+                          const SizedBox(width: 8),
+                        ],
+                        if (widget.onOpenArena != null) ...[
+                          _buildFeaturedTrialBtn(
+                            label: 'ARENA',
+                            badge: '${DailyRewardLimitsService().arenaRemaining}/${DailyRewardLimitsService.maxArenaRewardsPerDay}',
+                            icon: Icons.sports_kabaddi,
+                            accentColor: const Color(0xFFFF5252),
+                            bgColor: const Color(0xFF301319),
+                            onTap: widget.onOpenArena!,
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        if (widget.onOpenWorldBoss != null || widget.onOpenArena != null)
+                          Container(width: 1, height: 28, color: Colors.white12, margin: const EdgeInsets.only(right: 6)),
+                        if (widget.onOpenBounties != null)
+                          _buildQuickActionBtn(
+                            'BOUNTIES',
+                            Icons.assignment_turned_in,
+                            widget.claimableBountyCount > 0 ? const Color(0xFFFFD54F) : const Color(0xFFE0E0E8),
+                            widget.onOpenBounties!,
+                            badgeText: widget.claimableBountyCount > 0 ? '${widget.claimableBountyCount}' : null,
                             badgeColor: const Color(0xFFFFD54F),
                           ),
-                        ),
-                      ),
-                      IgnorePointer(
-                        ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
-                        child: Opacity(
-                          opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn('WARBAND', Icons.shield_rounded, const Color(0xFF69F0AE), widget.onOpenCrucible),
-                        ),
-                      ),
-                      IgnorePointer(
-                        ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
-                        child: Opacity(
-                          opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn('FORGE', Icons.build_outlined, const Color(0xFFE0E0E8), widget.onOpenRelicForge),
-                        ),
-                      ),
-                      IgnorePointer(
-                        ignoring: widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial,
-                        child: Opacity(
-                          opacity: (widget.guideFirstSkillUpgrade && !_dismissedSkillTutorial) ? 0.35 : 1.0,
-                          child: _buildQuickActionBtn(
-                            'BUILDINGS',
-                            Icons.castle_rounded,
-                            _hasAnyAffordableDistrictUpgrade ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
-                            () => _openSanctuaryArchitecture(null),
-                            badgeText: _hasAnyAffordableDistrictUpgrade ? 'UP' : null,
-                            badgeColor: const Color(0xFF00E676),
+                        if (widget.onOpenRefinery != null)
+                          _buildQuickActionBtn(
+                            'REFINERY',
+                            Icons.factory_outlined,
+                            const Color(0xFF80CBC4),
+                            widget.onOpenRefinery!,
                           ),
-                        ),
-                      ),
-                      if (widget.onOpenBounties != null)
+                        if (widget.onOpenFamiliars != null)
+                          _buildQuickActionBtn(
+                            'PETS',
+                            widget.isFamiliarsUnlocked ? Icons.pets : Icons.lock_outline,
+                            widget.isFamiliarsUnlocked ? const Color(0xFFE040FB) : Colors.white38,
+                            widget.isFamiliarsUnlocked
+                                ? widget.onOpenFamiliars!
+                                : () {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('🔒 Ashen Familiars unlock after clearing Chapter 1 Boss (Stage 1-10)!'),
+                                        backgroundColor: Color(0xFF1F1612),
+                                      ),
+                                    );
+                                  },
+                            badgeText: widget.isFamiliarsUnlocked ? null : 'CH.1',
+                            badgeColor: Colors.white38,
+                          ),
                         _buildQuickActionBtn(
-                          'BOUNTIES',
-                          Icons.assignment_turned_in,
-                          widget.claimableBountyCount > 0 ? const Color(0xFFFFD54F) : const Color(0xFFE0E0E8),
-                          widget.onOpenBounties!,
-                          badgeText: widget.claimableBountyCount > 0 ? '${widget.claimableBountyCount}' : null,
-                          badgeColor: const Color(0xFFFFD54F),
+                          'BUILDINGS',
+                          Icons.castle_rounded,
+                          _hasAnyAffordableDistrictUpgrade ? const Color(0xFF69F0AE) : const Color(0xFFFFD54F),
+                          () => _openSanctuaryArchitecture(null),
+                          badgeText: _hasAnyAffordableDistrictUpgrade ? 'UP' : null,
+                          badgeColor: const Color(0xFF00E676),
                         ),
-                      if (widget.onOpenRefinery != null)
                         _buildQuickActionBtn(
-                          'REFINERY',
-                          Icons.factory_outlined,
-                          const Color(0xFF80CBC4),
-                          widget.onOpenRefinery!,
-                        ),
-                      if (widget.onOpenFamiliars != null)
-                        _buildQuickActionBtn(
-                          'PETS',
-                          widget.isFamiliarsUnlocked ? Icons.pets : Icons.lock_outline,
-                          widget.isFamiliarsUnlocked ? const Color(0xFFE040FB) : Colors.white38,
-                          widget.isFamiliarsUnlocked
-                              ? widget.onOpenFamiliars!
-                              : () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('🔒 Ashen Familiars unlock after clearing Chapter 1 Boss (Stage 1-10)!'),
-                                      backgroundColor: Color(0xFF1F1612),
-                                    ),
-                                  );
-                                },
-                          badgeText: widget.isFamiliarsUnlocked ? null : 'CH.1',
-                          badgeColor: Colors.white38,
-                        ),
-                      if (widget.onOpenArena != null)
-                        _buildQuickActionBtn(
-                          'ARENA',
-                          Icons.sports_kabaddi,
-                          const Color(0xFFFF5252),
-                          widget.onOpenArena!,
+                          'DAILY',
+                          Icons.event_available,
+                          const Color(0xFFFFE082),
+                          () => _showTrialsAndDailyCapsDialog(context),
                         ),
                       ],
                     ),
@@ -1280,6 +1114,61 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
         );
       },
+    );
+  }
+
+  Widget _buildFeaturedTrialBtn({
+    required String label,
+    required String badge,
+    required IconData icon,
+    required Color accentColor,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: accentColor.withValues(alpha: 0.9), width: 1.3),
+          boxShadow: [
+            BoxShadow(color: accentColor.withValues(alpha: 0.25), blurRadius: 8),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: accentColor, size: 17),
+            const SizedBox(width: 6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                Text(
+                  '$badge daily',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -2005,6 +1894,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Widget _buildModesGrid(BuildContext context, bool isCompact) {
     final List<Map<String, dynamic>> modes = [
+      if (widget.onOpenWorldBoss != null)
+        {
+          'title': 'WORLD BOSS RAID',
+          'subtitle': 'Daily rotating raid boss • Tiered loot & bonus pool',
+          'badge': '${WorldBossService().attemptsRemaining}/${WorldBossService.maxDailyRewards} DAILY',
+          'badgeColor': const Color(0xFFFF9100),
+          'iconAsset': 'assets/images/UI/Flame Shield icon Transparent.png',
+          'action': widget.onOpenWorldBoss!,
+          'borderColor': const Color(0xFFFF9100),
+        },
+      if (widget.onOpenArena != null)
+        {
+          'title': 'CRUCIBLE ARENA',
+          'subtitle': 'Async PvP duels • Gold & Bloodline Sigil payouts',
+          'badge': '${DailyRewardLimitsService().arenaRemaining}/${DailyRewardLimitsService.maxArenaRewardsPerDay} DAILY',
+          'badgeColor': const Color(0xFFFF5252),
+          'iconAsset': 'assets/images/UI/Crossed Sword Shield Icon Transparent.png',
+          'action': widget.onOpenArena!,
+          'borderColor': const Color(0xFFFF5252),
+        },
       {
         'title': 'CAMPAIGN EXPEDITION',
         'subtitle': 'Linear stage progression, boss encounters & Titan Gauntlet',
