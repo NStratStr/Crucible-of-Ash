@@ -104,4 +104,15 @@ class DailyRewardLimitsService {
     _persist();
     return true;
   }
+
+  /// Human-readable countdown until local midnight daily reset (e.g. "4h 12m").
+  static String formattedTimeUntilReset({DateTime? now}) {
+    final current = now ?? DateTime.now();
+    final nextMidnight = DateTime(current.year, current.month, current.day + 1);
+    final diff = nextMidnight.difference(current);
+    final hours = diff.inHours;
+    final mins = diff.inMinutes.remainder(60);
+    if (hours > 0) return '${hours}h ${mins}m';
+    return '${mins}m';
+  }
 }

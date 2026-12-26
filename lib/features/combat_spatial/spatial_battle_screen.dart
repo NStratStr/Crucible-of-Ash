@@ -16,6 +16,7 @@ import '../plinths/plinth_service.dart';
 import '../summoning/familiar_service.dart';
 import 'models/spatial_combat_models.dart';
 import 'spatial_combat_engine.dart';
+import 'world_boss_service.dart';
 import 'models/crucible_skill_tree_models.dart';
 import 'crucible_skill_tree_dialog.dart';
 import 'crucible_sanctuary_upgrade_dialog.dart';
@@ -51,6 +52,7 @@ class SpatialBattleScreen extends StatefulWidget {
   final String? backdropAsset;
   final String? bgmTrack;
   final bool isBossEncounter;
+  final bool isWorldBoss;
   final bool allowBossTrialSwitcher;
   final RelicService? relicService;
   final GeneralCommandService? commandService;
@@ -90,6 +92,7 @@ class SpatialBattleScreen extends StatefulWidget {
     this.backdropAsset,
     this.bgmTrack,
     this.isBossEncounter = false,
+    this.isWorldBoss = false,
     this.allowBossTrialSwitcher = false,
     this.relicService,
     this.commandService,
@@ -424,6 +427,12 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
     SpriteSheetAnimation.precache('assets/animations/vfx/plague_vfx_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/vfx/blood_burst_vfx_sheet.png');
     SpriteSheetAnimation.precache('assets/animations/vfx/molten_pillar_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/rune_heal_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/arcane_blade_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/solar_vortex_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/chaos_eye_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/lightning_aegis_vfx_sheet.png');
+    SpriteSheetAnimation.precache('assets/animations/vfx/void_portal_vfx_sheet.png');
     final players = widget.initialPlayerUnits?.whereType<UnitEntity>().toList();
     final enemies = widget.initialEnemyUnits?.whereType<UnitEntity>().toList();
 
@@ -1633,7 +1642,18 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
           // Trigger independent sprite-sheet VFX on impacted / healed targets
           if (!event.isInterrupt && event.isHeal && !isEnemyTargetWithLifesteal) {
-            const String healSheet = 'assets/animations/vfx/heal_vfx_sheet.png';
+            final lowerHeal = impactSkillName.toLowerCase();
+            final bool isRuneAuraHeal = lowerHeal.contains('sanctuary') ||
+                lowerHeal.contains('benediction') ||
+                lowerHeal.contains('mend') ||
+                lowerHeal.contains('regen') ||
+                lowerHeal.contains('renewal') ||
+                lowerHeal.contains('blessing') ||
+                lowerHeal.contains('aura') ||
+                event.secondaryTargetHits.isNotEmpty;
+            final String healSheet = isRuneAuraHeal
+                ? 'assets/animations/vfx/rune_heal_vfx_sheet.png'
+                : 'assets/animations/vfx/heal_vfx_sheet.png';
             final Set<String> healIds = {event.healTargetId ?? event.targetId, ...event.secondaryTargetHits.keys};
             for (final hid in healIds) {
               _activeImpactSlashUnits[hid] = healSheet;
@@ -1652,13 +1672,47 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             _animTimers.add(tHealClear);
           } else if (!event.isInterrupt && (!event.isHeal || isEnemyTargetWithLifesteal)) {
             final lowerSkill = impactSkillName.toLowerCase();
-            final bool isDefensiveShieldSkill = !lowerSkill.contains('bash') &&
+            final bool isLightningShieldSkill = !lowerSkill.contains('bash') &&
                 !lowerSkill.contains('slam') &&
                 (lowerSkill.contains('aegis') ||
                     lowerSkill.contains('phalanx') ||
                     lowerSkill.contains('bulwark') ||
                     lowerSkill.contains('bastion') ||
+                    lowerSkill.contains('ward') ||
+                    lowerSkill.contains('parry') ||
+                    lowerSkill.contains('lightning') ||
+                    lowerSkill.contains('thunder') ||
+                    lowerSkill.contains('storm') ||
                     lowerSkill.contains('block'));
+            final bool isVoidSkill = lowerSkill.contains('void') ||
+                lowerSkill.contains('abyss') ||
+                lowerSkill.contains('rift') ||
+                lowerSkill.contains('shadow') ||
+                lowerSkill.contains('banish') ||
+                lowerSkill.contains('portal') ||
+                lowerSkill.contains('soul shatter');
+            final bool isChaosCurseSkill = lowerSkill.contains('curse') ||
+                lowerSkill.contains('chaos') ||
+                lowerSkill.contains('hex') ||
+                lowerSkill.contains('ritual') ||
+                lowerSkill.contains('exsanguin') ||
+                lowerSkill.contains('flay') ||
+                lowerSkill.contains('world-eater') ||
+                (widget.isWorldBoss && !event.isPlayerAttacker);
+            final bool isSolarUltimateSkill = lowerSkill.contains('sunburst') ||
+                lowerSkill.contains('solar') ||
+                lowerSkill.contains('radiant') ||
+                lowerSkill.contains('judgment') ||
+                lowerSkill.contains('consecrate') ||
+                lowerSkill.contains('dawn') ||
+                (event.isSignatureSkill && event.isHolyOrMagic);
+            final bool isArcaneBladeSkill = lowerSkill.contains('arcane') ||
+                lowerSkill.contains('frost') ||
+                lowerSkill.contains('ice') ||
+                lowerSkill.contains('pierce') ||
+                lowerSkill.contains('skewer') ||
+                lowerSkill.contains('lance') ||
+                (event.isCrit && event.isPlayerAttacker && event.secondaryTargetHits.isEmpty);
             final bool isPlagueSkill = lowerSkill.contains('plague') ||
                 lowerSkill.contains('miasm') ||
                 lowerSkill.contains('corrosive') ||
@@ -1668,7 +1722,6 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
             final bool isFireSkill = lowerSkill.contains('meteor') ||
                 lowerSkill.contains('molten') ||
                 lowerSkill.contains('pyre') ||
-                lowerSkill.contains('solar') ||
                 lowerSkill.contains('ember') ||
                 lowerSkill.contains('calamity') ||
                 lowerSkill.contains('slag');
@@ -1676,18 +1729,25 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                 lowerSkill.contains('siphon') ||
                 lowerSkill.contains('crimson') ||
                 lowerSkill.contains('vein') ||
-                lowerSkill.contains('exsanguin') ||
                 lowerSkill.contains('hemorrhage') ||
                 lowerSkill.contains('bleed');
-            final String slashSheet = isDefensiveShieldSkill
-                ? 'assets/animations/vfx/fire_shield_sheet.png'
-                : (isPlagueSkill
-                    ? 'assets/animations/vfx/plague_vfx_sheet.png'
-                    : (isFireSkill
-                        ? 'assets/animations/vfx/molten_pillar_vfx_sheet.png'
-                        : (isBloodSkill
-                            ? 'assets/animations/vfx/blood_burst_vfx_sheet.png'
-                            : 'assets/animations/vfx/crimson_slash_sheet.png')));
+            final String slashSheet = isLightningShieldSkill
+                ? 'assets/animations/vfx/lightning_aegis_vfx_sheet.png'
+                : (isVoidSkill
+                    ? 'assets/animations/vfx/void_portal_vfx_sheet.png'
+                    : (isChaosCurseSkill
+                        ? 'assets/animations/vfx/chaos_eye_vfx_sheet.png'
+                        : (isSolarUltimateSkill
+                            ? 'assets/animations/vfx/solar_vortex_vfx_sheet.png'
+                            : (isPlagueSkill
+                                ? 'assets/animations/vfx/plague_vfx_sheet.png'
+                                : (isFireSkill
+                                    ? 'assets/animations/vfx/molten_pillar_vfx_sheet.png'
+                                    : (isBloodSkill
+                                        ? 'assets/animations/vfx/blood_burst_vfx_sheet.png'
+                                        : (isArcaneBladeSkill
+                                            ? 'assets/animations/vfx/arcane_blade_vfx_sheet.png'
+                                            : 'assets/animations/vfx/crimson_slash_sheet.png')))))));
             final Set<String> slashIds = {event.targetId, ...event.secondaryTargetHits.keys};
             for (final sid in slashIds) {
               _activeImpactSlashUnits[sid] = slashSheet;
@@ -2966,6 +3026,19 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
 
 // Layer 3 moved to backdrop so it never obscures bottom row tiles
 
+                  // Live World Boss Damage-Tier Bar (top-center during World Boss raids)
+                  if (widget.isWorldBoss && !_engine.isVictory && !_engine.isDefeat)
+                    Positioned(
+                      top: 6,
+                      left: 12,
+                      right: 12,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: _buildLiveWorldBossTierBar(),
+                        ),
+                      ),
+                    ),
+
                   // Floating Tactical Prompt & Unit Combat Triad Overlays (Non-shifting Stack overlays!)
                   // Hidden on landscape mobile so it doesn't block the battlefield view!
                   if (!_isZenMode && !isLandscapeMobile &&
@@ -3269,6 +3342,10 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                                           ],
                                         ),
                                         const SizedBox(height: 6),
+                                        if (widget.isWorldBoss) ...[
+                                          _buildWorldBossReportBanner(),
+                                          const SizedBox(height: 6),
+                                        ],
                                         Row(
                                           children: [
                                             Expanded(
@@ -8610,7 +8687,13 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                           final bool is3x2Vfx = vfxAsset.contains('heal_vfx_sheet') ||
                               vfxAsset.contains('plague_vfx_sheet') ||
                               vfxAsset.contains('blood_burst_vfx_sheet') ||
-                              vfxAsset.contains('molten_pillar_vfx_sheet');
+                              vfxAsset.contains('molten_pillar_vfx_sheet') ||
+                              vfxAsset.contains('rune_heal_vfx_sheet') ||
+                              vfxAsset.contains('arcane_blade_vfx_sheet') ||
+                              vfxAsset.contains('solar_vortex_vfx_sheet') ||
+                              vfxAsset.contains('chaos_eye_vfx_sheet') ||
+                              vfxAsset.contains('lightning_aegis_vfx_sheet') ||
+                              vfxAsset.contains('void_portal_vfx_sheet');
                           return SpriteSheetAnimation(
                             assetPath: vfxAsset,
                             columns: 3,
@@ -8913,6 +8996,157 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         });
         widget.onSquadUpdated?.call(List<UnitEntity>.unmodifiable(_currentSquadUnits));
       },
+    );
+  }
+
+  String _fmtDamage(int n) {
+    final s = n.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      final remaining = s.length - i;
+      buf.write(s[i]);
+      if (remaining > 1 && remaining % 3 == 1) buf.write(',');
+    }
+    return buf.toString();
+  }
+
+  Widget _buildLiveWorldBossTierBar() {
+    final int dmg = _engine.totalDamageDealt;
+    final currentTier = WorldBossService.tierForDamage(dmg);
+    final tiers = WorldBossService.tiers;
+    final int mythicCap = tiers.last.minDamage;
+    final double ratio = (dmg / mythicCap).clamp(0.0, 1.0);
+    final nextTier = tiers.where((t) => t.minDamage > dmg).firstOrNull;
+    final String nextText = nextTier != null
+        ? '+${_fmtDamage(nextTier.minDamage - dmg)} to ${nextTier.label}'
+        : 'MAX TIER • 100% POOL';
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 460),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFF140D0E).withValues(alpha: 0.90),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: currentTier.color.withValues(alpha: 0.85), width: 1.2),
+        boxShadow: [
+          BoxShadow(color: currentTier.color.withValues(alpha: 0.28), blurRadius: 10),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.whatshot, color: currentTier.color, size: 13),
+              const SizedBox(width: 4),
+              Text(
+                currentTier.label,
+                style: TextStyle(
+                  color: currentTier.color,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${_fmtDamage(dmg)} DMG',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                nextText,
+                style: const TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          LayoutBuilder(
+            builder: (ctx, box) {
+              final w = box.maxWidth;
+              return Stack(
+                children: [
+                  Container(
+                    height: 6,
+                    width: w,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF282026),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  Container(
+                    height: 6,
+                    width: w * ratio,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [const Color(0xFFCD7F32), currentTier.color],
+                      ),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  ...tiers.skip(1).map((t) {
+                    final x = (t.minDamage / mythicCap).clamp(0.0, 1.0) * w;
+                    return Positioned(
+                      left: (x - 1).clamp(0.0, max(0.0, w - 2)),
+                      top: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: 2,
+                        color: dmg >= t.minDamage ? Colors.white : Colors.white38,
+                      ),
+                    );
+                  }),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorldBossReportBanner() {
+    final int dmg = _engine.totalDamageDealt;
+    final tier = WorldBossService.tierForDamage(dmg);
+    final int best = max(WorldBossService().bestDamage, dmg);
+    final bool isNewBest = dmg > WorldBossService().bestDamage;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: tier.color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: tier.color.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.whatshot, color: tier.color, size: 14),
+              const SizedBox(width: 5),
+              Text(
+                'WORLD BOSS: ${tier.label} TIER',
+                style: TextStyle(
+                  color: tier.color,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+          Text(
+            '${(tier.poolBonusChance * 100).round()}% Pool Odds • Best ${_fmtDamage(best)}${isNewBest ? " ★" : ""}',
+            style: const TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
     );
   }
 

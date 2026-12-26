@@ -3918,6 +3918,7 @@ class _AppShellState extends State<AppShell> {
                         ? GlobalAudioService.bgmBoss
                         : GlobalAudioService.bgmCombat,
                     isBossEncounter: _activeNode?.type == CampaignNodeType.boss || _activeNode?.id == 'gorgoroth_boss_arena' || _activeNode == null,
+                    isWorldBoss: _isWorldBossBattle || _activeNode?.id == 'world_boss_daily',
                     allowBossTrialSwitcher: _activeNode?.id == 'gorgoroth_boss_arena' || _activeNode == null,
                     maxDeployableUnits: (_hospiceTier >= 2 || _maxUnlockedChapter > 1 || _clearedGauntletTrials.isNotEmpty) ? 3 : 2,
                     spindleTier: _spindleTier,

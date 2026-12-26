@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import '../settings/settings_service.dart';
 import 'package:flutter/material.dart';
+import '../../core/services/daily_reward_limits_service.dart';
+import '../combat_spatial/world_boss_service.dart';
 import '../generals/general_command_service.dart';
 import '../persistence/cloud_account_dialog.dart';
 import 'sanctuary_facility_dialog.dart';
@@ -394,66 +396,66 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ),
           ),
-          if (widget.onOpenArena != null) ...[
+          if (widget.onOpenArena != null || widget.onOpenWorldBoss != null) ...[
             const SizedBox(width: 6),
-            InkWell(
-              onTap: widget.onOpenArena,
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF28141A),
+            Builder(
+              builder: (ctx) {
+                final int wbLeft = WorldBossService().attemptsRemaining;
+                final int arenaLeft = DailyRewardLimitsService().arenaRemaining;
+                final int totalLeft = wbLeft + arenaLeft;
+                return InkWell(
+                  onTap: () => _showTrialsAndDailyCapsDialog(ctx),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFF5252).withValues(alpha: 0.65)),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.sports_kabaddi, color: Color(0xFFFF8A80), size: 14),
-                    SizedBox(width: 4),
-                    Text(
-                      'ARENA',
-                      style: TextStyle(
-                        color: Color(0xFFFF8A80),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9.5,
-                        letterSpacing: 0.6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF281615),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: (wbLeft > 0 ? const Color(0xFFFF9100) : const Color(0xFFFF5252)).withValues(alpha: 0.72),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          if (widget.onOpenWorldBoss != null) ...[
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: widget.onOpenWorldBoss,
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF281812),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFF9100).withValues(alpha: 0.7)),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.whatshot, color: Color(0xFFFFB74D), size: 14),
-                    SizedBox(width: 4),
-                    Text(
-                      'WORLD BOSS',
-                      style: TextStyle(
-                        color: Color(0xFFFFB74D),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9.5,
-                        letterSpacing: 0.6,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.local_fire_department,
+                          color: wbLeft > 0 ? const Color(0xFFFFB74D) : const Color(0xFFFF8A80),
+                          size: 14,
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          'TRIALS',
+                          style: TextStyle(
+                            color: Color(0xFFFFE082),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 9.5,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        if (totalLeft > 0) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE65100),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '$totalLeft',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 8.0,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
           ],
           const SizedBox(width: 8),
@@ -1565,6 +1567,226 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           const SizedBox(height: 20),
           _buildFooterBar(context),
         ],
+      ),
+    );
+  }
+
+  void _showTrialsAndDailyCapsDialog(BuildContext context) {
+    final limits = DailyRewardLimitsService();
+    final wb = WorldBossService();
+    final resetIn = DailyRewardLimitsService.formattedTimeUntilReset();
+
+    Widget trialRow({
+      required IconData icon,
+      required Color color,
+      required String title,
+      required String subtitle,
+      required int remaining,
+      required int maxDaily,
+      required BuildContext dialogCtx,
+      required VoidCallback? onLaunch,
+    }) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF17141F),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: remaining > 0 ? 0.55 : 0.22)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: Colors.white60, fontSize: 10),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: remaining > 0 ? color.withValues(alpha: 0.18) : const Color(0xFF262632),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: remaining > 0 ? color.withValues(alpha: 0.65) : Colors.white24),
+              ),
+              child: Text(
+                '$remaining/$maxDaily',
+                style: TextStyle(
+                  color: remaining > 0 ? color : Colors.white54,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            if (onLaunch != null)
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(dialogCtx).pop();
+                  onLaunch();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: color.withValues(alpha: 0.85),
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                ),
+                child: const Text(
+                  'GO',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          width: 420,
+          constraints: const BoxConstraints(maxHeight: 460),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF21171D), Color(0xFF0E0C12)],
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFFFB74D).withValues(alpha: 0.65), width: 1.4),
+            boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 22)],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.local_fire_department, color: Color(0xFFFFB74D), size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'DAILY TRIALS & REWARDS',
+                          style: TextStyle(
+                            color: Color(0xFFFFE082),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                        Text(
+                          'Rewarded runs reset daily at midnight',
+                          style: TextStyle(color: Colors.white54, fontSize: 9.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF14121B),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Text(
+                      'Reset $resetIn',
+                      style: const TextStyle(color: Color(0xFF80CBC4), fontSize: 9.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white60, size: 18),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.onOpenWorldBoss != null)
+                        trialRow(
+                          icon: Icons.whatshot,
+                          color: const Color(0xFFFF9100),
+                          title: 'World Boss Raid',
+                          subtitle: 'Tiered guaranteed loot + bonus pool',
+                          remaining: wb.attemptsRemaining,
+                          maxDaily: WorldBossService.maxDailyRewards,
+                          dialogCtx: ctx,
+                          onLaunch: widget.onOpenWorldBoss,
+                        ),
+                      if (widget.onOpenArena != null)
+                        trialRow(
+                          icon: Icons.sports_kabaddi,
+                          color: const Color(0xFFFF5252),
+                          title: 'Crucible Arena',
+                          subtitle: 'Gold & Bloodline Sigil skirmishes',
+                          remaining: limits.arenaRemaining,
+                          maxDaily: DailyRewardLimitsService.maxArenaRewardsPerDay,
+                          dialogCtx: ctx,
+                          onLaunch: widget.onOpenArena,
+                        ),
+                      trialRow(
+                        icon: Icons.castle,
+                        color: const Color(0xFFBA68C8),
+                        title: 'Ashen Tower',
+                        subtitle: 'Familiar Cores & high-tier trials',
+                        remaining: limits.towerRemaining,
+                        maxDaily: DailyRewardLimitsService.maxTowerRewardsPerDay,
+                        dialogCtx: ctx,
+                        onLaunch: widget.onOpenEndgameGauntlet,
+                      ),
+                      if (widget.onOpenCatacombDelves != null)
+                        trialRow(
+                          icon: Icons.explore,
+                          color: const Color(0xFF26A69A),
+                          title: 'Catacomb Delve',
+                          subtitle: 'Co-op dungeon & rare forge drops',
+                          remaining: limits.delveRemaining,
+                          maxDaily: DailyRewardLimitsService.maxDelveRewardsPerDay,
+                          dialogCtx: ctx,
+                          onLaunch: widget.onOpenCatacombDelves,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
