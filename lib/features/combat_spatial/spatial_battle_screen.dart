@@ -846,6 +846,14 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
         isNativelyLeftFacing: false,
       );
     }
+    if (key.contains('ashen_world_titan') || key.contains('world_boss_')) {
+      return const _UnitAnimSet(
+        idleSheet: 'assets/animations/units/ashen_world_titan_idle_sheet.png',
+        attackSheet: 'assets/animations/units/ashen_world_titan_attack_sheet.png',
+        skillSheet: 'assets/animations/units/ashen_world_titan_skill_sheet.png',
+        isNativelyLeftFacing: true,
+      );
+    }
     if (key.contains('gorgoroth') || key.contains('chapter_titan')) {
       return const _UnitAnimSet(
         idleSheet: 'assets/animations/units/gorgoroth_idle_sheet.png',
@@ -5126,8 +5134,9 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
           // Centered Multi-Tile / Behemoth Unit Layer (Generic for any 2x2, 1x2, 2x1, or multi-node unit)
           // Dynamically computes bounding box center from unit.occupiedNodes for seamless targeting & visual positioning.
           ...[..._engine.enemyUnits, ..._engine.playerUnits].where((u) => u.isAlive && (u.occupiedNodes.length > 1 || u.footprint != UnitFootprint.single1x1)).map((multiUnit) {
-            final double spanWidth = tileWidth * (multiUnit.footprint == UnitFootprint.quadColossus2x2 ? 2.2 : (multiUnit.occupiedNodes.length > 2 ? 2.0 : 1.6));
-            final double spanHeight = tileHeight * (multiUnit.footprint == UnitFootprint.quadColossus2x2 ? 2.0 : 1.5);
+            final bool isWorldTitan = multiUnit.footprint == UnitFootprint.worldTitan3x2;
+            final double spanWidth = tileWidth * (isWorldTitan ? 3.1 : (multiUnit.footprint == UnitFootprint.quadColossus2x2 ? 2.2 : (multiUnit.occupiedNodes.length > 2 ? 2.0 : 1.6)));
+            final double spanHeight = tileHeight * (isWorldTitan ? 2.8 : (multiUnit.footprint == UnitFootprint.quadColossus2x2 ? 2.0 : 1.5));
 
             final centerOffset = _getUnitCenterIsometricOffset(multiUnit, tileWidth: tileWidth, tileHeight: tileHeight);
             final double screenLeft = centerOffset.dx - (spanWidth * 0.5);
@@ -8062,16 +8071,19 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
       unitScaleMultiplier = 1.15;
     }
 
-    final double bossSpanWidth = isBoss ? (tileWidth * 2.3) : tileWidth;
+    final bool isWorldTitan = unit.footprint == UnitFootprint.worldTitan3x2;
+    final double bossSpanWidth = isWorldTitan ? (tileWidth * 3.15) : (isBoss ? (tileWidth * 2.3) : tileWidth);
     final double baseWidth = isBoss ? bossSpanWidth * 0.70 : (tileWidth - 12) * unitScaleMultiplier;
-    final double baseHeight = isBoss ? 38 : (16 * unitScaleMultiplier);
+    final double baseHeight = isWorldTitan ? 46 : (isBoss ? 38 : (16 * unitScaleMultiplier));
     // Units scale dynamically with tile size for commanding visual presence
     // Elegant Grand battlefield stage proportions:
     // Slightly enlarged characters stand handsomely grounded on their plinths with heroic presence!
-    final double modelWidth = (isBoss ? bossSpanWidth * 1.15 : tileWidth * 1.08 * unitScaleMultiplier).clamp(52.0, 300.0);
-    final double modelHeight = (isBoss
-        ? (tileHeight * 2.9).clamp(160.0, 320.0)
-        : (tileHeight * 1.62 * unitScaleMultiplier).clamp(58.0, 175.0));
+    final double modelWidth = (isBoss ? bossSpanWidth * 1.15 : tileWidth * 1.08 * unitScaleMultiplier).clamp(52.0, isWorldTitan ? 440.0 : 300.0);
+    final double modelHeight = (isWorldTitan
+        ? (tileHeight * 3.55).clamp(210.0, 410.0)
+        : (isBoss
+            ? (tileHeight * 2.9).clamp(160.0, 320.0)
+            : (tileHeight * 1.62 * unitScaleMultiplier).clamp(58.0, 175.0)));
 
     return SizedBox(
       width: isBoss ? bossSpanWidth : tileWidth,

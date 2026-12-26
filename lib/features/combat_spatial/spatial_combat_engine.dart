@@ -824,7 +824,25 @@ class SpatialCombatEngine extends ChangeNotifier {
 
     if (isBossWave) {
       final bossEntity = waveEntities.first;
-      const bossFootprint = UnitFootprint.quadColossus2x2;
+      final bool isWorldTitan = bossEntity.id.startsWith('world_boss_') ||
+          bossEntity.speciesId == 'ashen_world_titan';
+      final bossFootprint =
+          isWorldTitan ? UnitFootprint.worldTitan3x2 : UnitFootprint.quadColossus2x2;
+      final bossOccupiedNodes = isWorldTitan
+          ? [
+              GridNode(column: 0, row: 0, occupantUnitId: bossEntity.id),
+              GridNode(column: 1, row: 0, occupantUnitId: bossEntity.id),
+              GridNode(column: 2, row: 0, occupantUnitId: bossEntity.id),
+              GridNode(column: 0, row: 1, occupantUnitId: bossEntity.id),
+              GridNode(column: 1, row: 1, occupantUnitId: bossEntity.id),
+              GridNode(column: 2, row: 1, occupantUnitId: bossEntity.id),
+            ]
+          : [
+              GridNode(column: 1, row: 0, occupantUnitId: bossEntity.id),
+              GridNode(column: 2, row: 0, occupantUnitId: bossEntity.id),
+              GridNode(column: 1, row: 1, occupantUnitId: bossEntity.id),
+              GridNode(column: 2, row: 1, occupantUnitId: bossEntity.id),
+            ];
       final bossUnit = CombatUnitState(
         id: bossEntity.id,
         name: bossEntity.name,
@@ -832,12 +850,7 @@ class SpatialCombatEngine extends ChangeNotifier {
         isPlayer: false,
         footprint: bossFootprint,
         archetype: UnitArchetype.colossusBehemoth,
-        occupiedNodes: [
-          GridNode(column: 1, row: 0, occupantUnitId: bossEntity.id),
-          GridNode(column: 2, row: 0, occupantUnitId: bossEntity.id),
-          GridNode(column: 1, row: 1, occupantUnitId: bossEntity.id),
-          GridNode(column: 2, row: 1, occupantUnitId: bossEntity.id),
-        ],
+        occupiedNodes: bossOccupiedNodes,
         isDisplacementImmune: true,
         maxHp: bossEntity.maxHp,
         hp: bossEntity.currentHp,
@@ -2550,7 +2563,9 @@ class SpatialCombatEngine extends ChangeNotifier {
     );
     if (!target.isPlayer &&
         target.isAlive &&
-        (target.hasBreakBar || target.footprint == UnitFootprint.quadColossus2x2) &&
+        (target.hasBreakBar ||
+            target.footprint == UnitFootprint.quadColossus2x2 ||
+            target.footprint == UnitFootprint.worldTitan3x2) &&
         target.maxHp > 0 &&
         (target.hp / target.maxHp) < 0.50 &&
         !_enragedBossIds.contains(target.id)) {
@@ -3183,8 +3198,12 @@ class SpatialCombatEngine extends ChangeNotifier {
     final bool isSignatureTurn = unit.actionCycleCount % 3 == 0;
 
     if (isSignatureTurn) {
-      final bool isGorg = unit.id.contains('gorgoroth') || unit.templateId.contains('gorgoroth');
-      final bool isMorvath = unit.id.contains('morvath') || unit.templateId.contains('morvath');
+      final bool isGorg = unit.id.contains('pyre') ||
+          unit.id.contains('gorgoroth') ||
+          unit.templateId.contains('gorgoroth');
+      final bool isMorvath = unit.id.contains('marrow') ||
+          unit.id.contains('morvath') ||
+          unit.templateId.contains('morvath');
       final String skillName = isGorg
           ? 'Cataclysmic Pyre'
           : (isMorvath ? 'Plague Cataclysm' : 'Abyssal Soul Rift');

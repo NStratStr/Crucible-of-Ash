@@ -224,14 +224,15 @@ class RankAndRite2DBattlefield extends StatelessWidget {
 
           final double centerX = (minX + maxX) / 2;
           final double centerY = (minY + maxY) / 2;
+          final bool isWorldTitan = multiUnit.footprint == UnitFootprint.worldTitan3x2;
           final bool isQuadColossus = multiUnit.footprint == UnitFootprint.quadColossus2x2;
-          final double bossSpanWidth = tileWidth * (isQuadColossus ? 2.35 : 1.8);
-          final double bossSpanHeight = tileHeight * 3.1;
+          final double bossSpanWidth = tileWidth * (isWorldTitan ? 3.15 : (isQuadColossus ? 2.35 : 1.8));
+          final double bossSpanHeight = tileHeight * (isWorldTitan ? 3.75 : 3.1);
 
           // Natural Ground Baseline for the multi-node footprint:
-          // In 2.5D perspective, the base of the 2x2 boss rests solidly across Col 1 and Col 2.
-          final double groundBaselineY = centerY + (tileHeight * 0.42);
-          final double bossTop = groundBaselineY - bossSpanHeight + 10;
+          // World Titan spans all 3 columns x 2 rows (6 tiles) across the enemy side.
+          final double groundBaselineY = centerY + (tileHeight * (isWorldTitan ? 0.56 : 0.42));
+          final double bossTop = groundBaselineY - bossSpanHeight + (isWorldTitan ? 18 : 10);
           final double bossLeft = centerX - (bossSpanWidth / 2);
 
           final bool isSelected = isPlayer ? (selectedUnitId == multiUnit.id) : (selectedEnemyUnitId == multiUnit.id);

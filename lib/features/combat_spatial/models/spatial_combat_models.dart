@@ -6,6 +6,7 @@ enum UnitFootprint {
   horizontal1x2,
   vertical2x1,
   quadColossus2x2,
+  worldTitan3x2,
 }
 
 /// Geometric area-of-effect and targeting vectors

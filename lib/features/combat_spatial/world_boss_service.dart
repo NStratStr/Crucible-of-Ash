@@ -122,17 +122,17 @@ class WorldBossService {
   static const int maxDailyRewards = 2;
   static const int raidDurationSeconds = 90;
   static const int bossMaxHp = 500000;
-  static const String bossName = 'Gorgoroth, the World-Eater';
+  static const String bossName = 'Ignis-Mortis, the Ashen World-Eater';
 
   static const List<WorldBossDefinition> rotation = [
     WorldBossDefinition(
-      id: 'gorgoroth',
-      name: 'Gorgoroth, the World-Eater',
-      speciesId: 'gorgoroth_flayed',
-      titleTag: 'PYRE TITAN',
-      affixLabel: 'Molten Carapace: High Armor, heavy AoE slams',
+      id: 'ashen_pyre',
+      name: 'Ignis-Mortis (Pyre Aspect)',
+      speciesId: 'ashen_world_titan',
+      titleTag: 'PYRE WORLD TITAN',
+      affixLabel: 'Molten Furnace: High Armor & Cataclysmic Pyre AoE',
       weaknessLabel: 'Best: Interrupts, Bleed & Sustain',
-      avatarAsset: 'assets/images/gorgoroth_the_flayed.png',
+      avatarAsset: 'assets/images/ashen_world_titan.png',
       backdropAsset: 'assets/images/backgrounds/battlefield_ashen_throne.jpg',
       nativeTraitId: 'blood_sovereign',
       accentColor: Color(0xFFFF6D00),
@@ -141,13 +141,13 @@ class WorldBossService {
       speed: 96,
     ),
     WorldBossDefinition(
-      id: 'morvath',
-      name: 'Morvath, the Defiler',
-      speciesId: 'morvath_defiler',
-      titleTag: 'PLAGUE ARCHON',
-      affixLabel: 'Miasma Cloud: Fast strikes & debuff pressure',
+      id: 'blighted_marrow',
+      name: 'Ignis-Mortis (Marrow Aspect)',
+      speciesId: 'ashen_world_titan',
+      titleTag: 'BLIGHT WORLD TITAN',
+      affixLabel: 'Miasma Furnace: Fast strikes & Plague Cataclysm',
       weaknessLabel: 'Best: Cleanse, Shield & Burst Crits',
-      avatarAsset: 'assets/images/morvath_the_defiler.png',
+      avatarAsset: 'assets/images/ashen_world_titan.png',
       backdropAsset: 'assets/images/backgrounds/battlefield_abyssal_rift.jpg',
       nativeTraitId: 'plague_hex',
       accentColor: Color(0xFF69F0AE),
@@ -156,13 +156,13 @@ class WorldBossService {
       speed: 108,
     ),
     WorldBossDefinition(
-      id: 'sunken_archon',
-      name: 'Archon of the Sunken Crypt',
-      speciesId: 'sanguine_archon',
-      titleTag: 'ABYSSAL SOVEREIGN',
-      affixLabel: 'Spectral Ward: High speed & curse volleys',
+      id: 'abyssal_eclipse',
+      name: 'Ignis-Mortis (Eclipse Aspect)',
+      speciesId: 'ashen_world_titan',
+      titleTag: 'ECLIPSE WORLD TITAN',
+      affixLabel: 'Void Furnace: High speed & Abyssal Soul Rift',
       weaknessLabel: 'Best: Solar Ultimates & Single-Target DPS',
-      avatarAsset: 'assets/images/sunken_crypt_archon.png',
+      avatarAsset: 'assets/images/ashen_world_titan.png',
       backdropAsset: 'assets/images/backgrounds/battlefield_sunken_necropolis.jpg',
       nativeTraitId: 'plague_hex',
       accentColor: Color(0xFFBA68C8),

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,15 +130,50 @@ void main() {
         WorldBossService.bossForDate(d1).id,
         WorldBossService.bossForDate(d2).id,
       };
-      expect(ids, equals({'gorgoroth', 'morvath', 'sunken_archon'}));
+      expect(ids, equals({'ashen_pyre', 'blighted_marrow', 'abyssal_eclipse'}));
       expect(WorldBossService.bossForDate(d3).id, WorldBossService.bossForDate(d0).id);
 
-      final morvath = WorldBossService.buildWorldBossEnemy(
+      final marrow = WorldBossService.buildWorldBossEnemy(
         sculptorLevel: 10,
         boss: WorldBossService.rotation[1],
       );
-      expect(morvath.speciesId, 'morvath_defiler');
-      expect(morvath.customAvatarAsset, contains('morvath_the_defiler.png'));
+      expect(marrow.speciesId, 'ashen_world_titan');
+      expect(marrow.customAvatarAsset, contains('ashen_world_titan.png'));
+
+      for (final p in [
+        'assets/images/ashen_world_titan.png',
+        'assets/animations/units/ashen_world_titan_idle_sheet.png',
+        'assets/animations/units/ashen_world_titan_attack_sheet.png',
+        'assets/animations/units/ashen_world_titan_skill_sheet.png',
+      ]) {
+        expect(File(p).existsSync(), isTrue, reason: 'Missing World Titan asset $p');
+      }
+
+      const hero = UnitEntity(
+        id: 'hero_titan_test',
+        speciesId: 'iron_footman',
+        name: 'Test Vanguard',
+        generation: 1,
+        archetype: Archetype.juggernaut,
+        slot: FormationSlot.front1,
+        level: 10,
+        maxLevel: 50,
+        currentHp: 2000,
+        maxHp: 2000,
+        attack: 80,
+        defense: 80,
+        speed: 100,
+        nativeTraitId: 'iron_skin',
+        lineageAncestors: [],
+      );
+      final titanEngine = SpatialCombatEngine(
+        initialPlayerEntities: [hero],
+        initialEnemyEntities: [marrow],
+        isBossEncounter: true,
+      );
+      final spawned = titanEngine.enemyUnits.first;
+      expect(spawned.footprint, UnitFootprint.worldTitan3x2);
+      expect(spawned.occupiedNodes.length, 6);
     });
 
     test('offline leaderboard safely falls back to local best score', () async {

@@ -227,7 +227,11 @@ class _WorldBossDialogState extends State<WorldBossDialog> {
                         border: Border.all(color: isToday ? r.accentColor : Colors.white12),
                       ),
                       child: Text(
-                        r.name.split(',').first.replaceFirst('Archon of the ', ''),
+                        r.id == 'ashen_pyre'
+                            ? 'Pyre'
+                            : (r.id == 'blighted_marrow'
+                                ? 'Marrow'
+                                : (r.id == 'abyssal_eclipse' ? 'Eclipse' : r.titleTag)),
                         style: TextStyle(
                           color: isToday ? r.accentColor : Colors.white54,
                           fontSize: 8.0,
