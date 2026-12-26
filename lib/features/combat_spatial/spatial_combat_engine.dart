@@ -96,6 +96,7 @@ class SpatialCombatEngine extends ChangeNotifier {
   bool isBossEncounterFlag = false;
   final Set<GridNode> necroticMireNodes = {};
   final Set<String> _enragedBossIds = {};
+  int worldBossRageStacks = 0;
 
   // Active Commander & Grimoire Service
   GeneralCommandService? commandService;
@@ -1017,6 +1018,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     burnPit.clear();
     combatLogs.clear();
     _enragedBossIds.clear();
+    worldBossRageStacks = 0;
     unitDamageDealt.clear();
     unitDamageTaken.clear();
     unitHealingDone.clear();
@@ -1460,6 +1462,7 @@ class SpatialCombatEngine extends ChangeNotifier {
     burnPit.clear();
     combatLogs.clear();
     _enragedBossIds.clear();
+    worldBossRageStacks = 0;
     unitDamageDealt.clear();
     unitDamageTaken.clear();
     unitHealingDone.clear();
@@ -1767,6 +1770,26 @@ class SpatialCombatEngine extends ChangeNotifier {
     }
 
     currentTick++;
+
+    // World Boss escalating rage: every 15s (450 ticks), the World Boss gains
+    // a permanent Rage stack (+35% ATK, +15% Armor, +12% SPD) so stalling is
+    // punished and the raid steadily escalates toward a lethal frenzy.
+    final int targetRageStacks = currentTick ~/ 450;
+    if (targetRageStacks > worldBossRageStacks) {
+      final wb = enemyUnits.where((u) => u.isAlive && u.id.startsWith('world_boss_')).firstOrNull;
+      if (wb != null) {
+        while (worldBossRageStacks < targetRageStacks) {
+          worldBossRageStacks++;
+          wb.attack = (wb.attack * 1.35).round();
+          wb.armor = (wb.armor * 1.15).round();
+          wb.speed = (wb.speed * 1.12).round();
+        }
+        final atkPct = ((pow(1.35, worldBossRageStacks) - 1) * 100).round();
+        final spdPct = ((pow(1.12, worldBossRageStacks) - 1) * 100).round();
+        lastBannerMessage = '🔥 WORLD BOSS RAGE x$worldBossRageStacks! (+$atkPct% ATK, +$spdPct% SPD)';
+        addLog('🔥 WORLD BOSS RAGE x$worldBossRageStacks: ${wb.name} grows deadlier (+$atkPct% ATK, +$spdPct% SPD)!');
+      }
+    }
 
     if (isDebugInfiniteCinders) {
       final sculptor = playerUnits.where((u) => u.isAshSculptor || u.id == 'ash_sculptor').firstOrNull;

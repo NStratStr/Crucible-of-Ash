@@ -1,9 +1,12 @@
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ashen_crucible/core/combat_math.dart';
 import 'package:ashen_crucible/core/services/boss_loot_pity_service.dart';
 import 'package:ashen_crucible/core/services/daily_reward_limits_service.dart';
+import 'package:ashen_crucible/features/combat_spatial/spatial_combat_engine.dart';
 import 'package:ashen_crucible/features/combat_spatial/world_boss_service.dart';
 import 'package:ashen_crucible/shared/models/relic_entity.dart';
+import 'package:ashen_crucible/shared/models/unit_entity.dart';
 
 class _FixedRandom implements Random {
   final double nextDoubleVal;
@@ -30,14 +33,14 @@ void main() {
     test('tierForDamage maps thresholds accurately with Bronze floor', () {
       expect(WorldBossService.tierForDamage(-100).id, 'bronze');
       expect(WorldBossService.tierForDamage(0).id, 'bronze');
-      expect(WorldBossService.tierForDamage(1999).id, 'bronze');
-      expect(WorldBossService.tierForDamage(2000).id, 'silver');
-      expect(WorldBossService.tierForDamage(4999).id, 'silver');
-      expect(WorldBossService.tierForDamage(5000).id, 'gold');
-      expect(WorldBossService.tierForDamage(9999).id, 'gold');
-      expect(WorldBossService.tierForDamage(10000).id, 'obsidian');
-      expect(WorldBossService.tierForDamage(19999).id, 'obsidian');
-      expect(WorldBossService.tierForDamage(20000).id, 'mythic');
+      expect(WorldBossService.tierForDamage(3499).id, 'bronze');
+      expect(WorldBossService.tierForDamage(3500).id, 'silver');
+      expect(WorldBossService.tierForDamage(8499).id, 'silver');
+      expect(WorldBossService.tierForDamage(8500).id, 'gold');
+      expect(WorldBossService.tierForDamage(17999).id, 'gold');
+      expect(WorldBossService.tierForDamage(18000).id, 'obsidian');
+      expect(WorldBossService.tierForDamage(34999).id, 'obsidian');
+      expect(WorldBossService.tierForDamage(35000).id, 'mythic');
       expect(WorldBossService.tierForDamage(150000).id, 'mythic');
     });
 
@@ -57,19 +60,19 @@ void main() {
       final svc = WorldBossService();
       expect(svc.attemptsRemaining, WorldBossService.maxDailyRewards);
 
-      final first = svc.resolveAttempt(3500, rng: _FixedRandom(nextDoubleVal: 0.99));
+      final first = svc.resolveAttempt(4500, rng: _FixedRandom(nextDoubleVal: 0.99));
       expect(first.isPracticeRun, isFalse);
       expect(first.isNewBest, isTrue);
       expect(svc.attemptsRemaining, 1);
-      expect(svc.bestDamage, 3500);
+      expect(svc.bestDamage, 4500);
 
       final second = svc.resolveAttempt(2200, rng: _FixedRandom(nextDoubleVal: 0.99));
       expect(second.isPracticeRun, isFalse);
       expect(second.isNewBest, isFalse);
       expect(svc.attemptsRemaining, 0);
-      expect(svc.bestDamage, 3500);
+      expect(svc.bestDamage, 4500);
 
-      final third = svc.resolveAttempt(12500, rng: _FixedRandom(nextDoubleVal: 0.0));
+      final third = svc.resolveAttempt(19500, rng: _FixedRandom(nextDoubleVal: 0.0));
       expect(third.isPracticeRun, isTrue);
       expect(third.isNewBest, isTrue);
       expect(third.tier.id, 'obsidian');
@@ -79,13 +82,13 @@ void main() {
       expect(third.catalysts, 0);
       expect(third.familiarCores, 0);
       expect(third.bonusRelicRarity, isNull);
-      expect(svc.bestDamage, 12500);
-      expect(svc.dailyDamage, 18200);
+      expect(svc.bestDamage, 19500);
+      expect(svc.dailyDamage, 26200);
     });
 
     test('Mythic tier always rolls a bonus pool reward (Cores or Legendary Relic)', () {
       final svc = WorldBossService();
-      final coresWin = svc.resolveAttempt(25000, rng: _FixedRandom(nextDoubleVal: 0.99, nextIntVal: 0));
+      final coresWin = svc.resolveAttempt(40000, rng: _FixedRandom(nextDoubleVal: 0.99, nextIntVal: 0));
       expect(coresWin.tier.id, 'mythic');
       expect(coresWin.gold, 1000);
       expect(coresWin.ore, 150);
@@ -95,7 +98,7 @@ void main() {
       expect(coresWin.bonusRelicRarity, isNull);
       expect(coresWin.bonusItemLabel, contains('Familiar Cores'));
 
-      final relicWin = svc.resolveAttempt(25000, rng: _FixedRandom(nextDoubleVal: 0.99, nextIntVal: 1));
+      final relicWin = svc.resolveAttempt(40000, rng: _FixedRandom(nextDoubleVal: 0.99, nextIntVal: 1));
       expect(relicWin.bonusRelicRarity, RelicRarity.legendary);
       expect(relicWin.bonusItemLabel, contains('Legendary Relic'));
     });
@@ -136,14 +139,62 @@ void main() {
 
     test('offline leaderboard safely falls back to local best score', () async {
       final svc = WorldBossService();
-      svc.resolveAttempt(7500, rng: _FixedRandom(nextDoubleVal: 0.99));
-      final submitted = await svc.submitLeaderboardScore(damage: 7500);
+      svc.resolveAttempt(9000, rng: _FixedRandom(nextDoubleVal: 0.99));
+      final submitted = await svc.submitLeaderboardScore(damage: 9000);
       expect(submitted, isFalse);
       final top = await svc.fetchTopScores();
       expect(top.length, 1);
-      expect(top.first.damage, 7500);
+      expect(top.first.damage, 9000);
       expect(top.first.tierLabel, 'GOLD');
       expect(top.first.isCurrentUser, isTrue);
+    });
+
+    test('World Boss gains escalating Rage stacks every 15s (450 ticks)', () {
+      final hero = const UnitEntity(
+        id: 'hero_test',
+        speciesId: 'iron_footman',
+        name: 'Test Vanguard',
+        generation: 1,
+        archetype: Archetype.juggernaut,
+        slot: FormationSlot.front1,
+        level: 5,
+        maxLevel: 10,
+        currentHp: 1000,
+        maxHp: 1000,
+        attack: 50,
+        defense: 50,
+        speed: 100,
+        nativeTraitId: 'iron_skin',
+        lineageAncestors: [],
+      );
+      final bossEntity = WorldBossService.buildWorldBossEnemy(sculptorLevel: 5);
+      final engine = SpatialCombatEngine(
+        initialPlayerEntities: [hero],
+        initialEnemyEntities: [bossEntity],
+        isBossEncounter: true,
+      );
+      engine.isPreBattlePhase = false;
+      engine.isRunning = true;
+      engine.isTurnExecutionPaused = false;
+      final wb = engine.enemyUnits.first;
+      final baseAtk = wb.attack;
+      final baseArmor = wb.armor;
+      final baseSpd = wb.speed;
+
+      engine.currentTick = 449;
+      engine.isActionPauseEnabled = false;
+      engine.stepTick(); // tick becomes 450 -> Rage x1!
+
+      expect(engine.worldBossRageStacks, 1);
+      expect(wb.attack, greaterThan(baseAtk));
+      expect(wb.armor, greaterThan(baseArmor));
+      expect(wb.speed, greaterThan(baseSpd));
+
+      final atkAfter1 = wb.attack;
+      engine.currentTick = 899;
+      engine.stepTick(); // tick becomes 900 -> Rage x2!
+      expect(engine.worldBossRageStacks, 2);
+      expect(wb.attack, greaterThan(atkAfter1));
     });
   });
 

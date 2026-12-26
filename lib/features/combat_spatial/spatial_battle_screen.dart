@@ -9038,6 +9038,25 @@ class _SpatialBattleScreenState extends State<SpatialBattleScreen> with TickerPr
                   letterSpacing: 0.6,
                 ),
               ),
+              if (_engine.worldBossRageStacks > 0) ...[
+                const SizedBox(width: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF1744).withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: const Color(0xFFFF5252), width: 0.7),
+                  ),
+                  child: Text(
+                    'RAGE x${_engine.worldBossRageStacks}',
+                    style: const TextStyle(
+                      color: Color(0xFFFF8A80),
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),

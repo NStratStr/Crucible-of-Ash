@@ -206,7 +206,7 @@ class WorldBossService {
     WorldBossDamageTier(
       id: 'silver',
       label: 'SILVER',
-      minDamage: 2000,
+      minDamage: 3500,
       color: Color(0xFFB0BEC5),
       guaranteedGold: 240,
       guaranteedOre: 40,
@@ -217,7 +217,7 @@ class WorldBossService {
     WorldBossDamageTier(
       id: 'gold',
       label: 'GOLD',
-      minDamage: 5000,
+      minDamage: 8500,
       color: Color(0xFFFFD54F),
       guaranteedGold: 400,
       guaranteedOre: 65,
@@ -228,7 +228,7 @@ class WorldBossService {
     WorldBossDamageTier(
       id: 'obsidian',
       label: 'OBSIDIAN',
-      minDamage: 10000,
+      minDamage: 18000,
       color: Color(0xFFBA68C8),
       guaranteedGold: 650,
       guaranteedOre: 100,
@@ -240,7 +240,7 @@ class WorldBossService {
     WorldBossDamageTier(
       id: 'mythic',
       label: 'MYTHIC',
-      minDamage: 20000,
+      minDamage: 35000,
       color: Color(0xFFFF5252),
       guaranteedGold: 1000,
       guaranteedOre: 150,
@@ -521,8 +521,8 @@ class WorldBossService {
   }) {
     final def = boss ?? activeBoss;
     final int lv = max(5, sculptorLevel + 4);
-    final int scaledAtk = ((140 + (sculptorLevel * 12)) * def.atkScale).round();
-    final int scaledDef = ((120 + (sculptorLevel * 8)) * def.defScale).round();
+    final int scaledAtk = ((185 + (sculptorLevel * 18)) * def.atkScale).round();
+    final int scaledDef = ((155 + (sculptorLevel * 10)) * def.defScale).round();
     return UnitEntity(
       id: 'world_boss_${def.id}',
       speciesId: def.speciesId,
@@ -538,7 +538,7 @@ class WorldBossService {
       maxHp: bossMaxHp,
       attack: scaledAtk,
       defense: scaledDef,
-      speed: def.speed,
+      speed: def.speed + 12,
       critRate: 0.16,
       nativeTraitId: def.nativeTraitId,
       lineageAncestors: const ['Primordial Titan'],
