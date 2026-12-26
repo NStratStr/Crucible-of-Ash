@@ -20,6 +20,9 @@ class GlobalAudioService {
   static const int _maxSfxPlayers = 8;
   Timer? _fadeTimer;
   String? _currentBgmAsset;
+  double _currentBgmVolume = 0.0;
+  bool _isBgmStarted = false;
+  int _transitionGeneration = 0;
   bool _isInitialized = false;
   Future<void>? _initFuture;
   bool _bgmNeedsUserGesture = false;
@@ -128,10 +131,14 @@ class GlobalAudioService {
     if (_bgmPlayer == null) return;
 
     if (!settings.bgmEnabled) {
+      _transitionGeneration++;
+      _fadeTimer?.cancel();
+      _currentBgmVolume = 0.0;
       _bgmPlayer!.setVolume(0.0).catchError((_) {});
       _bgmPlayer!.pause().catchError((_) {});
     } else {
       final targetVol = settings.bgmVolume * 0.45;
+      _currentBgmVolume = targetVol;
       _bgmPlayer!.setVolume(targetVol).catchError((_) {});
       if (_currentBgmAsset != null && _bgmPlayer!.state != PlayerState.playing) {
         _bgmPlayer!.resume().catchError((_) {});
@@ -146,34 +153,64 @@ class GlobalAudioService {
   }
 
   /// Plays or transitions to a BGM asset.
-  /// If the requested asset is ALREADY playing, it smoothly adjusts volume without restarting!
+  /// - If the requested track is ALREADY active, keeps playing seamlessly without restarting.
+  /// - If switching to a DIFFERENT track, smoothly fades out (800ms), breathes (400ms),
+  ///   and fades in (1200ms) for a natural ~2.4s musical transition.
   Future<void> playBgm(String assetPath, {bool fadeIn = true}) async {
     final settings = SettingsService();
     final targetVol = settings.bgmEnabled ? (settings.bgmVolume * 0.45) : 0.0;
 
-    if (_bgmPlayer == null) {
-      await init();
-    }
-
-    if (_currentBgmAsset == assetPath && _bgmPlayer?.state == PlayerState.playing) {
-      // Already running: smoothly ensure target volume without restarting track
-      if (settings.bgmEnabled) {
-        await _bgmPlayer?.setVolume(targetVol);
+    if (_currentBgmAsset == assetPath && _isBgmStarted && !_bgmNeedsUserGesture) {
+      // Already running: keep playing continuously without restarting!
+      if (settings.bgmEnabled && (_currentBgmVolume - targetVol).abs() > 0.02) {
+        _rampVolume(_currentBgmVolume, targetVol, const Duration(milliseconds: 400));
       }
       return;
     }
 
+    final int gen = ++_transitionGeneration;
+    _fadeTimer?.cancel();
+
+    final bool shouldFadeOut = fadeIn &&
+        _isBgmStarted &&
+        _currentBgmAsset != null &&
+        _currentBgmAsset != assetPath &&
+        _currentBgmVolume > 0.01;
+
     _currentBgmAsset = assetPath;
-    if (!settings.bgmEnabled) return;
+
+    if (_bgmPlayer == null) {
+      await init();
+    }
+    if (gen != _transitionGeneration) return;
+
+    if (shouldFadeOut) {
+      _rampVolume(_currentBgmVolume, 0.0, const Duration(milliseconds: 800));
+      await Future.delayed(const Duration(milliseconds: 1200));
+      if (gen != _transitionGeneration) return;
+      await _bgmPlayer?.pause().catchError((_) {});
+    }
+
+    if (!settings.bgmEnabled) {
+      _currentBgmVolume = 0.0;
+      await _bgmPlayer?.pause().catchError((_) {});
+      return;
+    }
 
     try {
       if (fadeIn) {
+        _currentBgmVolume = 0.0;
         await _bgmPlayer!.setVolume(0.0);
         await _bgmPlayer!.play(AssetSource(assetPath));
-        _rampVolume(0.0, targetVol, const Duration(milliseconds: 600));
+        if (gen != _transitionGeneration) return;
+        _isBgmStarted = true;
+        _rampVolume(0.0, targetVol, const Duration(milliseconds: 1200));
       } else {
+        _currentBgmVolume = targetVol;
         await _bgmPlayer!.setVolume(targetVol);
         await _bgmPlayer!.play(AssetSource(assetPath));
+        if (gen != _transitionGeneration) return;
+        _isBgmStarted = true;
       }
       _bgmNeedsUserGesture = false;
     } catch (_) {
@@ -199,7 +236,8 @@ class GlobalAudioService {
   /// Smoothly ramps volume between start and target
   void _rampVolume(double from, double to, Duration duration) {
     _fadeTimer?.cancel();
-    const steps = 12;
+    _currentBgmVolume = from;
+    const steps = 16;
     final stepDuration = Duration(milliseconds: (duration.inMilliseconds / steps).round());
     int currentStep = 0;
 
@@ -207,6 +245,7 @@ class GlobalAudioService {
       currentStep++;
       final factor = (currentStep / steps).clamp(0.0, 1.0);
       final currentVol = from + (to - from) * factor;
+      _currentBgmVolume = currentVol;
       _bgmPlayer?.setVolume(currentVol).catchError((_) {});
       if (currentStep >= steps) {
         t.cancel();
@@ -217,15 +256,16 @@ class GlobalAudioService {
   /// Pauses BGM with an optional fade out
   Future<void> pauseBgm({bool fadeOut = true}) async {
     if (_bgmPlayer == null) return;
-    final settings = SettingsService();
-    final currentVol = settings.bgmVolume * 0.45;
+    final int gen = ++_transitionGeneration;
 
-    if (fadeOut) {
-      _rampVolume(currentVol, 0.0, const Duration(milliseconds: 400));
-      Future.delayed(const Duration(milliseconds: 450), () {
-        _bgmPlayer?.pause();
-      });
+    if (fadeOut && _currentBgmVolume > 0.01) {
+      _rampVolume(_currentBgmVolume, 0.0, const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 550));
+      if (gen != _transitionGeneration) return;
+      await _bgmPlayer?.pause();
     } else {
+      _fadeTimer?.cancel();
+      _currentBgmVolume = 0.0;
       await _bgmPlayer?.setVolume(0.0);
       await _bgmPlayer?.pause();
     }
@@ -236,6 +276,7 @@ class GlobalAudioService {
     final settings = SettingsService();
     if (!settings.bgmEnabled || _bgmPlayer == null) return;
     final targetVol = settings.bgmVolume * 0.45;
+    _currentBgmVolume = targetVol;
     await _bgmPlayer?.setVolume(targetVol);
     await _bgmPlayer?.resume();
   }

@@ -3783,9 +3783,11 @@ class _AppShellState extends State<AppShell> {
                     sculptorLevel: _crucibleSkillTreeState.sculptorLevel,
                     onSweepStage: _handleInstantExtractStage,
                   ),
-                  // Tab 1: Tactical Arena (Spatial Battlefield)
-                  SpatialBattleScreen(
-                    key: ValueKey('${_activeNode?.id ?? "sunder"}_${_currentChapter}_${_currentIndex}_$_worldBossRunCounter'),
+                  // Tab 1: Tactical Arena (Spatial Battlefield) — only mounted while active
+                  // so switching hub tabs never recreates it or hijacks Sanctuary BGM.
+                  _currentIndex == 1
+                      ? SpatialBattleScreen(
+                    key: ValueKey('${_activeNode?.id ?? "sunder"}_${_currentChapter}_$_worldBossRunCounter'),
                     initialPlayerUnits: _tickManager.allies,
                     initialEnemyUnits: _tickManager.enemies,
                     enemyWaves: _activeEnemyWaves,
@@ -3876,7 +3878,8 @@ class _AppShellState extends State<AppShell> {
                         _currentIndex = returnToSanctuary ? 4 : 0;
                       });
                     },
-                  ),
+                  )
+                      : const SizedBox.shrink(),
                   // Tab 2: Unified Warband Hub (Commander Skill Tree + Unit Upgrades + Squad & Companions)
                   SafeArea(
                     top: false,

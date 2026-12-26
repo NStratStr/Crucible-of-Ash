@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ashen_crucible/core/audio/global_audio_service.dart';
 import 'package:ashen_crucible/features/campaign/safe_teleport_modal.dart';
+import 'package:ashen_crucible/features/combat_spatial/spatial_battle_screen.dart';
 import 'package:ashen_crucible/shared/widgets/app_shell.dart';
 import 'package:ashen_crucible/main.dart';
 
@@ -20,6 +22,16 @@ void main() {
     expect(find.text('Relic Forge'), findsWidgets);
     expect(find.text('WORLD BOSS'), findsOneWidget);
     expect(find.text('ARENA'), findsOneWidget);
+    expect(find.byType(SpatialBattleScreen), findsNothing);
+    expect(GlobalAudioService().currentBgmAsset, equals(GlobalAudioService.bgmSanctuary));
+
+    // Switching hub tabs keeps Sanctuary BGM active and never mounts hidden SpatialBattleScreen
+    for (final tabLabel in ['Campaign', 'Warband', 'Relic Forge', 'Sanctuary']) {
+      await tester.tap(find.text(tabLabel).last);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byType(SpatialBattleScreen), findsNothing);
+      expect(GlobalAudioService().currentBgmAsset, equals(GlobalAudioService.bgmSanctuary));
+    }
   });
 
   testWidgets('Tapping Warband tab opens unified Skill Tree, Unit Upgrades, and Squad hub', (WidgetTester tester) async {
